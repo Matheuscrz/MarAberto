@@ -30,3 +30,36 @@ export function distanceMetersBetween(
 
   return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(haversine)));
 }
+
+export const PUBLIC_MAP_RADIUS_METERS = 30_000;
+
+export function proximityQuery(
+  coords: Coordinates | null | undefined,
+  radiusMeters: number = PUBLIC_MAP_RADIUS_METERS,
+): string {
+  if (!coords) return "";
+  const params = new URLSearchParams({
+    lat: coords.latitude.toFixed(5),
+    lon: coords.longitude.toFixed(5),
+    radiusM: String(radiusMeters),
+  });
+  return `?${params.toString()}`;
+}
+
+export function boundingBoxQuery(
+  coords: Coordinates | null | undefined,
+  radiusMeters: number = PUBLIC_MAP_RADIUS_METERS,
+): string {
+  if (!coords) return "";
+  const radiusKm = radiusMeters / 1000;
+  const deltaLat = radiusKm / 111.32;
+  const cosLat = Math.max(0.1, Math.cos((coords.latitude * Math.PI) / 180));
+  const deltaLon = radiusKm / (111.32 * cosLat);
+  const params = new URLSearchParams({
+    west: (coords.longitude - deltaLon).toFixed(5),
+    south: (coords.latitude - deltaLat).toFixed(5),
+    east: (coords.longitude + deltaLon).toFixed(5),
+    north: (coords.latitude + deltaLat).toFixed(5),
+  });
+  return `?${params.toString()}`;
+}

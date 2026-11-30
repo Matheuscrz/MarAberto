@@ -142,10 +142,10 @@ export function RootLayout() {
   // Postos, bases e bandeiras são decididos pelo servidor: posto e base
   // inativos somem, bandeira vencida não chega nesta resposta. O alerta fora do
   // mapeamento também vem filtrado: pendente de triagem e dentro da validade.
-  const { signals } = useSignals();
-  const { alerts: unmappedAlerts } = useUnmappedAlerts();
-  const { stations } = usePublicStations();
-  const { zones: riskZones } = useRiskZones();
+  const { signals } = useSignals(nearby.lastCoords);
+  const { alerts: unmappedAlerts } = useUnmappedAlerts(nearby.lastCoords);
+  const { stations } = usePublicStations(nearby.lastCoords);
+  const { zones: riskZones } = useRiskZones(nearby.lastCoords);
 
   const isPanelExpanded = !isHome || searchOpen;
 

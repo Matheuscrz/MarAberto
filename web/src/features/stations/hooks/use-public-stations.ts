@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { Coordinates } from "@/shared/lib/geo";
 import {
   fetchPublicStations,
   stationErrorMessage,
@@ -24,7 +25,11 @@ const POLL_MS = 30_000;
  * curto porque uma estrutura pode ser desativada em campo; com a aba escondida
  * nada é consultado e ao voltar a leitura é imediata.
  */
-export function usePublicStations(): PublicStationsState {
+export function usePublicStations(
+  coords?: Coordinates | null,
+): PublicStationsState {
+  const lat = coords?.latitude ?? null;
+  const lon = coords?.longitude ?? null;
   const [stations, setStations] = useState<readonly PublicStation[]>([]);
   const [status, setStatus] = useState<StationsStatus>("loading");
   const [message, setMessage] = useState<string | null>(null);
@@ -34,6 +39,8 @@ export function usePublicStations(): PublicStationsState {
     let cancelled = false;
     let timer = 0;
     let hasData = false;
+    const refCoords =
+      lat !== null && lon !== null ? { latitude: lat, longitude: lon } : null;
 
     const schedule = () => {
       timer = window.setTimeout(() => {
@@ -48,7 +55,7 @@ export function usePublicStations(): PublicStationsState {
         return;
       }
       try {
-        const next = await fetchPublicStations();
+        const next = await fetchPublicStations(refCoords);
         if (cancelled) return;
         hasData = true;
         setStations(next);
@@ -79,7 +86,7 @@ export function usePublicStations(): PublicStationsState {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onVisible);
     };
-  }, [attempt]);
+  }, [attempt, lat, lon]);
 
   const reload = useCallback(() => {
     setStatus((current) => (current === "error" ? "loading" : current));

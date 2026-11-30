@@ -36,7 +36,7 @@ export function LifeguardsPage() {
     useOutletContext<StationsOutletContext>();
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState<KindFilter>("ALL");
-  const { stations, status, message, reload } = usePublicStations();
+  const { stations, status, message, reload } = usePublicStations(userCoords);
 
   const filtered = useMemo<readonly StationListItem[]>(() => {
     const term = sanitizeText(query, 80).toLocaleLowerCase("pt-BR");
