@@ -45,7 +45,11 @@ import {
 } from "@/features/beaches";
 import type { Beach, BeachesOutletContext } from "@/features/beaches";
 import { SignalSheet, UnmappedSignalSheet, useSignals, useUnmappedAlerts } from "@/features/signals";
-import { StationSheet, usePublicStations } from "@/features/stations";
+import {
+  StationSheet,
+  usePublicStations,
+  type StationsOutletContext,
+} from "@/features/stations";
 import { MapLegend, type MapFocus, type MapMarker } from "@/features/map";
 import { DEMO_DATA_NOTICE } from "@/shared/lib/notices";
 import { FLAG_COLORS } from "@/shared/lib/flags";
@@ -77,7 +81,9 @@ const quickTabs = [
   { to: "/sobre", label: "Sobre", icon: Info },
 ];
 
-export interface HomeOutletContext extends BeachesOutletContext {
+export interface HomeOutletContext
+  extends BeachesOutletContext,
+    StationsOutletContext {
   readonly query: string;
   readonly onSelectBeach: (beach: Beach) => void;
 }
@@ -114,7 +120,7 @@ export function RootLayout() {
   const [showMarkers, setShowMarkers] = useState(true);
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
   const [selectedRiskZoneId, setSelectedRiskZoneId] = useState<string | null>(null);
-  const [initialFocus, setInitialFocus] = useState<MapFocus | null>(null);
+  const [manualFocus, setManualFocus] = useState<MapFocus | null>(null);
   const initialFit = useRef(false);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -207,7 +213,7 @@ export function RootLayout() {
     const maxLat = Math.max(...latitudes);
     const minLon = Math.min(...longitudes);
     const maxLon = Math.max(...longitudes);
-    setInitialFocus({
+    setManualFocus({
       kind: "SCOPE",
       id: "initial-scope",
       bbox: [
@@ -237,7 +243,7 @@ export function RootLayout() {
     const maxLat = Math.max(...latitudes);
     const minLon = Math.min(...longitudes);
     const maxLon = Math.max(...longitudes);
-    setInitialFocus({
+    setManualFocus({
       kind: "SCOPE",
       id: `scope-${Date.now()}`,
       bbox: [
@@ -331,13 +337,38 @@ export function RootLayout() {
       status: nearby.status,
       position: nearby.position,
       message: nearby.message,
+      userCoords: nearby.lastCoords,
       locationConsent: nearby.locationConsent,
       onRetryLocation: nearby.retry,
       onSelectBeach: (beach) => {
         setSelectedMarkerId(null);
         setSelectedRiskZoneId(null);
+        setManualFocus(null);
         setSearchOpen(false);
         setSearchParams({ praia: beach.id }, { replace: true });
+      },
+      onSelectStation: (station) => {
+        const markerId = `${STATION_PREFIX}${station.id}`;
+        setLayers((current) =>
+          current.stations ? current : { ...current, stations: true },
+        );
+        setShowMarkers(true);
+        setSelectedMarkerId(markerId);
+        setSelectedRiskZoneId(null);
+        setManualFocus({
+          kind: "POINT",
+          id: markerId,
+          latitude: station.latitude,
+          longitude: station.longitude,
+          zoom: 16,
+        });
+        setSearchOpen(false);
+        if (beachParam || sectorParam) {
+          setSearchParams({}, { replace: true });
+        }
+        if (!isHome) {
+          navigate("/");
+        }
       },
     }),
     [
@@ -346,9 +377,14 @@ export function RootLayout() {
       nearby.status,
       nearby.position,
       nearby.message,
+      nearby.lastCoords,
       nearby.locationConsent,
       nearby.retry,
       setSearchParams,
+      beachParam,
+      sectorParam,
+      isHome,
+      navigate,
     ],
   );
 
@@ -375,6 +411,15 @@ export function RootLayout() {
                 setSelectedMarkerId(id);
                 setSelectedRiskZoneId(null);
                 setSearchOpen(false);
+                const clicked = visibleMarkers.find((m) => m.id === id);
+                if (clicked) {
+                  setManualFocus({
+                    kind: "POINT",
+                    id: clicked.id,
+                    latitude: clicked.latitude,
+                    longitude: clicked.longitude,
+                  });
+                }
                 if (beachParam || sectorParam) {
                   setSearchParams({}, { replace: true });
                 }
@@ -400,7 +445,7 @@ export function RootLayout() {
             showGraticule={layers.graticule}
             beachArea={beachArea}
             beachSectors={beachSectors}
-            focus={focus ?? initialFocus}
+            focus={focus ?? manualFocus}
             onLocated={nearby.locateFromPosition}
           />
         </Suspense>

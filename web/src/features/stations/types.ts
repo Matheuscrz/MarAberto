@@ -1,3 +1,5 @@
+import type { Coordinates } from "@/shared/lib/geo";
+
 /**
  * Tipo de estrutura operacional, como vem de `/api/v1/stations`.
  *
@@ -101,3 +103,11 @@ export const POSITION_SOURCE_LABEL: Record<StationPositionSource, string> = {
   DEVICE_GPS: "GPS do aparelho",
   MAP_PICK: "Ponto escolhido no mapa",
 };
+
+/** Contrato do painel flutuante para a lista pública de postos e bases. */
+export interface StationsOutletContext {
+  readonly userCoords: Coordinates | null;
+  readonly locationConsent: boolean;
+  readonly onRetryLocation: () => void;
+  readonly onSelectStation: (station: PublicStation) => void;
+}
