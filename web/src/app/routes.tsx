@@ -37,6 +37,11 @@ const BeachesPage = lazy(() =>
 const BeachDetailPage = lazy(() =>
   import("@/features/beaches").then((m) => ({ default: m.BeachDetailPage })),
 );
+const RiskZonesManagementPage = lazy(() =>
+  import("@/features/beaches").then((m) => ({
+    default: m.RiskZonesManagementPage,
+  })),
+);
 const SosPage = lazy(() =>
   import("@/features/sos").then((m) => ({ default: m.SosPage })),
 );
@@ -167,6 +172,10 @@ export function AppRoutes() {
           element={withFallback(<OperatorSignalsPage />)}
         />
         <Route
+          path="zonas-de-risco"
+          element={withFallback(<RiskZonesManagementPage />)}
+        />
+        <Route
           path="ocorrencias"
           element={withFallback(<OperatorOccurrencesPage />)}
         />
@@ -186,6 +195,10 @@ export function AppRoutes() {
         <Route path="importar" element={withFallback(<ImportMapPage />)} />
         <Route path="equipe" element={withFallback(<ManagementTeamPage />)} />
         <Route path="postos" element={withFallback(<ManagementStationsPage />)} />
+        <Route
+          path="zonas-de-risco"
+          element={withFallback(<RiskZonesManagementPage />)}
+        />
         <Route
           path="areas-nao-identificadas"
           element={withFallback(<ManagementUnmappedSignalsPage />)}

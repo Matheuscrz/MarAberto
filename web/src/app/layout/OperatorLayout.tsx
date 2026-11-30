@@ -1,9 +1,10 @@
-import { ClipboardList, Flag, MapPinned, Siren } from "lucide-react";
+import { AlertTriangle, ClipboardList, Flag, MapPinned, Siren } from "lucide-react";
 import { AreaShell, type AreaNavItem } from "@/app/layout/AreaShell";
 
 const NAV: readonly AreaNavItem[] = [
   { to: "/operador", label: "Alertas SOS", icon: Siren, end: true },
   { to: "/operador/sinalizacao", label: "Sinalização", icon: Flag },
+  { to: "/operador/zonas-de-risco", label: "Zonas de risco", icon: AlertTriangle },
   { to: "/operador/ocorrencias", label: "Ocorrências", icon: ClipboardList },
   { to: "/operador/postos", label: "Postos e bases", icon: MapPinned },
 ];
