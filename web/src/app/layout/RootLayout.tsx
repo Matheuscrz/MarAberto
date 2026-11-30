@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   NavLink,
   Link,
@@ -8,12 +8,18 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import {
+  AlertTriangle,
   BookOpen,
+  Check,
   ChevronDown,
   ChevronUp,
+  Flag,
+  Grid3X3,
   Info,
+  Layers,
   LogIn,
   MapPin,
+  MapPinOff,
   Navigation,
   Phone,
   Search,
@@ -28,6 +34,7 @@ import { homePathForRole, useCurrentUser } from "@/features/auth";
 import { SosFab } from "@/features/sos";
 import {
   BeachSheet,
+  RiskZoneSheet,
   areaShapes,
   boundsTuple,
   sectorShapes,
@@ -75,6 +82,25 @@ export interface HomeOutletContext extends BeachesOutletContext {
   readonly onSelectBeach: (beach: Beach) => void;
 }
 
+/** Camadas ligáveis do mapa público, só em memória (nada vai para storage). */
+const PUBLIC_LAYERS = [
+  { id: "stations", label: "Postos e bases", hint: "estruturas ativas", icon: Shield },
+  { id: "signals", label: "Sinalizações", hint: "bandeiras na validade", icon: Flag },
+  { id: "unmapped", label: "Áreas não mapeadas", hint: "alertas em triagem", icon: MapPinOff },
+  { id: "risks", label: "Zonas de risco", hint: "correntes e estruturas", icon: AlertTriangle },
+  { id: "graticule", label: "Grade", hint: "coordenadas", icon: Grid3X3 },
+] as const;
+
+type PublicLayerId = (typeof PUBLIC_LAYERS)[number]["id"];
+
+const ALL_PUBLIC_LAYERS: Record<PublicLayerId, boolean> = {
+  stations: true,
+  signals: true,
+  unmapped: true,
+  risks: true,
+  graticule: false,
+};
+
 export function RootLayout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -82,10 +108,14 @@ export function RootLayout() {
   const isHome = pathname === "/";
   const isSosRoute = pathname.startsWith("/sos");
 
-  const [showRisks, setShowRisks] = useState(true);
+  const [layers, setLayers] =
+    useState<Record<PublicLayerId, boolean>>(ALL_PUBLIC_LAYERS);
+  const [layersOpen, setLayersOpen] = useState(false);
   const [showMarkers, setShowMarkers] = useState(true);
-  const [showGraticule, setShowGraticule] = useState(false);
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
+  const [selectedRiskZoneId, setSelectedRiskZoneId] = useState<string | null>(null);
+  const [initialFocus, setInitialFocus] = useState<MapFocus | null>(null);
+  const initialFit = useRef(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -153,6 +183,72 @@ export function RootLayout() {
     [stations, signals, unmappedAlerts],
   );
 
+  const visibleMarkers = useMemo<readonly MapMarker[]>(
+    () =>
+      markers.filter((marker) => {
+        if (marker.kind === "STATION_FIXED" || marker.kind === "STATION_MOBILE") {
+          return layers.stations;
+        }
+        if (marker.kind === "SIGNAL") return layers.signals;
+        if (marker.kind === "UNMAPPED_SIGNAL") return layers.unmapped;
+        return true;
+      }),
+    [markers, layers.stations, layers.signals, layers.unmapped],
+  );
+
+  // Primeira carga: enquadra as estruturas do escopo em vez de abrir o Brasil
+  // inteiro, onde os pins de uma mesma praia se sobrepõem e ficam sem clique.
+  useEffect(() => {
+    if (initialFit.current || markers.length === 0) return;
+    initialFit.current = true;
+    const latitudes = markers.map((marker) => marker.latitude);
+    const longitudes = markers.map((marker) => marker.longitude);
+    const minLat = Math.min(...latitudes);
+    const maxLat = Math.max(...latitudes);
+    const minLon = Math.min(...longitudes);
+    const maxLon = Math.max(...longitudes);
+    setInitialFocus({
+      kind: "SCOPE",
+      id: "initial-scope",
+      bbox: [
+        minLon === maxLon ? minLon - 0.02 : minLon,
+        minLat === maxLat ? minLat - 0.02 : minLat,
+        minLon === maxLon ? maxLon + 0.02 : maxLon,
+        minLat === maxLat ? maxLat + 0.02 : maxLat,
+      ],
+    });
+  }, [markers]);
+
+  const toggleLayer = (id: PublicLayerId) =>
+    setLayers((current) => ({ ...current, [id]: !current[id] }));
+
+  // "Ver tudo" reenquadra as estruturas visíveis sem recarregar o mapa.
+  const fitAll = () => {
+    const source = visibleMarkers.filter(
+      (marker) =>
+        marker.kind === "STATION_FIXED" ||
+        marker.kind === "STATION_MOBILE" ||
+        marker.kind === "SIGNAL",
+    );
+    if (source.length === 0) return;
+    const latitudes = source.map((marker) => marker.latitude);
+    const longitudes = source.map((marker) => marker.longitude);
+    const minLat = Math.min(...latitudes);
+    const maxLat = Math.max(...latitudes);
+    const minLon = Math.min(...longitudes);
+    const maxLon = Math.max(...longitudes);
+    setInitialFocus({
+      kind: "SCOPE",
+      id: `scope-${Date.now()}`,
+      bbox: [
+        minLon === maxLon ? minLon - 0.02 : minLon,
+        minLat === maxLat ? minLat - 0.02 : minLat,
+        minLon === maxLon ? maxLon + 0.02 : maxLon,
+        minLat === maxLat ? maxLat + 0.02 : maxLat,
+      ],
+    });
+  };
+
   // A praia selecionada mora na URL (`?praia=<id>`), não em estado paralelo:
   // o link "Ver no mapa" da ficha abre o mapa já enquadrado, sem efeito de
   // sincronização entre URL e estado.
@@ -181,6 +277,15 @@ export function RootLayout() {
     const id = selectedMarkerId.slice(UNMAPPED_PREFIX.length);
     return unmappedAlerts.find((alert) => alert.id === id) ?? null;
   }, [selectedMarkerId, unmappedAlerts]);
+
+  const selectedRiskZone = useMemo(() => {
+    if (!selectedRiskZoneId) return null;
+    return (
+      riskZones.features.find(
+        (feature) => feature.properties.id === selectedRiskZoneId,
+      )?.properties ?? null
+    );
+  }, [selectedRiskZoneId, riskZones.features]);
 
   // Geometria da praia selecionada: buscada uma vez por praia e desenhada pelo mapa.
   const beachMapState = useBeachMap(selectedBeach?.id ?? null);
@@ -213,6 +318,7 @@ export function RootLayout() {
 
   const clearSelection = () => {
     setSelectedMarkerId(null);
+    setSelectedRiskZoneId(null);
     if (beachParam || sectorParam) {
       setSearchParams({}, { replace: true });
     }
@@ -229,6 +335,7 @@ export function RootLayout() {
       onRetryLocation: nearby.retry,
       onSelectBeach: (beach) => {
         setSelectedMarkerId(null);
+        setSelectedRiskZoneId(null);
         setSearchOpen(false);
         setSearchParams({ praia: beach.id }, { replace: true });
       },
@@ -261,26 +368,39 @@ export function RootLayout() {
       <div className="absolute inset-0 z-0">
         <Suspense fallback={<MapFallback />}>
           <MapView
-            markers={markers}
+            markers={visibleMarkers}
             selectedMarkerId={selectedMarkerId}
             onSelectMarker={(id) => {
               if (id) {
                 setSelectedMarkerId(id);
+                setSelectedRiskZoneId(null);
                 setSearchOpen(false);
                 if (beachParam || sectorParam) {
                   setSearchParams({}, { replace: true });
                 }
               } else {
-                clearSelection();
+                setSelectedMarkerId(null);
+              }
+            }}
+            onSelectRiskZone={(zoneId) => {
+              if (zoneId) {
+                setSelectedRiskZoneId(zoneId);
+                setSelectedMarkerId(null);
+                setSearchOpen(false);
+                if (beachParam || sectorParam) {
+                  setSearchParams({}, { replace: true });
+                }
+              } else {
+                setSelectedRiskZoneId(null);
               }
             }}
             riskZones={riskZones}
-            showRisks={showRisks}
+            showRisks={layers.risks}
             showMarkers={showMarkers}
-            showGraticule={showGraticule}
+            showGraticule={layers.graticule}
             beachArea={beachArea}
             beachSectors={beachSectors}
-            focus={focus}
+            focus={focus ?? initialFocus}
             onLocated={nearby.locateFromPosition}
           />
         </Suspense>
@@ -373,21 +493,21 @@ export function RootLayout() {
             );
           })}
 
-          <ChipToggle
-            label="Riscos"
-            on={showRisks}
-            onToggle={() => setShowRisks((v) => !v)}
-          />
-          <ChipToggle
-            label="Pins"
-            on={showMarkers}
-            onToggle={() => setShowMarkers((v) => !v)}
-          />
-          <ChipToggle
-            label="Grade"
-            on={showGraticule}
-            onToggle={() => setShowGraticule((v) => !v)}
-          />
+          <button
+            type="button"
+            aria-pressed={layersOpen}
+            aria-expanded={layersOpen}
+            onClick={() => setLayersOpen((value) => !value)}
+            className={[
+              "inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold shadow-md backdrop-blur transition",
+              layersOpen
+                ? "border-ocean-900 bg-ocean-900 text-white"
+                : "border-ocean-900/10 bg-white/95 text-ocean-900 hover:bg-white",
+            ].join(" ")}
+          >
+            <Layers aria-hidden="true" className="size-3.5" />
+            Camadas
+          </button>
 
           {/* Acesso às áreas restritas: um login só, área definida pelo papel. */}
           <Link
@@ -398,6 +518,92 @@ export function RootLayout() {
             {user ? "Minha área" : "Entrar"}
           </Link>
         </div>
+
+        {layersOpen ? (
+          <section
+            aria-label="Camadas do mapa"
+            className="pointer-events-auto w-64 rounded-2xl border border-ocean-900/10 bg-white/95 p-2.5 shadow-xl backdrop-blur"
+          >
+            <div className="flex items-center justify-between px-1">
+              <h2 className="text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+                Camadas
+              </h2>
+              <button
+                type="button"
+                onClick={() => setLayersOpen(false)}
+                aria-label="Fechar camadas"
+                className="grid size-6 place-items-center rounded-lg text-ocean-500 hover:bg-ocean-50"
+              >
+                <X aria-hidden="true" className="size-3.5" />
+              </button>
+            </div>
+            <ul className="mt-1 grid gap-0.5">
+              {PUBLIC_LAYERS.map((layer) => {
+                const on = layers[layer.id];
+                const Icon = layer.icon;
+                return (
+                  <li key={layer.id}>
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => toggleLayer(layer.id)}
+                      className={[
+                        "flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left transition",
+                        on
+                          ? "bg-ocean-950 text-white"
+                          : "text-ocean-700 hover:bg-ocean-50",
+                      ].join(" ")}
+                    >
+                      <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[11px] font-bold">
+                          {layer.label}
+                        </span>
+                        <span
+                          className={[
+                            "block truncate text-[10px]",
+                            on ? "text-ocean-200" : "text-ocean-500",
+                          ].join(" ")}
+                        >
+                          {layer.hint}
+                        </span>
+                      </span>
+                      <span
+                        className={[
+                          "grid size-4 shrink-0 place-items-center rounded-md border",
+                          on
+                            ? "border-white/30 bg-white/15"
+                            : "border-ocean-300",
+                        ].join(" ")}
+                      >
+                        {on ? (
+                          <Check aria-hidden="true" className="size-3" />
+                        ) : null}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="mt-1.5 flex items-center justify-between gap-1 px-1">
+              <button
+                type="button"
+                aria-pressed={showMarkers}
+                onClick={() => setShowMarkers((value) => !value)}
+                className="text-[10px] font-bold text-ocean-600 hover:text-ocean-900"
+              >
+                {showMarkers ? "Ocultar pins" : "Mostrar pins"}
+              </button>
+              <button
+                type="button"
+                onClick={fitAll}
+                className="text-[10px] font-bold text-ocean-600 hover:text-ocean-900"
+              >
+                Ver tudo
+              </button>
+            </div>
+          </section>
+        ) : null}
 
         <BackendUnavailableBanner />
 
@@ -559,33 +765,16 @@ export function RootLayout() {
             onClose={() => setSelectedMarkerId(null)}
           />
         ) : null}
+
+        {selectedRiskZone ? (
+          <RiskZoneSheet
+            zone={selectedRiskZone}
+            onClose={() => setSelectedRiskZoneId(null)}
+          />
+        ) : null}
       </div>
 
       {!isSosRoute ? <SosFab /> : null}
     </div>
-  );
-}
-
-interface ChipToggleProps {
-  readonly label: string;
-  readonly on: boolean;
-  readonly onToggle: () => void;
-}
-
-function ChipToggle({ label, on, onToggle }: ChipToggleProps) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-pressed={on}
-      className={[
-        "min-h-8 rounded-full border px-3 py-1 text-xs font-bold shadow-md backdrop-blur transition",
-        on
-          ? "border-ocean-700 bg-ocean-700 text-white"
-          : "border-ocean-900/10 bg-white/95 text-ocean-800 hover:bg-white",
-      ].join(" ")}
-    >
-      {label}
-    </button>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import type { FeatureCollection, Polygon } from "geojson";
 import {
+  AlertTriangle,
   ExternalLink,
   MapPin,
   MapPinOff,
@@ -18,6 +18,7 @@ import { sanitizeText } from "@/shared/lib/sanitize";
 import { useBathingAreasAvailability } from "@/features/management/hooks/use-bathing-areas";
 import { useManagementTeam } from "@/features/management/hooks/use-management-team";
 import type { TeamMember } from "@/features/management/types";
+import { RiskZoneSheet, useRiskZones } from "@/features/beaches";
 import { StationSheet, usePublicStations } from "@/features/stations";
 import { SignalSheet, UnmappedSignalSheet, useSignals, useUnmappedAlerts } from "@/features/signals";
 import { OccurrenceSheet, useOccurrences } from "@/features/occurrences";
@@ -27,12 +28,6 @@ const STATION_PREFIX = "station:";
 const SIGNAL_PREFIX = "signal:";
 const UNMAPPED_PREFIX = "unmapped:";
 const OCCURRENCE_PREFIX = "occurrence:";
-
-/** O mapa de situação não desenha zonas de risco nem geometria de praia. */
-const EMPTY_ZONES: FeatureCollection<Polygon> = {
-  type: "FeatureCollection",
-  features: [],
-};
 
 const LAYERS = [
   {
@@ -65,6 +60,12 @@ const LAYERS = [
     hint: "em atendimento ou CIOSP pendente",
     icon: Siren,
   },
+  {
+    id: "risks",
+    label: "Zonas de risco",
+    hint: "correntes e estruturas",
+    icon: AlertTriangle,
+  },
 ] as const;
 
 type LayerId = (typeof LAYERS)[number]["id"];
@@ -75,6 +76,7 @@ const ALL_LAYERS: Record<LayerId, boolean> = {
   signals: true,
   unmapped: true,
   occurrences: true,
+  risks: true,
 };
 
 /**
@@ -93,6 +95,7 @@ const ALL_LAYERS: Record<LayerId, boolean> = {
 export function ManagementSituationPage() {
   const [layers, setLayers] = useState<Record<LayerId, boolean>>(ALL_LAYERS);
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
+  const [selectedRiskZoneId, setSelectedRiskZoneId] = useState<string | null>(null);
   const [selectedShiftId, setSelectedShiftId] = useState<string | null>(null);
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const initialFit = useRef(false);
@@ -101,6 +104,7 @@ export function ManagementSituationPage() {
   const { stations } = usePublicStations();
   const { signals } = useSignals();
   const { alerts: unmappedAlerts } = useUnmappedAlerts();
+  const { zones: riskZones } = useRiskZones();
   const occurrences = useOccurrences({ active: true, pageSize: 100 });
   const areas = useBathingAreasAvailability();
 
@@ -239,8 +243,18 @@ export function ManagementSituationPage() {
     return selectedMarkerId.slice(OCCURRENCE_PREFIX.length);
   }, [selectedMarkerId]);
 
+  const selectedRiskZone = useMemo(() => {
+    if (!selectedRiskZoneId) return null;
+    return (
+      riskZones.features.find(
+        (feature) => feature.properties.id === selectedRiskZoneId,
+      )?.properties ?? null
+    );
+  }, [selectedRiskZoneId, riskZones.features]);
+
   const clearSelection = () => {
     setSelectedMarkerId(null);
+    setSelectedRiskZoneId(null);
     setSelectedShiftId(null);
   };
 
@@ -260,6 +274,7 @@ export function ManagementSituationPage() {
       return;
     }
     setSelectedMarkerId(id);
+    setSelectedRiskZoneId(null);
 
     if (id.startsWith(LIFEGUARD_PREFIX)) {
       setSelectedShiftId(id.slice(LIFEGUARD_PREFIX.length));
@@ -301,8 +316,17 @@ export function ManagementSituationPage() {
           markers={markers}
           selectedMarkerId={selectedMarkerId}
           onSelectMarker={selectMarker}
-          riskZones={EMPTY_ZONES}
-          showRisks={false}
+          onSelectRiskZone={(zoneId) => {
+            if (zoneId) {
+              setSelectedRiskZoneId(zoneId);
+              setSelectedMarkerId(null);
+              setSelectedShiftId(null);
+            } else {
+              setSelectedRiskZoneId(null);
+            }
+          }}
+          riskZones={riskZones}
+          showRisks={layers.risks}
           showMarkers
           showGraticule={false}
           beachArea={null}
@@ -428,6 +452,13 @@ export function ManagementSituationPage() {
               occurrences.reload();
               team.reload();
             }}
+          />
+        ) : null}
+
+        {selectedRiskZone ? (
+          <RiskZoneSheet
+            zone={selectedRiskZone}
+            onClose={() => setSelectedRiskZoneId(null)}
           />
         ) : null}
       </div>
