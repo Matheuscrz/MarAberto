@@ -172,7 +172,7 @@ function renderIcon(size, { rounded, inset }) {
         rgba[offset] = Math.round(red / visible);
         rgba[offset + 1] = Math.round(green / visible);
         rgba[offset + 2] = Math.round(blue / visible);
-        rgba[offset + 3] = Math.round((alpha / samples) | 0);
+        rgba[offset + 3] = Math.trunc(alpha / samples);
       }
     }
   }

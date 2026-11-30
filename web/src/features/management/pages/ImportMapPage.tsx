@@ -312,6 +312,7 @@ interface ModeOptionProps {
 function ModeOption({ checked, onSelect, title, description }: ModeOptionProps) {
   return (
     <label
+      aria-label={title}
       className={[
         "flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2 transition",
         checked

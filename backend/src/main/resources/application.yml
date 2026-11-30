@@ -31,8 +31,8 @@ spring:
   # Limites defensivos para reduzir superfície de abuso (DoS, payloads gigantes).
   servlet:
     multipart:
-      max-file-size: 12MB
-      max-request-size: 14MB
+      max-file-size: 8MB
+      max-request-size: 8MB
 
   # Redis é opcional para os fluxos que ainda não dependem dele. A conexão é
   # criada de forma preguiçosa pelo Lettuce; sem Redis, a aplicação sobe e
