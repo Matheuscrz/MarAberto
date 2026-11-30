@@ -15,7 +15,7 @@
 	<ExtendedData><SchemaData schemaUrl="#PRAIAS_KML">
 		<SimpleData name="id">30</SimpleData>
 		<SimpleData name="Setor">Prainha</SimpleData>
-		<SimpleData name="Praia">Pov. São Braz</SimpleData>
+		<SimpleData name="Praia">Pov. Porto Grande</SimpleData>
 		<SimpleData name="Municipio">Nossa Senhora do Socorro</SimpleData>
 		<SimpleData name="Num. de Oc">0</SimpleData>
 		<SimpleData name="Estado">SE</SimpleData>
@@ -27,7 +27,7 @@
 	<ExtendedData><SchemaData schemaUrl="#PRAIAS_KML">
 		<SimpleData name="id">31</SimpleData>
 		<SimpleData name="Setor">Prainha</SimpleData>
-		<SimpleData name="Praia">Pov. Porto Grande</SimpleData>
+		<SimpleData name="Praia">Pov. São Braz</SimpleData>
 		<SimpleData name="Municipio">Nossa Senhora do Socorro</SimpleData>
 		<SimpleData name="Num. de Oc">0</SimpleData>
 		<SimpleData name="Estado">SE</SimpleData>
