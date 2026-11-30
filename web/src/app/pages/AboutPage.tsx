@@ -1,4 +1,5 @@
-import { Code2, Lock, ShieldCheck, Waves } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Code2, FileText, Lock, ShieldCheck, Waves } from "lucide-react";
 import { Card, PageHeader } from "@/shared/components/Card";
 
 export function AboutPage() {
@@ -49,10 +50,19 @@ export function AboutPage() {
           Dados sensíveis são protegidos em repouso no servidor (AES-256-GCM) e
           não há rastreadores de terceiros. Distribuído sob licença MIT.
         </p>
-        <p className="mt-2 flex items-center gap-1 text-[11px] font-semibold text-ocean-600">
-          <Code2 aria-hidden="true" className="size-3.5" />
-          Licença MIT · Open Source
-        </p>
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+          <p className="flex items-center gap-1 text-[11px] font-semibold text-ocean-600">
+            <Code2 aria-hidden="true" className="size-3.5" />
+            Licença MIT · Open Source
+          </p>
+          <Link
+            to="/privacidade"
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-xl border border-ocean-200 bg-ocean-50/70 px-3 text-xs font-bold text-ocean-900 transition hover:bg-ocean-100"
+          >
+            <FileText aria-hidden="true" className="size-3.5" />
+            Política de Privacidade
+          </Link>
+        </div>
       </Card>
     </div>
   );

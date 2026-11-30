@@ -13,6 +13,11 @@ const HomePage = lazy(() =>
 const AboutPage = lazy(() =>
   import("@/app/pages/AboutPage").then((m) => ({ default: m.AboutPage })),
 );
+const PrivacyPolicyPage = lazy(() =>
+  import("@/app/pages/PrivacyPolicyPage").then((m) => ({
+    default: m.PrivacyPolicyPage,
+  })),
+);
 const NotFoundPage = lazy(() =>
   import("@/app/pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
 );
@@ -248,6 +253,7 @@ export function AppRoutes() {
         <Route path="mares" element={<Navigate to="/" replace />} />
         <Route path="aprender" element={withFallback(<LearnPage />)} />
         <Route path="sobre" element={withFallback(<AboutPage />)} />
+        <Route path="privacidade" element={withFallback(<PrivacyPolicyPage />)} />
         <Route path="*" element={withFallback(<NotFoundPage />)} />
       </Route>
     </Routes>
