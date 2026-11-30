@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   BookOpen,
   ClipboardList,
   Map as MapIcon,
@@ -16,6 +17,7 @@ const NAV: readonly AreaNavItem[] = [
   { to: "/gestao/importar", label: "Importar mapa", icon: MapPinned },
   { to: "/gestao/equipe", label: "Equipe", icon: Users },
   { to: "/gestao/postos", label: "Postos", icon: MapPin },
+  { to: "/gestao/zonas-de-risco", label: "Zonas de risco", icon: AlertTriangle },
   { to: "/gestao/ocorrencias", label: "Ocorrências", icon: ClipboardList },
   {
     to: "/gestao/areas-nao-identificadas",

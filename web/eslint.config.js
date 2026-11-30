@@ -35,7 +35,7 @@ const ALLOWED_CROSS_FEATURE_IMPORTS = {
   // ocorrência. A ficha da praia mostra a sinalização vigente/desatualizada. A
   // coordenação revisa ocorrências; a TI mantém postos/bases.
   operator: ['occurrences', 'stations', 'beaches', 'signals'],
-  beaches: ['signals'],
+  beaches: ['signals', 'map'],
   management: ['occurrences', 'beaches', 'signals', 'stations', 'map'],
   admin: ['stations'],
 }

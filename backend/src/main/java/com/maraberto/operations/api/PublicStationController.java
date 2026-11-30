@@ -1,8 +1,10 @@
 package com.maraberto.operations.api;
 
+import com.maraberto.operations.application.GeoProximity;
 import com.maraberto.operations.application.PublicMapCache;
 import com.maraberto.operations.application.StationService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -14,6 +16,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -52,11 +55,23 @@ public class PublicStationController {
                     content = @Content(array = @ArraySchema(
                             schema = @Schema(implementation = PublicStation.class))))
     })
-    public ResponseEntity<List<PublicStation>> list() {
+    public ResponseEntity<List<PublicStation>> list(
+            @Parameter(description = "Latitude de referência para filtro de proximidade")
+            @RequestParam(required = false) Double lat,
+            @Parameter(description = "Longitude de referência para filtro de proximidade")
+            @RequestParam(required = false) Double lon,
+            @Parameter(description = "Raio em metros (máximo 30000)", example = "30000")
+            @RequestParam(required = false) Integer radiusM) {
         List<PublicStation> stations =
                 cache.get("stations", stationService::publicStations);
         return ResponseEntity.ok()
                 .cacheControl(CACHE)
-                .body(stations);
+                .body(GeoProximity.filter(
+                        stations,
+                        lat,
+                        lon,
+                        radiusM,
+                        PublicStation::latitude,
+                        PublicStation::longitude));
     }
 }

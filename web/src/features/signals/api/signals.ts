@@ -1,4 +1,5 @@
 import { ApiError, apiRequest } from "@/shared/lib/api-client";
+import { proximityQuery, type Coordinates } from "@/shared/lib/geo";
 import type { FlagColor } from "@/shared/types/flags";
 import type {
   BeachFlagSignal,
@@ -31,8 +32,13 @@ interface ApiSignal {
  * <p>A vigência é decidida no servidor (`closed_at IS NULL AND valid_until >
  * now()`): o cliente não recebe bandeira vencida e não precisa filtrar.
  */
-export async function fetchActiveSignals(): Promise<readonly BeachFlagSignal[]> {
-  const signals = await apiRequest<readonly ApiSignal[]>("/api/v1/flags", {});
+export async function fetchActiveSignals(
+  coords?: Coordinates | null,
+): Promise<readonly BeachFlagSignal[]> {
+  const signals = await apiRequest<readonly ApiSignal[]>(
+    `/api/v1/flags${proximityQuery(coords)}`,
+    {},
+  );
   return signals.map(toSignal);
 }
 
@@ -43,11 +49,11 @@ export async function fetchActiveSignals(): Promise<readonly BeachFlagSignal[]> 
  * validade: o pin é o ponto do lançamento, não uma bandeira de praia. Decidir
  * na triagem ou vencer tira o alerta da resposta.
  */
-export async function fetchUnmappedAlerts(): Promise<
-  readonly PublicUnmappedSignal[]
-> {
+export async function fetchUnmappedAlerts(
+  coords?: Coordinates | null,
+): Promise<readonly PublicUnmappedSignal[]> {
   return apiRequest<readonly PublicUnmappedSignal[]>(
-    "/api/v1/unmapped-signals",
+    `/api/v1/unmapped-signals${proximityQuery(coords)}`,
     {},
   );
 }

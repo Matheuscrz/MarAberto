@@ -1,4 +1,5 @@
 import { ApiError, apiRequest } from "@/shared/lib/api-client";
+import { proximityQuery, type Coordinates } from "@/shared/lib/geo";
 import type {
   AdminStation,
   CreateStationInput,
@@ -16,8 +17,13 @@ import type {
  * na resposta. O cache HTTP é de 30 s, suficiente para o mapa acompanhar a
  * desativação sem consulta a cada segundo.
  */
-export async function fetchPublicStations(): Promise<readonly PublicStation[]> {
-  return apiRequest<readonly PublicStation[]>("/api/v1/stations", {});
+export async function fetchPublicStations(
+  coords?: Coordinates | null,
+): Promise<readonly PublicStation[]> {
+  return apiRequest<readonly PublicStation[]>(
+    `/api/v1/stations${proximityQuery(coords)}`,
+    {},
+  );
 }
 
 /** Todas as estruturas, com filtros e página, para o painel da TI. */

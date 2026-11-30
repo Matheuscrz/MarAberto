@@ -1,6 +1,7 @@
 package com.maraberto.operations.api;
 
 import com.maraberto.operations.application.FlagService;
+import com.maraberto.operations.application.GeoProximity;
 import com.maraberto.operations.application.PublicMapCache;
 import com.maraberto.shared.api.ApiProblem;
 import io.swagger.v3.oas.annotations.Operation;
@@ -74,12 +75,24 @@ public class PublicFlagController {
             @RequestParam(required = false) UUID beachId,
             @Parameter(description = "Inclui o último lançamento de cada escopo mesmo vencido "
                     + "ou encerrado; exige beachId", example = "false")
-            @RequestParam(required = false, defaultValue = "false") boolean includeExpired) {
+            @RequestParam(required = false, defaultValue = "false") boolean includeExpired,
+            @Parameter(description = "Latitude de referência para filtro de proximidade")
+            @RequestParam(required = false) Double lat,
+            @Parameter(description = "Longitude de referência para filtro de proximidade")
+            @RequestParam(required = false) Double lon,
+            @Parameter(description = "Raio em metros (máximo 30000)", example = "30000")
+            @RequestParam(required = false) Integer radiusM) {
         List<PublicFlag> flags = cache.get(
                 "flags:" + beachId + ":" + includeExpired,
                 () -> flagService.publicFlags(beachId, includeExpired));
         return ResponseEntity.ok()
                 .cacheControl(CACHE)
-                .body(flags);
+                .body(GeoProximity.filter(
+                        flags,
+                        lat,
+                        lon,
+                        radiusM,
+                        PublicFlag::latitude,
+                        PublicFlag::longitude));
     }
 }

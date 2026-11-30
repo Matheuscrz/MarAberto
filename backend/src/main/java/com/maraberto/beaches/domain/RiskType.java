@@ -35,5 +35,20 @@ public enum RiskType {
     EXTREME_WEATHER,
 
     /** Outro risco não classificado nas categorias acima. */
-    OTHER
+    OTHER;
+
+    /** Cor estável por tipo, usada pela camada de preenchimento do mapa. */
+    public String color() {
+        return switch (this) {
+            case RIP_CURRENT -> "#ef4444";
+            case SUBMERGED_DROP_OFF -> "#f97316";
+            case STRONG_WAVES -> "#f59e0b";
+            case ROCKS_AND_PIERS -> "#7c3aed";
+            case WHIRLPOOL_OR_DEEP_POOL -> "#0ea5e9";
+            case MARINE_ANIMALS -> "#d946ef";
+            case WATER_POLLUTION -> "#65a30d";
+            case EXTREME_WEATHER -> "#0f172a";
+            case OTHER -> "#64748b";
+        };
+    }
 }

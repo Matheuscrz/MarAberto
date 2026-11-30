@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, apiRequest } from "@/shared/lib/api-client";
+import { boundingBoxQuery, type Coordinates } from "@/shared/lib/geo";
 import type { RiskZoneCollection } from "@/features/beaches/types";
 
 export type RiskZonesStatus = "loading" | "ready" | "error";
@@ -23,7 +24,9 @@ const EMPTY: RiskZoneCollection = { type: "FeatureCollection", features: [] };
  * permanente nunca expira; semipermanente some ao vencer — o cliente não
  * recebe a vencida, então não há filtro de validade aqui.
  */
-export function useRiskZones(): RiskZonesState {
+export function useRiskZones(coords?: Coordinates | null): RiskZonesState {
+  const lat = coords?.latitude ?? null;
+  const lon = coords?.longitude ?? null;
   const [zones, setZones] = useState<RiskZoneCollection>(EMPTY);
   const [status, setStatus] = useState<RiskZonesStatus>("loading");
   const [message, setMessage] = useState<string | null>(null);
@@ -33,6 +36,8 @@ export function useRiskZones(): RiskZonesState {
     let cancelled = false;
     let timer = 0;
     let hasData = false;
+    const refCoords =
+      lat !== null && lon !== null ? { latitude: lat, longitude: lon } : null;
 
     const schedule = () => {
       timer = window.setTimeout(() => {
@@ -48,7 +53,7 @@ export function useRiskZones(): RiskZonesState {
       }
       try {
         const next = await apiRequest<RiskZoneCollection>(
-          "/api/v1/risk-zones",
+          `/api/v1/risk-zones${boundingBoxQuery(refCoords)}`,
           {},
         );
         if (cancelled) return;
@@ -81,7 +86,7 @@ export function useRiskZones(): RiskZonesState {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onVisible);
     };
-  }, [attempt]);
+  }, [attempt, lat, lon]);
 
   const reload = useCallback(() => {
     setStatus((current) => (current === "error" ? "loading" : current));

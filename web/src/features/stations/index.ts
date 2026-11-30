@@ -28,5 +28,6 @@ export {
   type StationKind,
   type StationPositionInput,
   type StationPositionSource,
+  type StationsOutletContext,
 } from "@/features/stations/types";
 export type { BeachOption } from "@/features/stations/components/NewStationForm";

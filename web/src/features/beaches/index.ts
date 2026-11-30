@@ -1,6 +1,8 @@
 export { BeachesPage } from "@/features/beaches/pages/BeachesPage";
 export { BeachDetailPage } from "@/features/beaches/pages/BeachDetailPage";
+export { RiskZonesManagementPage } from "@/features/beaches/pages/RiskZonesManagementPage";
 export { BeachSheet } from "@/features/beaches/components/BeachSheet";
+export { RiskZoneSheet } from "@/features/beaches/components/RiskZoneSheet";
 export { useNearbyBeaches } from "@/features/beaches/hooks/use-nearby-beaches";
 export { useOccupancyCollector } from "@/features/beaches/hooks/use-occupancy-collector";
 export type {
@@ -16,7 +18,20 @@ export {
 } from "@/features/beaches/hooks/use-risk-zones";
 export { areaShapes, sectorShapes } from "@/features/beaches/lib/beach-map";
 export {
+  createRiskZone,
+  deleteRiskZone,
+  fetchManageRiskZones,
+  fetchRiskZoneBeaches,
+  riskZoneErrorMessage,
+  setRiskZoneActive,
+  confirmRiskZone,
+  updateRiskZone,
+} from "@/features/beaches/api/risk-zones";
+export {
   BEACH_KIND_LABEL,
+  RISK_PERSISTENCE_LABEL,
+  RISK_TYPE_COLOR,
+  RISK_TYPE_LABEL,
   boundsTuple,
   sectorLabel,
   type Beach,
@@ -32,6 +47,9 @@ export {
   type NearbyBeaches,
   type RiskPersistence,
   type RiskType,
+  type RiskZoneBeachOption,
   type RiskZoneCollection,
+  type RiskZoneInput,
   type RiskZoneProperties,
+  type RiskZoneView,
 } from "@/features/beaches/types";

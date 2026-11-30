@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { Coordinates } from "@/shared/lib/geo";
 import {
   fetchUnmappedAlerts,
   signalErrorMessage,
@@ -26,7 +27,11 @@ const EMPTY: readonly PublicUnmappedSignal[] = [];
  * validade — o cliente não decide vigência. O polling respeita a aba: escondida
  * não consulta; ao voltar, consulta na hora.
  */
-export function useUnmappedAlerts(): UnmappedAlertsState {
+export function useUnmappedAlerts(
+  coords?: Coordinates | null,
+): UnmappedAlertsState {
+  const lat = coords?.latitude ?? null;
+  const lon = coords?.longitude ?? null;
   const [alerts, setAlerts] = useState<readonly PublicUnmappedSignal[]>(EMPTY);
   const [status, setStatus] = useState<UnmappedAlertsStatus>("loading");
   const [message, setMessage] = useState<string | null>(null);
@@ -36,6 +41,8 @@ export function useUnmappedAlerts(): UnmappedAlertsState {
     let cancelled = false;
     let timer = 0;
     let hasData = false;
+    const refCoords =
+      lat !== null && lon !== null ? { latitude: lat, longitude: lon } : null;
 
     const schedule = () => {
       timer = window.setTimeout(() => {
@@ -50,7 +57,7 @@ export function useUnmappedAlerts(): UnmappedAlertsState {
         return;
       }
       try {
-        const next = await fetchUnmappedAlerts();
+        const next = await fetchUnmappedAlerts(refCoords);
         if (cancelled) return;
         hasData = true;
         setAlerts(next);
@@ -81,7 +88,7 @@ export function useUnmappedAlerts(): UnmappedAlertsState {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onVisible);
     };
-  }, [attempt]);
+  }, [attempt, lat, lon]);
 
   const reload = useCallback(() => {
     setStatus((current) => (current === "error" ? "loading" : current));

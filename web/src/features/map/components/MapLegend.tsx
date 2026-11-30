@@ -45,6 +45,16 @@ export function MapLegend({ className = "" }: MapLegendProps) {
             <span className="text-ocean-500">(alerta em triagem)</span>
           </span>
         </li>
+        <li className="flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className="size-5 shrink-0 rounded-md border-2 border-coral-500 bg-coral-500/25 shadow-sm"
+          />
+          <span>
+            Zona de risco{" "}
+            <span className="text-ocean-500">(área delimitada)</span>
+          </span>
+        </li>
       </ul>
     </aside>
   );

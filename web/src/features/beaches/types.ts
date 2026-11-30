@@ -147,3 +147,67 @@ export const BEACH_KIND_LABEL: Record<BeachKind, string> = {
 
 /** Mantém a bandeira tipada para quando a sinalização real chegar. */
 export type BeachFlag = FlagColor;
+
+export const RISK_TYPE_LABEL: Record<RiskType, string> = {
+  RIP_CURRENT: "Corrente de retorno",
+  SUBMERGED_DROP_OFF: "Vala ou degrau submerso",
+  STRONG_WAVES: "Ondas fortes / arrebentação",
+  ROCKS_AND_PIERS: "Pedras, costão ou píer",
+  WHIRLPOOL_OR_DEEP_POOL: "Redemoinho ou poço profundo",
+  MARINE_ANIMALS: "Animais marinhos",
+  WATER_POLLUTION: "Água imprópria / poluição",
+  EXTREME_WEATHER: "Tempo severo",
+  OTHER: "Outro risco",
+};
+
+export const RISK_TYPE_COLOR: Record<RiskType, string> = {
+  RIP_CURRENT: "#ef4444",
+  SUBMERGED_DROP_OFF: "#f97316",
+  STRONG_WAVES: "#f59e0b",
+  ROCKS_AND_PIERS: "#7c3aed",
+  WHIRLPOOL_OR_DEEP_POOL: "#0ea5e9",
+  MARINE_ANIMALS: "#d946ef",
+  WATER_POLLUTION: "#65a30d",
+  EXTREME_WEATHER: "#0f172a",
+  OTHER: "#64748b",
+};
+
+export const RISK_PERSISTENCE_LABEL: Record<RiskPersistence, string> = {
+  PERMANENT: "Permanente",
+  SEMI_PERMANENT: "Temporária (com validade)",
+};
+
+export interface RiskZoneView {
+  readonly id: string;
+  readonly beachId: string;
+  readonly beachName: string;
+  readonly name: string;
+  readonly riskType: RiskType;
+  readonly persistence: RiskPersistence;
+  readonly description: string | null;
+  readonly color: string;
+  readonly validFrom: string;
+  readonly validUntil: string | null;
+  readonly lastConfirmedAt: string | null;
+  readonly active: boolean;
+  readonly geometry: Polygon;
+}
+
+export interface RiskZoneInput {
+  readonly beachId: string;
+  readonly name: string;
+  readonly riskType: RiskType;
+  readonly description: string | null;
+  readonly persistence: RiskPersistence;
+  readonly validUntil: string | null;
+  readonly geometry: Polygon;
+}
+
+export interface RiskZoneBeachOption {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: BeachKind;
+  readonly municipality: string;
+  readonly stateCode: string;
+  readonly sectorCount: number;
+}

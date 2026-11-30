@@ -36,6 +36,7 @@ export interface MapViewProps {
   readonly markers: readonly MapMarker[];
   readonly selectedMarkerId: string | null;
   readonly onSelectMarker: (markerId: string | null) => void;
+  readonly onSelectRiskZone?: (zoneId: string | null) => void;
   readonly riskZones: FeatureCollection<Polygon>;
   readonly showRisks: boolean;
   readonly showMarkers: boolean;
@@ -87,6 +88,7 @@ export function MapView({
   markers,
   selectedMarkerId,
   onSelectMarker,
+  onSelectRiskZone,
   riskZones,
   showRisks,
   showMarkers,
@@ -102,6 +104,7 @@ export function MapView({
   const userMarkerRef = useRef<Marker | null>(null);
 
   const onSelectRef = useRef(onSelectMarker);
+  const onSelectRiskZoneRef = useRef(onSelectRiskZone);
 
   const [ready, setReady] = useState(false);
   const [noWebGL] = useState(() => !supportsWebGL());
@@ -112,6 +115,10 @@ export function MapView({
   useEffect(() => {
     onSelectRef.current = onSelectMarker;
   }, [onSelectMarker]);
+
+  useEffect(() => {
+    onSelectRiskZoneRef.current = onSelectRiskZone;
+  }, [onSelectRiskZone]);
 
   // Cria o mapa uma única vez. Camadas e marcadores são atualizados depois,
   // sem recriar o mapa (recriar derrubava o hover e "teleportava" os pins).
@@ -283,14 +290,47 @@ export function MapView({
         setReady(true);
       });
 
+      map.on("mouseenter", "risks-fill", () => {
+        if (onSelectRiskZoneRef.current && map) {
+          map.getCanvas().style.cursor = "pointer";
+        }
+      });
+
+      map.on("mouseleave", "risks-fill", () => {
+        if (map) {
+          map.getCanvas().style.cursor = "";
+        }
+      });
+
+      map.on("click", "risks-fill", (event) => {
+        const originalTarget = event.originalEvent
+          ?.target as HTMLElement | null;
+        if (originalTarget?.closest("[data-map-marker='true']")) {
+          return;
+        }
+        const featureId = event.features?.[0]?.properties?.id;
+        if (typeof featureId === "string" && featureId) {
+          onSelectRiskZoneRef.current?.(featureId);
+        }
+      });
+
       map.on("click", (event) => {
         const originalTarget = event.originalEvent
           ?.target as HTMLElement | null;
         if (originalTarget?.closest("[data-map-marker='true']")) {
           return;
         }
+        if (
+          map &&
+          map.getLayer("risks-fill") &&
+          map.queryRenderedFeatures(event.point, { layers: ["risks-fill"] })
+            .length > 0
+        ) {
+          return;
+        }
 
         onSelectRef.current(null);
+        onSelectRiskZoneRef.current?.(null);
       });
     })();
 

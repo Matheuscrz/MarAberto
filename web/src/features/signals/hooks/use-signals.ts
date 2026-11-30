@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { Coordinates } from "@/shared/lib/geo";
 import {
   fetchActiveSignals,
   fetchBeachSignals,
@@ -37,8 +38,8 @@ interface LoadedSignals {
  * consulta; ao voltar, consulta na hora. A vigência continua sendo decisão do
  * servidor — o cliente nunca recebe bandeira vencida nesta rota.
  */
-export function useSignals(): SignalsState {
-  return useSignalSource(null, MAP_POLL_MS, true);
+export function useSignals(coords?: Coordinates | null): SignalsState {
+  return useSignalSource(null, MAP_POLL_MS, true, coords);
 }
 
 /**
@@ -55,10 +56,14 @@ function useSignalSource(
   beachId: string | null,
   intervalMs: number,
   enabled: boolean,
+  coords?: Coordinates | null,
 ): SignalsState {
+  const lat = coords?.latitude ?? null;
+  const lon = coords?.longitude ?? null;
   // Os dados guardam a chave da consulta que os produziu: trocar de praia nunca
   // mostra, nem por um quadro, a bandeira da praia anterior.
-  const key = beachId ?? MAP_KEY;
+  const key =
+    beachId ?? (lat !== null && lon !== null ? `${lat.toFixed(4)}:${lon.toFixed(4)}` : MAP_KEY);
   const [loaded, setLoaded] = useState<LoadedSignals | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -67,6 +72,8 @@ function useSignalSource(
 
     let cancelled = false;
     let timer = 0;
+    const refCoords =
+      lat !== null && lon !== null ? { latitude: lat, longitude: lon } : null;
 
     const schedule = () => {
       timer = window.setTimeout(() => {
@@ -84,7 +91,7 @@ function useSignalSource(
       try {
         const next =
           beachId === null
-            ? await fetchActiveSignals()
+            ? await fetchActiveSignals(refCoords)
             : await fetchBeachSignals(beachId);
         if (cancelled) return;
         setLoaded({ key, signals: next, status: "ready", message: null });
@@ -117,7 +124,7 @@ function useSignalSource(
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onVisible);
     };
-  }, [beachId, key, intervalMs, enabled, attempt]);
+  }, [beachId, key, intervalMs, enabled, attempt, lat, lon]);
 
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
 
