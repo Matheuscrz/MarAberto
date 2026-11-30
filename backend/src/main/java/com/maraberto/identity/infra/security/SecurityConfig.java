@@ -109,7 +109,9 @@ public class SecurityConfig {
                         .hasAnyRole("LIFEGUARD", "COORDINATOR", "ADMIN")
                         .requestMatchers("/api/v1/operations/flags/**",
                                 "/api/v1/operations/stations",
-                                "/api/v1/operations/stations/**")
+                                "/api/v1/operations/stations/**",
+                                "/api/v1/operations/risk-zones",
+                                "/api/v1/operations/risk-zones/**")
                         .hasAnyRole("LIFEGUARD", "COORDINATOR", "ADMIN")
                         .requestMatchers("/api/v1/operations/**").hasAnyRole("COORDINATOR", "ADMIN")
                         .requestMatchers("/api/v1/dispatch/**")

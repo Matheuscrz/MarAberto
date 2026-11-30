@@ -96,7 +96,7 @@ public class PublicRiskZoneRepository {
         properties.put("name", rs.getString("name"));
         properties.put("riskType", riskType.name());
         properties.put("persistence", persistence.name());
-        properties.put("color", colorOf(riskType));
+        properties.put("color", riskType.color());
         properties.put("beachId", beachId.toString());
         properties.put("beachName", rs.getString("beach_name"));
         putNullable(properties, "description", rs.getString("description"));
@@ -134,20 +134,5 @@ public class PublicRiskZoneRepository {
             throw new IllegalStateException("Geometria GeoJSON inválida em critical_zones",
                     exception);
         }
-    }
-
-    /** Cor estável por tipo de risco, usada pela camada de preenchimento do mapa. */
-    private static String colorOf(RiskType riskType) {
-        return switch (riskType) {
-            case RIP_CURRENT -> "#ef4444";
-            case SUBMERGED_DROP_OFF -> "#f97316";
-            case STRONG_WAVES -> "#f59e0b";
-            case ROCKS_AND_PIERS -> "#7c3aed";
-            case WHIRLPOOL_OR_DEEP_POOL -> "#0ea5e9";
-            case MARINE_ANIMALS -> "#d946ef";
-            case WATER_POLLUTION -> "#65a30d";
-            case EXTREME_WEATHER -> "#0f172a";
-            case OTHER -> "#64748b";
-        };
     }
 }
