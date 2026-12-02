@@ -20,3 +20,6 @@ dist/
 build/
 coverage/
 
+# Local planning docs (not committed)
+docs/plan/roadmap-pos-v1.0.2.md
+

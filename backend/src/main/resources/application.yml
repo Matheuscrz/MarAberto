@@ -28,11 +28,26 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+
   # Limites defensivos para reduzir superfície de abuso (DoS, payloads gigantes).
   servlet:
     multipart:
-      max-file-size: 12MB
-      max-request-size: 14MB
+      max-file-size: 8MB
+      max-request-size: 8MB
 
   # Redis é opcional para os fluxos que ainda não dependem dele. A conexão é
   # criada de forma preguiçosa pelo Lettuce; sem Redis, a aplicação sobe e
@@ -218,6 +233,10 @@ maraberto:
     temporary-password-ttl: ${IDENTITY_TEMPORARY_PASSWORD_TTL:PT24H}
     # Política da senha definitiva (o cadastro antigo continua com o mínimo 8).
     password-min-length: ${IDENTITY_PASSWORD_MIN_LENGTH:12}
+    # Dispositivo confiável MFA (cookie HttpOnly; padrão 30 dias).
+    mfa-trusted-device-ttl: ${IDENTITY_MFA_TRUSTED_DEVICE_TTL:P30D}
+    # Recuperação de emergência de MFA de ADMIN via boot (deixe vazio em operação normal).
+    mfa-recovery-email: ${ADMIN_MFA_RECOVERY_EMAIL:}
     bootstrap-admin:
       # Cria o usuário administrador inicial (admin / admin) com troca obrigatória
       # de senha no primeiro login quando não existe nenhum ADMIN ativo no banco.
@@ -230,6 +249,12 @@ maraberto:
       # Contas de desenvolvimento para o login real das três áreas. Desligado
       # por padrão e recusado no perfil `prod`.
       enabled: ${IDENTITY_DEV_SEED:false}
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    from: ${MAIL_FROM:no-reply@maraberto.dev}
+    from-name: ${MAIL_FROM_NAME:MarAberto}
+    public-base-url: ${MAIL_PUBLIC_BASE_URL:http://localhost}
+    reset-token-ttl: ${MAIL_RESET_TOKEN_TTL:PT20M}
   operations:
     dev-seed:
       # Posto fixo e base móvel de demonstração para abrir plantão e testar o
@@ -299,6 +324,10 @@ server:
 
 management:
   health:
+    mail:
+      # E-mail é opcional por instalação (MAIL_ENABLED=false por padrão): não pode
+      # derrubar /actuator/health quando o SMTP não está configurado.
+      enabled: false
     redis:
       # Redis é opcional/degradável (fallback local + circuit breaker): não pode
       # derrubar /actuator/health nem reiniciar o container.

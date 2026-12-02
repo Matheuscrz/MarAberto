@@ -66,6 +66,7 @@ export async function loginRequest(
 export async function verifyMfaRequest(input: {
   readonly challengeToken: string;
   readonly code: string;
+  readonly trustDevice?: boolean;
 }): Promise<AuthSession> {
   const response = await apiRequest<SessionResponse>(
     "/api/v1/auth/mfa/verify",
@@ -111,6 +112,98 @@ export async function disableMfaRequest(input: {
       body: JSON.stringify(input),
     },
     8000,
+  );
+}
+
+export async function regenerateRecoveryCodesRequest(input: {
+  readonly currentPassword: string;
+  readonly code: string;
+}): Promise<MfaConfirmData> {
+  return apiRequest<MfaConfirmData>(
+    "/api/v1/auth/mfa/recovery-codes/regenerate",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+    8000,
+  );
+}
+
+export async function revokeTrustedDevicesRequest(): Promise<void> {
+  await apiRequestVoid(
+    "/api/v1/auth/mfa/trusted-devices",
+    { method: "DELETE" },
+    8000,
+  );
+}
+
+export async function passwordResetStatusRequest(): Promise<boolean> {
+  try {
+    const data = await apiRequest<{ readonly enabled: boolean }>(
+      "/api/v1/auth/password-reset/status",
+      {},
+      5000,
+    );
+    return Boolean(data.enabled);
+  } catch {
+    return false;
+  }
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  await apiRequestVoid(
+    "/api/v1/auth/password-reset/request",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    },
+    10000,
+  );
+}
+
+export async function confirmPasswordReset(input: {
+  readonly token: string;
+  readonly newPassword: string;
+}): Promise<void> {
+  await apiRequestVoid(
+    "/api/v1/auth/password-reset/confirm",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+    10000,
+  );
+}
+
+export async function requestMfaRecoveryRequest(
+  challengeToken: string,
+): Promise<void> {
+  await apiRequestVoid(
+    "/api/v1/auth/mfa/recovery/request",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ challengeToken }),
+    },
+    10000,
+  );
+}
+
+export async function confirmMfaRecoveryRequest(input: {
+  readonly token: string;
+  readonly currentPassword: string;
+}): Promise<void> {
+  await apiRequestVoid(
+    "/api/v1/auth/mfa/recovery/confirm",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+    10000,
   );
 }
 

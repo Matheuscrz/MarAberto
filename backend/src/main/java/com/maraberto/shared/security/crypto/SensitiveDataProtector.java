@@ -13,6 +13,7 @@ import java.util.Locale;
 public class SensitiveDataProtector {
 
     public static final String AAD_EMERGENCY_OUTBOX = "maraberto:emergency-outbox:v1";
+    public static final String AAD_IDENTITY_OUTBOX = "maraberto:identity-outbox:v1";
     public static final String AAD_JPA_FIELD = "maraberto:jpa-field:v1";
     public static final String AAD_USER_NAME = "maraberto:operational-users:name:v1";
     public static final String AAD_USER_EMAIL = "maraberto:operational-users:email:v1";

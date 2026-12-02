@@ -1,7 +1,5 @@
 import type { ApiProblem } from "@/shared/types/api";
-import { isNativeApp } from "@/shared/lib/platform";
 import { reportBackendReachable, reportBackendUnreachable } from "@/shared/lib/backend-status";
-import type { NativeHttpResponse } from "@/shared/lib/native";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 
@@ -85,13 +83,6 @@ async function execute(
       ? authBridge.getAccessToken()
       : null;
 
-  // No app a API é outra origem e o backend não abre CORS: todas as chamadas
-  // saem pelo HTTP nativo, com timeout explícito e o cookie do refresh no jar
-  // do processo (`CapacitorCookies`), inclusive entre reinícios do app.
-  if (isNativeApp()) {
-    return executeNative(path, init, timeoutMs, token);
-  }
-
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
 
@@ -99,8 +90,6 @@ async function execute(
     return await fetch(`${API_BASE_URL}${path}`, {
       ...init,
       signal: controller.signal,
-      // No navegador/PWA o refresh é same-origin (o app usa `executeNative`,
-      // que não passa por `fetch`).
       credentials: "same-origin",
       cache: "no-store",
       headers: {
@@ -122,80 +111,6 @@ async function execute(
   } finally {
     window.clearTimeout(timeout);
   }
-}
-
-/**
- * Chamadas do app pelo HTTP nativo, sem CORS e com timeout explícito.
- *
- * <p>O cookie de refresh continua sendo do backend (`HttpOnly; Secure;
- * SameSite=Strict`) e não passa pelo JavaScript: o plugin core
- * `CapacitorCookies` registra o `CookieHandler` do processo com o
- * `CookieManager` do WebView, então o `HttpURLConnection` usado pelo
- * `CapacitorHttp` envia o cookie no refresh/logout e guarda o `Set-Cookie` do
- * login — inclusive entre reinícios do app. Nenhum token entra em storage web.
- */
-async function executeNative(
-  path: string,
-  init: RequestInit,
-  timeoutMs: number,
-  token: string | null,
-): Promise<Response> {
-  const { nativeHttpRequest } = await import("@/shared/lib/native");
-  const url = `${API_BASE_URL}${path}`;
-  const headers: Record<string, string> = { Accept: "application/json" };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-  new Headers(init.headers).forEach((value, key) => {
-    headers[key] = value;
-  });
-
-  let response: NativeHttpResponse;
-  try {
-    response = await nativeHttpRequest({
-      url,
-      method: init.method ?? "GET",
-      headers,
-      data: typeof init.body === "string" ? init.body : undefined,
-      connectTimeout: timeoutMs,
-      readTimeout: timeoutMs,
-    });
-  } catch {
-    throw new ApiError(0, undefined, true, "Sem conexão com o servidor");
-  }
-
-  return toNativeResponse(response);
-}
-
-function toNativeResponse(response: NativeHttpResponse): Response {
-  const contentType = headerValue(response.headers, "content-type") ?? "";
-  const hasBody =
-    response.status !== 204 &&
-    response.data !== null &&
-    response.data !== undefined &&
-    response.data !== "";
-  const body: BodyInit | null = hasBody
-    ? contentType.includes("json")
-      ? JSON.stringify(response.data)
-      : String(response.data)
-    : null;
-  return new Response(body, {
-    status: response.status,
-    headers: contentType ? { "Content-Type": contentType } : undefined,
-  });
-}
-
-function headerValue(
-  headers: Record<string, string>,
-  name: string,
-): string | undefined {
-  const target = name.toLowerCase();
-  for (const [key, value] of Object.entries(headers)) {
-    if (key.toLowerCase() === target) {
-      return value;
-    }
-  }
-  return undefined;
 }
 
 /** Normaliza erro RFC 9457 em `ApiError`. */

@@ -54,6 +54,7 @@ public class AuthenticationService {
     private final AuditTrail auditTrail;
     private final TokenRevocationService tokenRevocationService;
     private final MfaService mfaService;
+    private final TrustedDeviceService trustedDeviceService;
 
     /**
      * Hash descartável usado para gastar o mesmo tempo de Argon2 quando o
@@ -72,7 +73,8 @@ public class AuthenticationService {
             PasswordPolicy passwordPolicy,
             AuditTrail auditTrail,
             TokenRevocationService tokenRevocationService,
-            MfaService mfaService) {
+            MfaService mfaService,
+            TrustedDeviceService trustedDeviceService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -84,6 +86,7 @@ public class AuthenticationService {
         this.auditTrail = auditTrail;
         this.tokenRevocationService = tokenRevocationService;
         this.mfaService = mfaService;
+        this.trustedDeviceService = trustedDeviceService;
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -132,9 +135,13 @@ public class AuthenticationService {
      * transação, a exceção faria rollback e o bloqueio nunca existiria.
      */
     public LoginResult login(LoginCommand cmd, RequestMetadata metadata) {
+        return login(cmd, null, metadata);
+    }
+
+    public LoginResult login(LoginCommand cmd, String trustedDeviceToken, RequestMetadata metadata) {
         ipRateLimiter.check(metadata.ipAddress());
         OperationalUser user = authenticate(cmd);
-        if (user.isTotpEnabled()) {
+        if (user.isTotpEnabled() && !trustedDeviceService.isTrusted(user.getId(), trustedDeviceToken)) {
             String challenge = jwtService.generateMfaChallengeToken(user.getId());
             return new LoginResult(
                     AuthResponse.mfaChallenge(challenge, AuthenticatedUserResponse.from(user)),
@@ -147,10 +154,15 @@ public class AuthenticationService {
                 response(user), refresh.token(), refresh.expiresAt());
     }
 
+    public LoginResult verifyMfa(String challengeToken, String code, RequestMetadata metadata) {
+        return verifyMfa(challengeToken, code, false, metadata);
+    }
+
     /**
      * Conclui o login 2FA após validação do código TOTP ou código de recuperação.
      */
-    public LoginResult verifyMfa(String challengeToken, String code, RequestMetadata metadata) {
+    public LoginResult verifyMfa(
+            String challengeToken, String code, boolean trustDevice, RequestMetadata metadata) {
         ipRateLimiter.check(metadata.ipAddress());
         UUID userId;
         try {
@@ -168,8 +180,11 @@ public class AuthenticationService {
         }
         RefreshTokenService.IssuedRefreshToken refresh =
                 refreshTokenService.issueForNewLogin(user, metadata);
+        String trustedToken = trustDevice
+                ? trustedDeviceService.trustDevice(user.getId(), metadata).token()
+                : null;
         return new LoginResult(
-                response(user), refresh.token(), refresh.expiresAt());
+                response(user), refresh.token(), refresh.expiresAt(), trustedToken);
     }
 
     /**
@@ -267,6 +282,7 @@ public class AuthenticationService {
 
         user.definePassword(passwordEncoder.encode(newPassword), now);
         userRepository.saveAndFlush(user);
+        trustedDeviceService.revokeAllForUser(userId, false, metadata);
         refreshTokenService.revokeAllForUser(userId);
         tokenRevocationService.revokeAllForUser(userId, now);
         revokeBearerIfPresent(bearerToken);
@@ -367,6 +383,14 @@ public class AuthenticationService {
      * Resultado interno do login/refresh: a resposta HTTP e o valor do refresh
      * que o controller coloca no cookie {@code HttpOnly}.
      */
-    public record LoginResult(AuthResponse response, String refreshToken, Instant refreshExpiresAt) {
+    public record LoginResult(
+            AuthResponse response,
+            String refreshToken,
+            Instant refreshExpiresAt,
+            String trustedDeviceToken) {
+
+        public LoginResult(AuthResponse response, String refreshToken, Instant refreshExpiresAt) {
+            this(response, refreshToken, refreshExpiresAt, null);
+        }
     }
 }

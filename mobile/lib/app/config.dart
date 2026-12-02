@@ -1,0 +1,37 @@
+import 'package:flutter/foundation.dart';
+import 'package:latlong2/latlong.dart';
+
+/// Runtime configuration injected via `--dart-define` with safe local defaults.
+class AppConfig {
+  AppConfig._();
+
+  static const String _envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
+  static const String emergencyNumber = String.fromEnvironment(
+    'EMERGENCY_NUMBER',
+    defaultValue: '193',
+  );
+
+  static const double _defaultLat = -14.2350;
+  static const double _defaultLon = -51.9253;
+  static const double defaultZoom = 4.5;
+  static const double focusedZoom = 14.5;
+  static const int nearbyRadiusMeters = 30000;
+
+  static LatLng get defaultCenter {
+    const latStr = String.fromEnvironment('MAP_DEFAULT_LAT');
+    const lonStr = String.fromEnvironment('MAP_DEFAULT_LON');
+    final lat = double.tryParse(latStr) ?? _defaultLat;
+    final lon = double.tryParse(lonStr) ?? _defaultLon;
+    return LatLng(lat, lon);
+  }
+
+  static String get apiBaseUrl {
+    if (_envApiBaseUrl.isNotEmpty) {
+      return _envApiBaseUrl.replaceAll(RegExp(r'/+$'), '');
+    }
+    if (!kReleaseMode && defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:8080';
+    }
+    return 'http://localhost:8080';
+  }
+}

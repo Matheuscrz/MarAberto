@@ -7,11 +7,11 @@
 - **MarAberto** (`Praias-Seguras`): plataforma open source de segurança balnear multi-instalação (forks por estado). Ferramenta de apoio operacional; **não substitui o 193**.
 - **Unidade territorial**: Área de banho (`BEACH`, `RIVER`, `DAM`, `LAGOON`) dividida em `beach_sectors` via importação KML/QGIS (ADR-016, ADR-021). Zero dado regional fixo no código.
 - **Fora da v1**: aba `/mares` removida da navegação, do PWA e do app (rota redireciona para o mapa); `features/tides` e o módulo `tides` ficam inativos. RF03/RF31 voltam no **R2**, com provider validado.
-- **App Mobile**: WebView Capacitor 8 apontando para `web/` (ADR-019). Pasta `mobile/` (Flutter) congelada.
+- **App Mobile**: Aplicativo nativo em Flutter (`mobile/`) para público (banhista) e guarda-vidas (`LIFEGUARD`), com FCM, alarme nativo de SOS e sessão JWT cifrada no Android KeyStore. Capacitor foi descomissionado; `web/` atua exclusivamente como Web/PWA (inclusive `/gestao` e `/admin`).
 
 ## Stack e Arquitetura
 
-- **Backend (`backend/`)**: Java 21, Spring Boot 3.3.4, **Spring Modulith 1.2.13** (ADR-011), Virtual Threads, Gradle, PostgreSQL 16 + PostGIS, Flyway (`ddl-auto: validate`, **próxima migration: `V30`**), Redis (opcional no boot, nunca fonte da verdade), RabbitMQ (opcional), S3 (Garage).
+- **Backend (`backend/`)**: Java 21, Spring Boot 3.3.4, **Spring Modulith 1.2.13** (ADR-011), Virtual Threads, Gradle, PostgreSQL 16 + PostGIS, Flyway (`ddl-auto: validate`, **próxima migration: `V34`**), Redis (opcional no boot, nunca fonte da verdade), RabbitMQ (opcional), S3 (Garage).
   - **Módulos (`com.maraberto.*`)**: `identity`, `region`, `beaches`, `operations`, `emergency`, `occurrences`, `safety`, `tides` (inativo), `content`, `occupancy`, `media`, `realtime`, `audit`, `analytics`, `shared`.
   - **Fronteira estrita**: Módulos importam apenas pacotes `api/` públicos de outros módulos (`ModularityTests`).
 - **Frontend (`web/`)**: Vite 8, React 19, TypeScript 6, Tailwind 4, MapLibre GL + PMTiles, STOMP/WebSocket.
@@ -60,5 +60,4 @@
 
 - `docs/Requirements.md` e `docs/Architecture.md` — requisitos e arquitetura detalhada.
 - `docs/adr/001`–`029` — decisões arquiteturais.
-- `docs/plan/fatias-10-13-operacao-gestao-admin-ocupacao.md` — diagnóstico das fatias 10–13.
-- Histórico das entregas anteriores (Fatias 1–12, correções pós-Fatia 11, alertas/plantão livre, identidade/auditoria e atualização dinâmica do mapa público) está persistido no `ai-memory` (`history/*`).
+- `docs/plan/roadmap-pos-v1.0.2.md` — inventário arquitetado vs. implementado pós-v1.0.2 e próximos passos (login/MFA, Flutter, R2/R3).
