@@ -1,0 +1,34 @@
+# Changelog
+
+Todas as mudanças notáveis do projeto **MarAberto** são documentadas neste arquivo.
+
+O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e o versionamento segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
+
+## [Unreleased]
+
+## [1.1.0] - 2026-12-02
+
+### Adicionado
+- **Aplicativo Mobile Flutter (`mobile/`):** lançamento da primeira versão nativa para Android/iOS, substituindo o Capacitor:
+  - Área pública com mapa interativo, praias, setores, central Aprender e acionamento de SOS.
+  - Autenticação para guarda-vidas (`LIFEGUARD`) com suporte a MFA, sessão JWT cifrada no Android KeyStore e console operacional.
+  - Notificações push via FCM HTTP v1 com OAuth e alarme nativo de SOS (`SosAlarmManager`) para atendimento em campo.
+  - Suíte de testes unitários para modelos, sessão JWT/MFA, praias e telas operacionais.
+- **Zonas de Risco e Camadas no Mapa:**
+  - API de gestão de zonas de risco no módulo `beaches` com testes automatizados.
+  - Tela de gestão de zonas de risco na coordenação (`/gestao`) e operação (`/operador`).
+  - Seletor de camadas público e ficha de zonas de risco no mapa.
+- **MFA e Recuperação de Conta:**
+  - Dispositivos confiáveis para MFA por 30 dias (`V31`).
+  - Regeneração de códigos de recuperação e reset administrativo de MFA.
+  - Fluxo de recuperação de senha e de MFA por e-mail via Transactional Outbox e RabbitMQ Stream (`V30`, `V33`).
+- **Privacidade:** página pública de Política de Privacidade e link na tela Sobre.
+
+### Alterado
+- **Filtro por proximidade (30 km):** carga do mapa público, postos, bandeiras e alertas filtrados por raio de até 30 km do usuário, com ordenação por distância e centralização ao selecionar.
+- **Frontend exclusivamente Web/PWA (`web/`):** remoção completa do Capacitor e suas dependências de empacotamento nativo.
+
+### Corrigido
+- Ajustes na CSP do Nginx para permitir thumbnails do YouTube no PWA.
+- Correção no mapeamento KML de áreas de banho de Sergipe.
+- Correções de segurança, complexidade cognitiva e qualidade apontadas pelo SonarQube no frontend, Android e configurações de build.
