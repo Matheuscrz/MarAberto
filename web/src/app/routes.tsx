@@ -26,6 +26,16 @@ const LoginPage = lazy(() =>
     default: m.LoginPage,
   })),
 );
+const ResetPasswordPage = lazy(() =>
+  import("@/features/auth/pages/ResetPasswordPage").then((m) => ({
+    default: m.ResetPasswordPage,
+  })),
+);
+const MfaRecoveryPage = lazy(() =>
+  import("@/features/auth/pages/MfaRecoveryPage").then((m) => ({
+    default: m.MfaRecoveryPage,
+  })),
+);
 const ChangePasswordPage = lazy(() =>
   import("@/features/auth/pages/ChangePasswordPage").then((m) => ({
     default: m.ChangePasswordPage,
@@ -138,6 +148,14 @@ export function AppRoutes() {
     <Routes>
       {/* Login único: o papel decide a área de destino (ADR-009). */}
       <Route path="login" element={withFallback(<LoginPage />)} />
+      <Route
+        path="redefinir-senha"
+        element={withFallback(<ResetPasswordPage />)}
+      />
+      <Route
+        path="recuperar-mfa"
+        element={withFallback(<MfaRecoveryPage />)}
+      />
 
       {/* Troca obrigatória da senha temporária (ADR-027). */}
       <Route

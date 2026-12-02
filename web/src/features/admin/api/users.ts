@@ -15,6 +15,7 @@ export interface AdminUser {
   readonly role: Role;
   readonly active: boolean;
   readonly mustChangePassword: boolean;
+  readonly mfaEnabled?: boolean;
   readonly temporaryPasswordExpiresAt?: string;
   readonly passwordChangedAt?: string;
   readonly createdAt: string;
@@ -103,4 +104,10 @@ export async function resetAdminUserPassword(
     `/api/v1/admin/users/${userId}/password-reset`,
     { method: "POST" },
   );
+}
+
+export async function resetAdminUserMfa(userId: string): Promise<AdminUser> {
+  return apiRequest<AdminUser>(`/api/v1/admin/users/${userId}/mfa/reset`, {
+    method: "POST",
+  });
 }
