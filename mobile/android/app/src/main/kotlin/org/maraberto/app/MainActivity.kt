@@ -1,0 +1,168 @@
+package org.maraberto.app
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+class MainActivity : FlutterActivity() {
+
+    private val alarmChannelName = "org.maraberto.app/sos_alarm"
+    private val sessionChannelName = "org.maraberto.app/session_storage"
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        SosAlarmManager.ensureChannel(applicationContext)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, alarmChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "ensurePermission" -> {
+                        ensureNotificationPermission()
+                        result.success(true)
+                    }
+                    "alert" -> {
+                        SosAlarmManager.alert(
+                            applicationContext,
+                            call.argument<String>("callId"),
+                            call.argument<String>("distance"),
+                        )
+                        result.success(true)
+                    }
+                    "stop" -> {
+                        SosAlarmManager.stop(applicationContext)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, sessionChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "read" -> result.success(SecureSessionStore.read(applicationContext))
+                    "write" -> {
+                        val payload = call.argument<String>("payload")
+                        if (payload.isNullOrEmpty()) {
+                            SecureSessionStore.clear(applicationContext)
+                        } else {
+                            SecureSessionStore.write(applicationContext, payload)
+                        }
+                        result.success(true)
+                    }
+                    "clear" -> {
+                        SecureSessionStore.clear(applicationContext)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
+    private fun ensureNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        requestPermissions(
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            REQUEST_NOTIFICATIONS,
+        )
+    }
+
+    private companion object {
+        const val REQUEST_NOTIFICATIONS = 1001
+    }
+}
+
+private object SecureSessionStore {
+    private const val PREFS_NAME = "maraberto_secure_session"
+    private const val KEY_PAYLOAD = "session_payload"
+    private const val KEY_ALIAS = "maraberto_session_aes_key"
+    private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+    private const val TRANSFORMATION = "AES/GCM/NoPadding"
+
+    private fun getOrCreateKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        val existing = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+        if (existing != null) return existing
+        val generator = KeyGenerator.getInstance(
+            KeyProperties.KEY_ALGORITHM_AES,
+            ANDROID_KEYSTORE,
+        )
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build(),
+        )
+        return generator.generateKey()
+    }
+
+    fun write(context: Context, payload: String) {
+        try {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+            val encrypted = cipher.doFinal(payload.toByteArray(Charsets.UTF_8))
+            val combined = Base64.encodeToString(cipher.iv, Base64.NO_WRAP) +
+                ":" +
+                Base64.encodeToString(encrypted, Base64.NO_WRAP)
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_PAYLOAD, combined)
+                .apply()
+        } catch (_: Exception) {
+            clear(context)
+        }
+    }
+
+    fun read(context: Context): String? {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_PAYLOAD, null) ?: return null
+        val parts = raw.split(':', limit = 2)
+        if (parts.size != 2) {
+            clear(context)
+            return null
+        }
+        return try {
+            val iv = Base64.decode(parts[0], Base64.NO_WRAP)
+            val data = Base64.decode(parts[1], Base64.NO_WRAP)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(data), Charsets.UTF_8)
+        } catch (_: Exception) {
+            clear(context)
+            null
+        }
+    }
+
+    fun clear(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_PAYLOAD)
+            .apply()
+    }
+}

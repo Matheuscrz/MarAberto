@@ -46,3 +46,8 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Google Services (Firebase). O arquivo é por projeto/ambiente (contém API key
+# e ID do app) e vem do console do Firebase.
+google-services.json
+*:Zone.Identifier
