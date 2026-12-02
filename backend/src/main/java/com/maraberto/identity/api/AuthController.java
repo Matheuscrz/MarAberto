@@ -8,12 +8,19 @@ import com.maraberto.identity.api.dto.LoginCommand;
 import com.maraberto.identity.api.dto.MfaCodeRequest;
 import com.maraberto.identity.api.dto.MfaConfirmResponse;
 import com.maraberto.identity.api.dto.MfaDisableRequest;
+import com.maraberto.identity.api.dto.MfaRecoveryConfirmRequest;
+import com.maraberto.identity.api.dto.MfaRecoveryRequest;
 import com.maraberto.identity.api.dto.MfaSetupResponse;
 import com.maraberto.identity.api.dto.MfaVerifyRequest;
+import com.maraberto.identity.api.dto.PasswordResetConfirmRequest;
+import com.maraberto.identity.api.dto.PasswordResetRequest;
+import com.maraberto.identity.api.dto.PasswordResetStatusResponse;
 import com.maraberto.identity.application.AuthenticationService;
 import com.maraberto.identity.application.MfaService;
 import com.maraberto.identity.application.OriginVerifier;
+import com.maraberto.identity.application.PasswordResetService;
 import com.maraberto.identity.application.RequestMetadata;
+import com.maraberto.identity.application.TrustedDeviceService;
 import com.maraberto.identity.infra.security.CookieProperties;
 import com.maraberto.identity.infra.security.JwtProperties;
 import com.maraberto.shared.api.ApiProblem;
@@ -56,6 +63,8 @@ public class AuthController {
 
     private final AuthenticationService authenticationService;
     private final MfaService mfaService;
+    private final PasswordResetService passwordResetService;
+    private final TrustedDeviceService trustedDeviceService;
     private final JwtProperties jwtProperties;
     private final CookieProperties cookieProperties;
     private final OriginVerifier originVerifier;
@@ -63,11 +72,15 @@ public class AuthController {
     public AuthController(
             AuthenticationService authenticationService,
             MfaService mfaService,
+            PasswordResetService passwordResetService,
+            TrustedDeviceService trustedDeviceService,
             JwtProperties jwtProperties,
             CookieProperties cookieProperties,
             OriginVerifier originVerifier) {
         this.authenticationService = authenticationService;
         this.mfaService = mfaService;
+        this.passwordResetService = passwordResetService;
+        this.trustedDeviceService = trustedDeviceService;
         this.jwtProperties = jwtProperties;
         this.cookieProperties = cookieProperties;
         this.originVerifier = originVerifier;
@@ -92,8 +105,9 @@ public class AuthController {
     public ResponseEntity<AuthResponse> login(
             @Valid @RequestBody LoginCommand command,
             HttpServletRequest request) {
+        String trustedDeviceToken = AuthCookie.readTrustedDevice(request, cookieProperties.isSecure());
         AuthenticationService.LoginResult result =
-                authenticationService.login(command, metadata(request));
+                authenticationService.login(command, trustedDeviceToken, metadata(request));
         if (result.refreshToken() == null) {
             return ResponseEntity.ok(result.response());
         }
@@ -107,7 +121,7 @@ public class AuthController {
             @Valid @RequestBody MfaVerifyRequest command,
             HttpServletRequest request) {
         AuthenticationService.LoginResult result = authenticationService.verifyMfa(
-                command.challengeToken(), command.code(), metadata(request));
+                command.challengeToken(), command.code(), command.trustDevice(), metadata(request));
         return withRefreshCookie(result, jwtProperties.getRefreshTokenTtl());
     }
 
@@ -147,6 +161,90 @@ public class AuthController {
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE,
                         AuthCookie.clear(cookieProperties.isSecure()).toString())
+                .build();
+    }
+
+    @PostMapping("/mfa/recovery-codes/regenerate")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Regenerar códigos de recuperação de MFA",
+            description = "Exige senha atual e código TOTP/recuperação; invalida os códigos anteriores e retorna 8 novos.")
+    public MfaConfirmResponse regenerateRecoveryCodes(
+            @Valid @RequestBody MfaDisableRequest command,
+            Authentication authentication,
+            HttpServletRequest request) {
+        return mfaService.regenerateRecoveryCodes(
+                UUID.fromString(authentication.getName()),
+                command.currentPassword(),
+                command.code(),
+                metadata(request));
+    }
+
+    @DeleteMapping("/mfa/trusted-devices")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Revogar dispositivos confiáveis de MFA",
+            description = "Exige código MFA novamente no próximo login em todos os dispositivos e limpa o cookie atual.")
+    public ResponseEntity<Void> revokeTrustedDevices(
+            Authentication authentication,
+            HttpServletRequest request) {
+        trustedDeviceService.revokeAllForUser(
+                UUID.fromString(authentication.getName()), true, metadata(request));
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE,
+                        AuthCookie.clearTrustedDevice(cookieProperties.isSecure()).toString())
+                .build();
+    }
+
+    @GetMapping("/password-reset/status")
+    @Operation(summary = "Consultar disponibilidade da recuperação por e-mail")
+    public ResponseEntity<PasswordResetStatusResponse> passwordResetStatus() {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(new PasswordResetStatusResponse(passwordResetService.isEnabled()));
+    }
+
+    @PostMapping("/password-reset/request")
+    @Operation(summary = "Solicitar redefinição de senha via e-mail",
+            description = "Sempre responde 202 Accepted para evitar enumeração de contas.")
+    public ResponseEntity<Void> requestPasswordReset(
+            @Valid @RequestBody PasswordResetRequest command,
+            HttpServletRequest request) {
+        passwordResetService.requestReset(command.email(), metadata(request));
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/password-reset/confirm")
+    @Operation(summary = "Confirmar nova senha com token recebido por e-mail",
+            description = "Redefine a senha e revoga sessões ativas, preservando o MFA caso esteja habilitado.")
+    public ResponseEntity<Void> confirmPasswordReset(
+            @Valid @RequestBody PasswordResetConfirmRequest command,
+            HttpServletRequest request) {
+        passwordResetService.confirmReset(command.token(), command.newPassword(), metadata(request));
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/mfa/recovery/request")
+    @Operation(summary = "Solicitar recuperação de MFA por e-mail",
+            description = "Exige challengeToken válido (após senha correta) e envia link de recuperação para o e-mail da conta.")
+    public ResponseEntity<Void> requestMfaRecovery(
+            @Valid @RequestBody MfaRecoveryRequest command,
+            HttpServletRequest request) {
+        passwordResetService.requestMfaRecovery(command.challengeToken(), metadata(request));
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/mfa/recovery/confirm")
+    @Operation(summary = "Confirmar recuperação de MFA por e-mail",
+            description = "Valida o token recebido por e-mail e a senha atual, desativando o MFA e revogando sessões.")
+    public ResponseEntity<Void> confirmMfaRecovery(
+            @Valid @RequestBody MfaRecoveryConfirmRequest command,
+            HttpServletRequest request) {
+        passwordResetService.confirmMfaRecovery(
+                command.token(), command.currentPassword(), metadata(request));
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE,
+                        AuthCookie.clear(cookieProperties.isSecure()).toString())
+                .header(HttpHeaders.SET_COOKIE,
+                        AuthCookie.clearTrustedDevice(cookieProperties.isSecure()).toString())
                 .build();
     }
 
@@ -293,11 +391,19 @@ public class AuthController {
     private ResponseEntity<AuthResponse> withRefreshCookie(
             AuthenticationService.LoginResult result,
             Duration maxAge) {
-        return ResponseEntity.status(HttpStatus.OK)
+        ResponseEntity.BodyBuilder builder = ResponseEntity.status(HttpStatus.OK)
                 .header(HttpHeaders.SET_COOKIE,
                         AuthCookie.create(result.refreshToken(), maxAge, cookieProperties.isSecure())
-                                .toString())
-                .body(result.response());
+                                .toString());
+        if (result.trustedDeviceToken() != null) {
+            builder.header(HttpHeaders.SET_COOKIE,
+                    AuthCookie.createTrustedDevice(
+                                    result.trustedDeviceToken(),
+                                    trustedDeviceService.getTtl(),
+                                    cookieProperties.isSecure())
+                            .toString());
+        }
+        return builder.body(result.response());
     }
 
     private RequestMetadata metadata(HttpServletRequest request) {

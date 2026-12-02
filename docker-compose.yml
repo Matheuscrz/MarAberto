@@ -50,6 +50,16 @@ services:
       # Rate limits de borda: desligue apenas em janela de teste de carga.
       SOS_RATE_LIMIT_ENABLED: ${SOS_RATE_LIMIT_ENABLED:-true}
       LOGIN_IP_LIMIT_ENABLED: ${LOGIN_IP_LIMIT_ENABLED:-true}
+      # E-mail transacional opcional (ex.: Brevo SMTP para recuperação de senha).
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      MAIL_HOST: ${MAIL_HOST:-${SMTP_HOST:-}}
+      MAIL_PORT: ${MAIL_PORT:-${SMTP_PORT:-587}}
+      MAIL_USERNAME: ${MAIL_USERNAME:-${SMTP_USER:-}}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-${SMTP_KEY:-}}
+      MAIL_FROM: ${MAIL_FROM:-${SMTP_FROM_ADDRESS:-no-reply@maraberto.dev}}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-${SMTP_FROM_NAME:-MarAberto}}
+      MAIL_PUBLIC_BASE_URL: ${MAIL_PUBLIC_BASE_URL:-http://localhost}
+      ADMIN_MFA_RECOVERY_EMAIL: ${ADMIN_MFA_RECOVERY_EMAIL:-}
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     depends_on:
