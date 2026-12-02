@@ -11,39 +11,15 @@
  * detalhe continua vindo da rota autenticada.
  */
 
-import {
-  nativeAllowSleep,
-  nativeCancelNotification,
-  nativeKeepAwake,
-  nativeNotificationPermission,
-  nativeRequestNotificationPermission,
-  nativeShowNotification,
-  sosNotificationId,
-  type NativePermission,
-} from "@/shared/lib/native";
-import { isNativeApp } from "@/shared/lib/platform";
-import { startPushNotifications, type PushMessage } from "@/shared/lib/push";
+import { startPushNotifications } from "@/shared/lib/push";
 
 export type AlertPermission = "unsupported" | "default" | "granted" | "denied";
-
-/** O plugin responde `prompt`; a UI trata como `default`. */
-function toAlertPermission(permission: NativePermission): AlertPermission {
-  return permission === "prompt" ? "default" : permission;
-}
 
 type AudioContextConstructor = typeof AudioContext;
 
 const ALARM_CYCLE_MS = 1_500;
 
 let audioContext: AudioContext | null = null;
-
-/**
- * Permissão de notificação do app empacotado.
- *
- * <p>No WebView não existe `Notification.permission` síncrono; o valor é
- * preenchido quando o canal é armado e lido pelo restante do console.
- */
-let nativePermission: AlertPermission = "default";
 
 function audioContextConstructor(): AudioContextConstructor | undefined {
   if (typeof window === "undefined") {
@@ -107,12 +83,6 @@ export function isAlertAudioReady(): boolean {
 }
 
 export function readAlertPermission(): AlertPermission {
-  // No app não existe `Notification` do navegador; a permissão é do plugin e
-  // só pode ser consultada de forma assíncrona. O valor em cache é atualizado
-  // ao armar o canal (`armSosAlerts`).
-  if (isNativeApp()) {
-    return nativePermission;
-  }
   if (typeof window === "undefined" || !("Notification" in window)) {
     return "unsupported";
   }
@@ -121,24 +91,6 @@ export function readAlertPermission(): AlertPermission {
 
 /** Pede permissão de notificação. Só tem efeito dentro de um gesto do usuário. */
 export async function requestAlertPermission(): Promise<AlertPermission> {
-  if (isNativeApp()) {
-    const current = toAlertPermission(
-      await nativeNotificationPermission().catch(() => "denied" as const),
-    );
-    if (current !== "default") {
-      nativePermission = current;
-      return current;
-    }
-    try {
-      nativePermission = toAlertPermission(
-        await nativeRequestNotificationPermission(),
-      );
-    } catch {
-      nativePermission = "denied";
-    }
-    return nativePermission;
-  }
-
   const current = readAlertPermission();
   if (current !== "default") {
     return current;
@@ -162,13 +114,7 @@ export async function armSosAlerts(): Promise<{
 }> {
   const sound = unlockAlertAudio();
   const permission = await requestAlertPermission();
-  // Registra push tanto no Capacitor Android (FCM) quanto no PWA (Web Push VAPID).
-  await startPushNotifications({
-    onMessage: (message) => {
-      void showPushNotification(message);
-    },
-    onAction: openPushTarget,
-  }).catch(() => undefined);
+  await startPushNotifications().catch(() => undefined);
   return { sound, permission };
 }
 
@@ -269,29 +215,13 @@ const NOTIFICATION_TITLE = "SOS na sua área";
 export async function showSosNotification(
   input: SosNotificationInput,
 ): Promise<void> {
-  const permission = isNativeApp()
-    ? await nativeNotificationPermission().catch(() => "denied" as const)
-    : readAlertPermission();
+  const permission = readAlertPermission();
   if (permission !== "granted") {
     return;
   }
   const body = input.distanceLabel
     ? `Banhista a ${input.distanceLabel}. Abra a mesa para assumir o chamado.`
     : "Banhista pediu ajuda. Abra a mesa para assumir o chamado.";
-
-  if (isNativeApp()) {
-    try {
-      await nativeShowNotification({
-        id: sosNotificationId(input.callId),
-        title: NOTIFICATION_TITLE,
-        body,
-        data: { url: "/operador" },
-      });
-    } catch {
-      // Plugin indisponível: resta o popup e a sirene.
-    }
-    return;
-  }
 
   const options: NotificationOptions & { renotify: boolean } = {
     body,
@@ -326,14 +256,6 @@ export async function showSosNotification(
 
 /** Fecha a notificação daquele chamado, se ainda estiver na central. */
 export async function closeSosNotification(callId: string): Promise<void> {
-  if (isNativeApp()) {
-    try {
-      await nativeCancelNotification(sosNotificationId(callId));
-    } catch {
-      // Notificação já dispensada pelo sistema.
-    }
-    return;
-  }
   if (typeof window === "undefined" || !("Notification" in window)) {
     return;
   }
@@ -342,40 +264,6 @@ export async function closeSosNotification(callId: string): Promise<void> {
     tag: `sos-${callId}`,
   });
   await Promise.all(notifications?.map((notification) => notification.close()) ?? []);
-}
-
-/**
- * Push recebido com o app aberto.
- *
- * <p>No Android a mensagem entregue ao processo não é exibida pelo sistema, e é
- * justamente aí que o console está na tela: a mensagem vira notificação local
- * no mesmo canal do SOS, para ter som e vibração do aparelho.
- */
-async function showPushNotification(message: PushMessage): Promise<void> {
-  try {
-    await nativeShowNotification({
-      id: sosNotificationId(message.data.callId ?? message.title),
-      title: message.title,
-      body: message.body,
-      data: message.data,
-    });
-  } catch {
-    // Plugin indisponível: resta o popup do console e o polling.
-  }
-}
-
-/**
- * Toque na notificação de push: abre o caminho interno do payload.
- *
- * <p>Só caminho absoluto do próprio app é aceito; qualquer outra coisa — URL
- * externa, `javascript:` — é ignorada. A navegação recarrega o bundle porque o
- * toque normalmente acontece com o app fechado.
- */
-function openPushTarget(message: PushMessage): void {
-  const target = message.data.url;
-  if (target && target.startsWith("/") && !target.startsWith("//")) {
-    window.location.assign(target);
-  }
 }
 
 interface WakeLockSentinelLike {
@@ -396,10 +284,6 @@ let wakeLock: WakeLockSentinelLike | null = null;
  * o popup nem o som.
  */
 export async function keepScreenAwake(): Promise<void> {
-  if (isNativeApp()) {
-    await nativeKeepAwake();
-    return;
-  }
   if (typeof navigator === "undefined" || wakeLock) {
     return;
   }
@@ -415,10 +299,6 @@ export async function keepScreenAwake(): Promise<void> {
 }
 
 export async function releaseScreenAwake(): Promise<void> {
-  if (isNativeApp()) {
-    await nativeAllowSleep();
-    return;
-  }
   const current = wakeLock;
   wakeLock = null;
   try {

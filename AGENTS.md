@@ -7,7 +7,7 @@
 - **MarAberto** (`Praias-Seguras`): plataforma open source de segurança balnear multi-instalação (forks por estado). Ferramenta de apoio operacional; **não substitui o 193**.
 - **Unidade territorial**: Área de banho (`BEACH`, `RIVER`, `DAM`, `LAGOON`) dividida em `beach_sectors` via importação KML/QGIS (ADR-016, ADR-021). Zero dado regional fixo no código.
 - **Fora da v1**: aba `/mares` removida da navegação, do PWA e do app (rota redireciona para o mapa); `features/tides` e o módulo `tides` ficam inativos. RF03/RF31 voltam no **R2**, com provider validado.
-- **App Mobile**: WebView Capacitor 8 apontando para `web/` (ADR-019) vigente na `v1.0.2`; pasta `mobile/` (Flutter) será reativada para público e guarda-vidas antes de remover o Capacitor (`docs/plan/roadmap-pos-v1.0.2.md`).
+- **App Mobile**: Aplicativo nativo em Flutter (`mobile/`) para público (banhista) e guarda-vidas (`LIFEGUARD`), com FCM, alarme nativo de SOS e sessão JWT cifrada no Android KeyStore. Capacitor foi descomissionado; `web/` atua exclusivamente como Web/PWA (inclusive `/gestao` e `/admin`).
 
 ## Stack e Arquitetura
 

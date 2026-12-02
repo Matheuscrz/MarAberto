@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { Card, PageHeader } from "@/shared/components/Card";
 import { ApiError } from "@/shared/lib/api-client";
-import { isNativeApp } from "@/shared/lib/platform";
 import { importBathingAreas } from "@/features/management/api/bathing-areas";
 import type {
   FeatureAction,
@@ -70,8 +69,6 @@ export function ImportMapPage() {
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
   const [showUnchanged, setShowUnchanged] = useState(false);
-
-  const native = isNativeApp();
 
   /** Qualquer mudança no formulário invalida a análise anterior. */
   const resetReport = () => {
@@ -133,17 +130,6 @@ export function ImportMapPage() {
         title="Importar mapa de áreas de banho"
         subtitle="Envie o KML exportado do QGIS. O arquivo atualiza as praias, rios e barragens e seus setores — nada é apagado."
       />
-
-      {native ? (
-        <p
-          role="alert"
-          className="mb-4 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950"
-        >
-          <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          O envio de arquivos não está disponível no aplicativo. Abra a gestão
-          pelo navegador para importar o mapa.
-        </p>
-      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
         <Card>
@@ -248,7 +234,7 @@ export function ImportMapPage() {
 
             <button
               type="submit"
-              disabled={busy !== null || native}
+              disabled={busy !== null}
               className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-ocean-950 px-4 text-sm font-bold text-white transition hover:bg-ocean-900 disabled:opacity-60"
             >
               {busy === "analyze" ? (
@@ -287,7 +273,7 @@ export function ImportMapPage() {
               confirmed={confirmed}
               onConfirm={setConfirmed}
               busy={busy}
-              canApply={!native && pendingChanges === true}
+              canApply={pendingChanges === true}
               onApply={() => {
                 void submit("apply");
               }}
