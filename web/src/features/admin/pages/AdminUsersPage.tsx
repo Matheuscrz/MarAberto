@@ -529,41 +529,17 @@ function AdminUserRow({
             Redefinir senha
           </button>
 
-          {user.mfaEnabled && !isSelf ? (
-            confirmingMfaReset ? (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmingMfaReset(false);
-                    onResetMfa();
-                  }}
-                  disabled={busy}
-                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-amber-400 bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-950 transition hover:bg-amber-200 disabled:opacity-60"
-                >
-                  Confirmar reset MFA
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmingMfaReset(false)}
-                  disabled={busy}
-                  className="inline-flex min-h-8 items-center rounded-lg border border-ocean-200 bg-white px-2 py-1 text-[11px] font-semibold text-ocean-700 hover:bg-ocean-50"
-                >
-                  Cancelar
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmingMfaReset(true)}
-                disabled={busy}
-                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-950 transition hover:bg-amber-100 disabled:opacity-60"
-              >
-                <ShieldOff aria-hidden="true" className="size-3.5" />
-                Resetar MFA
-              </button>
-            )
-          ) : null}
+          <MfaResetAction
+            visible={Boolean(user.mfaEnabled) && !isSelf}
+            confirming={confirmingMfaReset}
+            busy={busy}
+            onStartConfirm={() => setConfirmingMfaReset(true)}
+            onCancel={() => setConfirmingMfaReset(false)}
+            onConfirm={() => {
+              setConfirmingMfaReset(false);
+              onResetMfa();
+            }}
+          />
 
           <button
             type="button"
@@ -582,6 +558,57 @@ function AdminUserRow({
         </div>
       </div>
     </li>
+  );
+}
+
+function MfaResetAction({
+  visible,
+  confirming,
+  busy,
+  onStartConfirm,
+  onCancel,
+  onConfirm,
+}: {
+  readonly visible: boolean;
+  readonly confirming: boolean;
+  readonly busy: boolean;
+  readonly onStartConfirm: () => void;
+  readonly onCancel: () => void;
+  readonly onConfirm: () => void;
+}) {
+  if (!visible) return null;
+  if (confirming) {
+    return (
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={busy}
+          className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-amber-400 bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-950 transition hover:bg-amber-200 disabled:opacity-60"
+        >
+          Confirmar reset MFA
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={busy}
+          className="inline-flex min-h-8 items-center rounded-lg border border-ocean-200 bg-white px-2 py-1 text-[11px] font-semibold text-ocean-700 hover:bg-ocean-50"
+        >
+          Cancelar
+        </button>
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onStartConfirm}
+      disabled={busy}
+      className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-950 transition hover:bg-amber-100 disabled:opacity-60"
+    >
+      <ShieldOff aria-hidden="true" className="size-3.5" />
+      Resetar MFA
+    </button>
   );
 }
 

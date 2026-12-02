@@ -35,7 +35,7 @@ object SosAlarmManager {
     private var player: MediaPlayer? = null
     private var vibrator: Vibrator? = null
 
-    private fun alarmUri(context: Context): Uri? =
+    private fun alarmUri(): Uri? =
         RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
 
@@ -48,7 +48,7 @@ object SosAlarmManager {
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
-        val sound = alarmUri(context)
+        val sound = alarmUri()
             ?: android.provider.Settings.System.DEFAULT_NOTIFICATION_URI
 
         val channel = NotificationChannel(
@@ -72,7 +72,7 @@ object SosAlarmManager {
 
     private fun startSound(context: Context) {
         stopSound()
-        val uri = alarmUri(context) ?: return
+        val uri = alarmUri() ?: return
         try {
             player = MediaPlayer().apply {
                 setAudioAttributes(

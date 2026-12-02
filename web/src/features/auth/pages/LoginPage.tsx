@@ -76,11 +76,13 @@ export function LoginPage() {
   useEffect(() => {
     if (DEMO_AUTH_ENABLED) return;
     let active = true;
-    passwordResetStatusRequest().then((enabled) => {
-      if (active) {
-        setPasswordResetEnabled(enabled);
-      }
-    });
+    passwordResetStatusRequest()
+      .then((enabled) => {
+        if (active) {
+          setPasswordResetEnabled(enabled);
+        }
+      })
+      .catch(() => undefined);
     return () => {
       active = false;
     };
@@ -210,100 +212,53 @@ export function LoginPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="mt-4 grid gap-3">
-              {error ? (
-                <p
-                  role="alert"
-                  className="rounded-xl border border-coral-200 bg-coral-50 p-2.5 text-xs font-semibold text-coral-900"
-                >
-                  {error}
-                </p>
-              ) : null}
+              <LoginStatusBanners
+                error={error}
+                passwordChanged={passwordChanged}
+                passwordReset={passwordReset}
+                mfaRecovered={mfaRecovered}
+              />
 
-              {passwordChanged ? (
-                <output className="block rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-900">
-                  Senha alterada. Entre novamente com a senha definitiva.
-                </output>
-              ) : null}
+              <LoginStepFields
+                forgotMode={forgotMode}
+                resetEmail={resetEmail}
+                resetSent={resetSent}
+                onResetEmailChange={setResetEmail}
+                onExitForgotMode={exitForgotMode}
+                mfaChallengeToken={mfaChallengeToken}
+                mfaCode={mfaCode}
+                trustDevice={trustDevice}
+                passwordResetEnabled={passwordResetEnabled}
+                mfaRecoverySent={mfaRecoverySent}
+                mfaRecoveryBusy={mfaRecoveryBusy}
+                onMfaCodeChange={setMfaCode}
+                onTrustDeviceChange={setTrustDevice}
+                onRequestMfaRecovery={() => void handleRequestMfaRecovery()}
+                onBackFromMfa={() => {
+                  setMfaChallengeToken(null);
+                  setMfaCode("");
+                  setTrustDevice(false);
+                  setMfaRecoverySent(false);
+                  setError(null);
+                }}
+                identifier={identifier}
+                password={password}
+                showPassword={showPassword}
+                onIdentifierChange={setIdentifier}
+                onPasswordChange={setPassword}
+                onToggleShowPassword={() => setShowPassword((value) => !value)}
+                onForgotPassword={() => {
+                  setForgotMode(true);
+                  setResetSent(false);
+                  setError(null);
+                }}
+              />
 
-              {passwordReset ? (
-                <output className="block rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-900">
-                  Senha redefinida. Entre com a nova senha (seu MFA permanece
-                  ativo, se configurado).
-                </output>
-              ) : null}
-
-              {mfaRecovered ? (
-                <output className="block rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-900">
-                  MFA desativado com sucesso. Entre com seu usuário e senha e,
-                  se desejar, configure um novo autenticador no perfil.
-                </output>
-              ) : null}
-
-              {forgotMode ? (
-                <ForgotPasswordFields
-                  email={resetEmail}
-                  sent={resetSent}
-                  onEmailChange={setResetEmail}
-                  onBack={exitForgotMode}
-                />
-              ) : mfaChallengeToken ? (
-                <MfaChallengeFields
-                  code={mfaCode}
-                  trustDevice={trustDevice}
-                  emailRecoveryEnabled={passwordResetEnabled}
-                  recoverySent={mfaRecoverySent}
-                  recoveryBusy={mfaRecoveryBusy}
-                  onChange={setMfaCode}
-                  onTrustDeviceChange={setTrustDevice}
-                  onRequestEmailRecovery={() => void handleRequestMfaRecovery()}
-                  onBack={() => {
-                    setMfaChallengeToken(null);
-                    setMfaCode("");
-                    setTrustDevice(false);
-                    setMfaRecoverySent(false);
-                    setError(null);
-                  }}
-                />
-              ) : (
-                <CredentialsFields
-                  identifier={identifier}
-                  password={password}
-                  showPassword={showPassword}
-                  passwordResetEnabled={passwordResetEnabled}
-                  onIdentifierChange={setIdentifier}
-                  onPasswordChange={setPassword}
-                  onToggleShowPassword={() => setShowPassword((value) => !value)}
-                  onForgotPassword={() => {
-                    setForgotMode(true);
-                    setResetSent(false);
-                    setError(null);
-                  }}
-                />
-              )}
-
-              {forgotMode && resetSent ? null : (
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="mt-1 inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-ocean-950 text-sm font-bold text-white transition hover:bg-ocean-900 disabled:opacity-60"
-                >
-                  {submitting ? (
-                    <Loader2
-                      aria-hidden="true"
-                      className="size-4 animate-spin"
-                    />
-                  ) : (
-                    <ShieldCheck aria-hidden="true" className="size-4" />
-                  )}
-                  {forgotMode
-                    ? submitting
-                      ? "Enviando..."
-                      : "Enviar link de redefinição"
-                    : submitting
-                      ? "Entrando..."
-                      : "Entrar"}
-                </button>
-              )}
+              <LoginSubmitButton
+                hidden={forgotMode && resetSent}
+                forgotMode={forgotMode}
+                submitting={submitting}
+              />
 
               <p className="text-[11px] leading-relaxed text-ocean-600">
                 A sessão fica apenas na memória deste navegador. Em emergência,
@@ -327,6 +282,204 @@ export function LoginPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+function LoginStatusBanners({
+  error,
+  passwordChanged,
+  passwordReset,
+  mfaRecovered,
+}: {
+  readonly error: string | null;
+  readonly passwordChanged: boolean;
+  readonly passwordReset: boolean;
+  readonly mfaRecovered: boolean;
+}) {
+  return (
+    <>
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-xl border border-coral-200 bg-coral-50 p-2.5 text-xs font-semibold text-coral-900"
+        >
+          {error}
+        </p>
+      ) : null}
+
+      {passwordChanged ? (
+        <output className="block rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-900">
+          Senha alterada. Entre novamente com a senha definitiva.
+        </output>
+      ) : null}
+
+      {passwordReset ? (
+        <output className="block rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-900">
+          Senha redefinida. Entre com a nova senha (seu MFA permanece ativo, se
+          configurado).
+        </output>
+      ) : null}
+
+      {mfaRecovered ? (
+        <output className="block rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-900">
+          MFA desativado com sucesso. Entre com seu usuário e senha e, se
+          desejar, configure um novo autenticador no perfil.
+        </output>
+      ) : null}
+    </>
+  );
+}
+
+function LoginStepFields({
+  forgotMode,
+  resetEmail,
+  resetSent,
+  onResetEmailChange,
+  onExitForgotMode,
+  mfaChallengeToken,
+  mfaCode,
+  trustDevice,
+  passwordResetEnabled,
+  mfaRecoverySent,
+  mfaRecoveryBusy,
+  onMfaCodeChange,
+  onTrustDeviceChange,
+  onRequestMfaRecovery,
+  onBackFromMfa,
+  identifier,
+  password,
+  showPassword,
+  onIdentifierChange,
+  onPasswordChange,
+  onToggleShowPassword,
+  onForgotPassword,
+}: {
+  readonly forgotMode: boolean;
+  readonly resetEmail: string;
+  readonly resetSent: boolean;
+  readonly onResetEmailChange: (value: string) => void;
+  readonly onExitForgotMode: () => void;
+  readonly mfaChallengeToken: string | null;
+  readonly mfaCode: string;
+  readonly trustDevice: boolean;
+  readonly passwordResetEnabled: boolean;
+  readonly mfaRecoverySent: boolean;
+  readonly mfaRecoveryBusy: boolean;
+  readonly onMfaCodeChange: (value: string) => void;
+  readonly onTrustDeviceChange: (checked: boolean) => void;
+  readonly onRequestMfaRecovery: () => void;
+  readonly onBackFromMfa: () => void;
+  readonly identifier: string;
+  readonly password: string;
+  readonly showPassword: boolean;
+  readonly onIdentifierChange: (value: string) => void;
+  readonly onPasswordChange: (value: string) => void;
+  readonly onToggleShowPassword: () => void;
+  readonly onForgotPassword: () => void;
+}) {
+  if (forgotMode) {
+    return (
+      <ForgotPasswordFields
+        email={resetEmail}
+        sent={resetSent}
+        onEmailChange={onResetEmailChange}
+        onBack={onExitForgotMode}
+      />
+    );
+  }
+  if (mfaChallengeToken) {
+    return (
+      <MfaChallengeFields
+        code={mfaCode}
+        trustDevice={trustDevice}
+        emailRecoveryEnabled={passwordResetEnabled}
+        recoverySent={mfaRecoverySent}
+        recoveryBusy={mfaRecoveryBusy}
+        onChange={onMfaCodeChange}
+        onTrustDeviceChange={onTrustDeviceChange}
+        onRequestEmailRecovery={onRequestMfaRecovery}
+        onBack={onBackFromMfa}
+      />
+    );
+  }
+  return (
+    <CredentialsFields
+      identifier={identifier}
+      password={password}
+      showPassword={showPassword}
+      passwordResetEnabled={passwordResetEnabled}
+      onIdentifierChange={onIdentifierChange}
+      onPasswordChange={onPasswordChange}
+      onToggleShowPassword={onToggleShowPassword}
+      onForgotPassword={onForgotPassword}
+    />
+  );
+}
+
+function resolveSubmitLabel(forgotMode: boolean, submitting: boolean): string {
+  if (forgotMode) {
+    return submitting ? "Enviando..." : "Enviar link de redefinição";
+  }
+  return submitting ? "Entrando..." : "Entrar";
+}
+
+function LoginSubmitButton({
+  hidden,
+  forgotMode,
+  submitting,
+}: {
+  readonly hidden: boolean;
+  readonly forgotMode: boolean;
+  readonly submitting: boolean;
+}) {
+  if (hidden) return null;
+  return (
+    <button
+      type="submit"
+      disabled={submitting}
+      className="mt-1 inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-ocean-950 text-sm font-bold text-white transition hover:bg-ocean-900 disabled:opacity-60"
+    >
+      {submitting ? (
+        <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+      ) : (
+        <ShieldCheck aria-hidden="true" className="size-4" />
+      )}
+      {resolveSubmitLabel(forgotMode, submitting)}
+    </button>
+  );
+}
+
+function MfaRecoverySection({
+  emailRecoveryEnabled,
+  recoverySent,
+  recoveryBusy,
+  onRequestEmailRecovery,
+}: {
+  readonly emailRecoveryEnabled: boolean;
+  readonly recoverySent: boolean;
+  readonly recoveryBusy: boolean;
+  readonly onRequestEmailRecovery: () => void;
+}) {
+  if (recoverySent) {
+    return (
+      <output className="mt-2 block rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-900">
+        Enviamos um link de recuperação de MFA para o e-mail da sua conta. Acesse
+        o link e confirme sua senha atual para desativar o autenticador.
+      </output>
+    );
+  }
+  if (!emailRecoveryEnabled) return null;
+  return (
+    <button
+      type="button"
+      disabled={recoveryBusy}
+      onClick={onRequestEmailRecovery}
+      className="mt-2 block text-xs font-semibold text-ocean-700 underline hover:text-ocean-950 disabled:opacity-60"
+    >
+      {recoveryBusy
+        ? "Enviando e-mail de recuperação..."
+        : "Perdi o autenticador e os códigos — recuperar por e-mail"}
+    </button>
   );
 }
 
@@ -378,30 +531,18 @@ function MfaChallengeFields({
           onChange={(event) => onTrustDeviceChange(event.target.checked)}
           className="size-4 rounded border-ocean-300 text-ocean-950 focus:ring-ocean-600"
         />
-        Confiar neste dispositivo por 30 dias
+        <span>Confiar neste dispositivo por 30 dias</span>
       </label>
       <p className="mt-2 text-[11px] leading-snug text-ocean-600">
         Perdeu o autenticador? Informe um dos códigos de recuperação de 8
         caracteres (ex.: <code>ABCD-EFGH</code>) ou solicite o reset à TI.
       </p>
-      {recoverySent ? (
-        <output className="mt-2 block rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-900">
-          Enviamos um link de recuperação de MFA para o e-mail da sua conta.
-          Acesse o link e confirme sua senha atual para desativar o
-          autenticador.
-        </output>
-      ) : emailRecoveryEnabled ? (
-        <button
-          type="button"
-          disabled={recoveryBusy}
-          onClick={onRequestEmailRecovery}
-          className="mt-2 block text-xs font-semibold text-ocean-700 underline hover:text-ocean-950 disabled:opacity-60"
-        >
-          {recoveryBusy
-            ? "Enviando e-mail de recuperação..."
-            : "Perdi o autenticador e os códigos — recuperar por e-mail"}
-        </button>
-      ) : null}
+      <MfaRecoverySection
+        emailRecoveryEnabled={emailRecoveryEnabled}
+        recoverySent={recoverySent}
+        recoveryBusy={recoveryBusy}
+        onRequestEmailRecovery={onRequestEmailRecovery}
+      />
       <button
         type="button"
         onClick={onBack}
