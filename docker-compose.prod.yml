@@ -39,6 +39,15 @@ services:
       PUSH_VAPID_PUBLIC_KEY: ${PUSH_VAPID_PUBLIC_KEY:-}
       PUSH_VAPID_PRIVATE_KEY: ${PUSH_VAPID_PRIVATE_KEY:-}
       PUSH_VAPID_SUBJECT: ${PUSH_VAPID_SUBJECT:-mailto:contato@maraberto.dev}
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      MAIL_HOST: ${MAIL_HOST:-${SMTP_HOST:-}}
+      MAIL_PORT: ${MAIL_PORT:-${SMTP_PORT:-587}}
+      MAIL_USERNAME: ${MAIL_USERNAME:-${SMTP_USER:-}}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-${SMTP_KEY:-}}
+      MAIL_FROM: ${MAIL_FROM:-${SMTP_FROM_ADDRESS:-no-reply@maraberto.dev}}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-${SMTP_FROM_NAME:-MarAberto}}
+      MAIL_PUBLIC_BASE_URL: ${MAIL_PUBLIC_BASE_URL:-http://localhost}
+      ADMIN_MFA_RECOVERY_EMAIL: ${ADMIN_MFA_RECOVERY_EMAIL:-}
     depends_on:
       postgres:
         condition: service_healthy

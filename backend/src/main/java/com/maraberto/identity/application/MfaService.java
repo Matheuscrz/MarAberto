@@ -46,6 +46,7 @@ public class MfaService {
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenService refreshTokenService;
     private final TokenRevocationService tokenRevocationService;
+    private final TrustedDeviceService trustedDeviceService;
     private final AuditTrail auditTrail;
     private final SecureRandom random = new SecureRandom();
 
@@ -56,6 +57,7 @@ public class MfaService {
             PasswordEncoder passwordEncoder,
             RefreshTokenService refreshTokenService,
             TokenRevocationService tokenRevocationService,
+            TrustedDeviceService trustedDeviceService,
             AuditTrail auditTrail) {
         this.users = users;
         this.recoveryCodes = recoveryCodes;
@@ -63,6 +65,7 @@ public class MfaService {
         this.passwordEncoder = passwordEncoder;
         this.refreshTokenService = refreshTokenService;
         this.tokenRevocationService = tokenRevocationService;
+        this.trustedDeviceService = trustedDeviceService;
         this.auditTrail = auditTrail;
     }
 
@@ -72,7 +75,7 @@ public class MfaService {
         String secret = totpGenerator.generateSecret();
         user.stageTotpSecret(secret, Instant.now());
         users.save(user);
-        String accountLabel = user.getBadgeNumber() != null ? user.getBadgeNumber() : user.getEmail();
+        String accountLabel = user.getEmail();
         String uri = totpGenerator.buildOtpAuthUri(ISSUER, accountLabel, secret);
         return new MfaSetupResponse(secret, uri);
     }
@@ -87,19 +90,82 @@ public class MfaService {
         user.enableTotp(now);
         users.save(user);
 
-        recoveryCodes.deleteByUserId(userId);
-        List<String> plainCodes = generateRecoveryCodes();
-        List<UserRecoveryCode> entities = new ArrayList<>(plainCodes.size());
-        for (String plain : plainCodes) {
-            entities.add(new UserRecoveryCode(UUID.randomUUID(), userId, hashRecoveryCode(plain), now));
-        }
-        recoveryCodes.saveAll(entities);
+        List<String> plainCodes = replaceRecoveryCodes(userId, now);
 
         auditTrail.record(AuditEvent.of(
                         userId, AuditActions.MFA_ENABLED, "USER", userId, Map.of("role", user.getRole().name()))
                 .withIpAddress(metadata == null ? null : metadata.ipAddress()));
 
         return new MfaConfirmResponse(plainCodes);
+    }
+
+    /**
+     * Gera um novo conjunto de 8 códigos de recuperação, invalidando os anteriores.
+     * Exige senha atual e código TOTP ou de recuperação válido.
+     */
+    @Transactional
+    public MfaConfirmResponse regenerateRecoveryCodes(
+            UUID userId, String currentPassword, String code, RequestMetadata metadata) {
+        OperationalUser user = requireActiveUser(userId);
+        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+            throw new InvalidCredentialsException();
+        }
+        if (!verifyChallengeCode(user, code)) {
+            throw new InvalidCredentialsException();
+        }
+        Instant now = Instant.now();
+        List<String> plainCodes = replaceRecoveryCodes(userId, now);
+
+        auditTrail.record(AuditEvent.of(
+                        userId,
+                        AuditActions.MFA_RECOVERY_REGENERATED,
+                        "USER",
+                        userId,
+                        Map.of("role", user.getRole().name()))
+                .withIpAddress(metadata == null ? null : metadata.ipAddress()));
+
+        return new MfaConfirmResponse(plainCodes);
+    }
+
+    /**
+     * Desativa o MFA por ação administrativa da TI (ex.: perda de dispositivo e códigos)
+     * e revoga todas as sessões ativas do usuário alvo.
+     */
+    @Transactional
+    public void adminReset(OperationalUser user, UUID actorId, RequestMetadata metadata) {
+        clearMfaAndSessions(user, metadata);
+        auditTrail.record(AuditEvent.of(
+                        actorId,
+                        AuditActions.MFA_ADMIN_RESET,
+                        "USER",
+                        user.getId(),
+                        Map.of("role", user.getRole().name()))
+                .withIpAddress(metadata == null ? null : metadata.ipAddress()));
+    }
+
+    /**
+     * Desativa o MFA após confirmação dupla (link por e-mail + senha atual).
+     */
+    @Transactional
+    public void recoverByEmail(OperationalUser user, RequestMetadata metadata) {
+        clearMfaAndSessions(user, metadata);
+        auditTrail.record(AuditEvent.of(
+                        user.getId(),
+                        AuditActions.MFA_EMAIL_RECOVERED,
+                        "USER",
+                        user.getId(),
+                        Map.of("role", user.getRole().name()))
+                .withIpAddress(metadata == null ? null : metadata.ipAddress()));
+    }
+
+    private void clearMfaAndSessions(OperationalUser user, RequestMetadata metadata) {
+        Instant now = Instant.now();
+        user.disableTotp(now);
+        users.save(user);
+        recoveryCodes.deleteByUserId(user.getId());
+        trustedDeviceService.revokeAllForUser(user.getId(), false, metadata);
+        refreshTokenService.revokeAllForUser(user.getId());
+        tokenRevocationService.revokeAllForUser(user.getId(), now);
     }
 
     @Transactional
@@ -115,6 +181,7 @@ public class MfaService {
         user.disableTotp(now);
         users.save(user);
         recoveryCodes.deleteByUserId(userId);
+        trustedDeviceService.revokeAllForUser(userId, false, metadata);
         refreshTokenService.revokeAllForUser(userId);
         tokenRevocationService.revokeAllForUser(userId, now);
 
@@ -149,6 +216,17 @@ public class MfaService {
         return users.findById(userId)
                 .filter(OperationalUser::isActive)
                 .orElseThrow(InvalidRefreshTokenException::new);
+    }
+
+    private List<String> replaceRecoveryCodes(UUID userId, Instant now) {
+        recoveryCodes.deleteByUserId(userId);
+        List<String> plainCodes = generateRecoveryCodes();
+        List<UserRecoveryCode> entities = new ArrayList<>(plainCodes.size());
+        for (String plain : plainCodes) {
+            entities.add(new UserRecoveryCode(UUID.randomUUID(), userId, hashRecoveryCode(plain), now));
+        }
+        recoveryCodes.saveAll(entities);
+        return plainCodes;
     }
 
     private List<String> generateRecoveryCodes() {

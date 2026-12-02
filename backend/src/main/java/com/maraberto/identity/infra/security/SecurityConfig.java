@@ -72,15 +72,23 @@ public class SecurityConfig {
                                                         .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))))
                         // Sessão: login/refresh/logout são públicos (o cookie é a prova);
                         // /me exige access token válido.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/password-reset/status").permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/mfa/verify",
+                                "/api/v1/auth/mfa/recovery/request",
+                                "/api/v1/auth/mfa/recovery/confirm",
                                 "/api/v1/auth/refresh",
-                                "/api/v1/auth/logout").permitAll()
+                                "/api/v1/auth/logout",
+                                "/api/v1/auth/password-reset/request",
+                                "/api/v1/auth/password-reset/confirm").permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/auth/mfa/setup",
                                 "/api/v1/auth/mfa/confirm",
-                                "/api/v1/auth/mfa/disable").hasAnyRole("LIFEGUARD", "COORDINATOR", "ADMIN")
+                                "/api/v1/auth/mfa/disable",
+                                "/api/v1/auth/mfa/recovery-codes/regenerate").hasAnyRole("LIFEGUARD", "COORDINATOR", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE,
+                                "/api/v1/auth/mfa/trusted-devices").hasAnyRole("LIFEGUARD", "COORDINATOR", "ADMIN")
                         .requestMatchers("/api/v1/auth/me").authenticated()
                         // Rotas públicas do banhista.
                         .requestMatchers(HttpMethod.POST, "/api/v1/emergency-calls/**").permitAll()

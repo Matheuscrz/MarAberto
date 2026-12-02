@@ -4,8 +4,10 @@ import QRCode from "qrcode";
 import {
   Check,
   Copy,
+  Download,
   KeyRound,
   Loader2,
+  RefreshCw,
   ShieldCheck,
   ShieldOff,
 } from "lucide-react";
@@ -13,6 +15,8 @@ import { ApiError } from "@/shared/lib/api-client";
 import {
   confirmMfaRequest,
   disableMfaRequest,
+  regenerateRecoveryCodesRequest,
+  revokeTrustedDevicesRequest,
   setupMfaRequest,
   type MfaSetupData,
 } from "@/features/auth/api";
@@ -42,11 +46,15 @@ export function MfaSettingsCard({ className = "mt-6" }: MfaSettingsCardProps) {
   const [recoveryCodes, setRecoveryCodes] = useState<readonly string[] | null>(
     null,
   );
-  const [disabling, setDisabling] = useState(false);
-  const [disablePassword, setDisablePassword] = useState("");
-  const [disableCode, setDisableCode] = useState("");
+  const [codesCopied, setCodesCopied] = useState(false);
+  const [actionMode, setActionMode] = useState<
+    "disable" | "regenerate" | null
+  >(null);
+  const [actionPassword, setActionPassword] = useState("");
+  const [actionCode, setActionCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   if (!user) {
     return null;
@@ -106,21 +114,79 @@ export function MfaSettingsCard({ className = "mt-6" }: MfaSettingsCardProps) {
     }
   };
 
-  const handleDisable = async (event: React.FormEvent) => {
+  const handleActionSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!actionMode) return;
     setBusy(true);
     setError(null);
     try {
-      await disableMfaRequest({
-        currentPassword: disablePassword,
-        code: disableCode.trim(),
+      if (actionMode === "disable") {
+        await disableMfaRequest({
+          currentPassword: actionPassword,
+          code: actionCode.trim(),
+        });
+        setMfaEnabled(false);
+        setActionMode(null);
+        setActionPassword("");
+        setActionCode("");
+        clearSession("/login");
+        navigate("/login", { replace: true });
+        return;
+      }
+      const result = await regenerateRecoveryCodesRequest({
+        currentPassword: actionPassword,
+        code: actionCode.trim(),
       });
-      setMfaEnabled(false);
-      setDisabling(false);
-      setDisablePassword("");
-      setDisableCode("");
-      clearSession("/login");
-      navigate("/login", { replace: true });
+      setRecoveryCodes(result.recoveryCodes);
+      setCodesCopied(false);
+      setActionMode(null);
+      setActionPassword("");
+      setActionCode("");
+    } catch (cause) {
+      setError(mfaErrorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCopyRecoveryCodes = async () => {
+    if (!recoveryCodes?.length) return;
+    try {
+      await navigator.clipboard.writeText(recoveryCodes.join("\n"));
+      setCodesCopied(true);
+      window.setTimeout(() => setCodesCopied(false), 2000);
+    } catch {
+      // Clipboard indisponível no contexto atual.
+    }
+  };
+
+  const handleDownloadRecoveryCodes = () => {
+    if (!recoveryCodes?.length) return;
+    const content = [
+      "MarAberto — Códigos de recuperação MFA",
+      "Guarde estes códigos em local seguro. Cada código só pode ser usado uma vez.",
+      "",
+      ...recoveryCodes,
+      "",
+    ].join("\n");
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "maraberto-codigos-recuperacao.txt";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleRevokeTrustedDevices = async () => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await revokeTrustedDevicesRequest();
+      setNotice(
+        "Dispositivos confiáveis revogados. O código MFA será exigido no próximo login.",
+      );
     } catch (cause) {
       setError(mfaErrorMessage(cause));
     } finally {
@@ -161,21 +227,54 @@ export function MfaSettingsCard({ className = "mt-6" }: MfaSettingsCardProps) {
           </button>
         ) : null}
 
-        {mfaActive && !disabling ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setDisabling(true);
-              setError(null);
-            }}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-coral-300 bg-coral-50 px-3 py-1.5 text-xs font-bold text-coral-900 hover:bg-coral-100"
-          >
-            <ShieldOff aria-hidden="true" className="size-3.5" />
-            Desativar MFA
-          </button>
+        {mfaActive && !actionMode ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleRevokeTrustedDevices()}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-ocean-200 bg-white px-3 py-1.5 text-xs font-bold text-ocean-800 hover:bg-ocean-50 disabled:opacity-60"
+            >
+              Revogar dispositivos confiáveis
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setActionMode("regenerate");
+                setActionPassword("");
+                setActionCode("");
+                setError(null);
+                setNotice(null);
+              }}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-ocean-200 bg-white px-3 py-1.5 text-xs font-bold text-ocean-800 hover:bg-ocean-50"
+            >
+              <RefreshCw aria-hidden="true" className="size-3.5" />
+              Regenerar códigos
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setActionMode("disable");
+                setActionPassword("");
+                setActionCode("");
+                setError(null);
+              }}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-coral-300 bg-coral-50 px-3 py-1.5 text-xs font-bold text-coral-900 hover:bg-coral-100"
+            >
+              <ShieldOff aria-hidden="true" className="size-3.5" />
+              Desativar MFA
+            </button>
+          </div>
         ) : null}
       </div>
+
+      {notice ? (
+        <output className="mt-3 block rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-900">
+          {notice}
+        </output>
+      ) : null}
 
       {error ? (
         <p
@@ -277,10 +376,34 @@ export function MfaSettingsCard({ className = "mt-6" }: MfaSettingsCardProps) {
 
       {recoveryCodes ? (
         <output className="mt-3 block rounded-xl border border-amber-300 bg-amber-50 p-3">
-          <p className="text-xs font-bold text-amber-950">
-            Códigos de recuperação (exibidos uma única vez — guarde em local
-            seguro):
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-bold text-amber-950">
+              Códigos de recuperação (exibidos uma única vez — guarde em local
+              seguro):
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => void handleCopyRecoveryCodes()}
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 text-[11px] font-bold text-amber-950 hover:bg-amber-100"
+              >
+                {codesCopied ? (
+                  <Check aria-hidden="true" className="size-3.5 text-emerald-600" />
+                ) : (
+                  <Copy aria-hidden="true" className="size-3.5" />
+                )}
+                {codesCopied ? "Copiados" : "Copiar todos"}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadRecoveryCodes}
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 text-[11px] font-bold text-amber-950 hover:bg-amber-100"
+              >
+                <Download aria-hidden="true" className="size-3.5" />
+                Baixar (.txt)
+              </button>
+            </div>
+          </div>
           <ul className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-xs font-bold text-amber-950 sm:grid-cols-4">
             {recoveryCodes.map((code) => (
               <li
@@ -294,16 +417,26 @@ export function MfaSettingsCard({ className = "mt-6" }: MfaSettingsCardProps) {
         </output>
       ) : null}
 
-      {disabling ? (
+      {actionMode ? (
         <form
-          onSubmit={(e) => void handleDisable(e)}
-          className="mt-3 grid gap-2 rounded-xl border border-coral-200 bg-coral-50/40 p-3 sm:grid-cols-3"
+          onSubmit={(e) => void handleActionSubmit(e)}
+          className={[
+            "mt-3 grid gap-2 rounded-xl border p-3 sm:grid-cols-3",
+            actionMode === "disable"
+              ? "border-coral-200 bg-coral-50/40"
+              : "border-ocean-200 bg-ocean-50/50",
+          ].join(" ")}
         >
+          <p className="text-xs font-semibold text-ocean-900 sm:col-span-3">
+            {actionMode === "disable"
+              ? "Confirme sua senha atual e um código TOTP/recuperação para desativar o MFA:"
+              : "Confirme sua senha atual e um código TOTP para gerar 8 novos códigos de recuperação (os anteriores serão invalidados):"}
+          </p>
           <input
             type="password"
             required
-            value={disablePassword}
-            onChange={(e) => setDisablePassword(e.target.value)}
+            value={actionPassword}
+            onChange={(e) => setActionPassword(e.target.value)}
             placeholder="Senha atual"
             aria-label="Senha atual"
             className="h-9 rounded-lg border border-ocean-200 bg-white px-3 text-xs text-ocean-950"
@@ -311,8 +444,8 @@ export function MfaSettingsCard({ className = "mt-6" }: MfaSettingsCardProps) {
           <input
             type="text"
             required
-            value={disableCode}
-            onChange={(e) => setDisableCode(e.target.value)}
+            value={actionCode}
+            onChange={(e) => setActionCode(e.target.value)}
             placeholder="Código TOTP ou recuperação"
             aria-label="Código TOTP ou recuperação"
             className="h-9 rounded-lg border border-ocean-200 bg-white px-3 font-mono text-xs text-ocean-950"
@@ -321,13 +454,23 @@ export function MfaSettingsCard({ className = "mt-6" }: MfaSettingsCardProps) {
             <button
               type="submit"
               disabled={busy}
-              className="h-9 rounded-lg bg-coral-700 px-3 text-xs font-bold text-white hover:bg-coral-800 disabled:opacity-60"
+              className={[
+                "h-9 rounded-lg px-3 text-xs font-bold text-white disabled:opacity-60",
+                actionMode === "disable"
+                  ? "bg-coral-700 hover:bg-coral-800"
+                  : "bg-ocean-950 hover:bg-ocean-900",
+              ].join(" ")}
             >
-              Confirmar
+              {actionMode === "disable" ? "Confirmar" : "Gerar códigos"}
             </button>
             <button
               type="button"
-              onClick={() => setDisabling(false)}
+              onClick={() => {
+                setActionMode(null);
+                setActionPassword("");
+                setActionCode("");
+                setError(null);
+              }}
               className="h-9 rounded-lg px-2 text-xs font-semibold text-ocean-600 hover:bg-ocean-100"
             >
               Cancelar

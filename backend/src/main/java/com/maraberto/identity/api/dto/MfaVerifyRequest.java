@@ -12,5 +12,6 @@ public record MfaVerifyRequest(
         @Sanitized
         @NotBlank(message = "Informe o código do autenticador ou um código de recuperação")
         @Size(max = 32)
-        String code) {
+        String code,
+        boolean trustDevice) {
 }

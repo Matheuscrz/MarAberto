@@ -167,6 +167,24 @@ public class AdminUserController {
                         actor(authentication), userId, metadata(httpRequest)));
     }
 
+    @PostMapping("/{userId}/mfa/reset")
+    @Operation(summary = "Resetar MFA do operador",
+            description = "Desativa o TOTP, apaga os códigos de recuperação e revoga todas as sessões do usuário alvo.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "MFA desativado",
+                    content = @Content(schema = @Schema(implementation = AdminUserView.class))),
+            @ApiResponse(responseCode = "404", description = "Operador inexistente (RFC 9457)",
+                    content = @Content(mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ApiProblem.class)))
+    })
+    public AdminUserView resetMfa(
+            @PathVariable UUID userId,
+            Authentication authentication,
+            HttpServletRequest httpRequest) {
+        return adminUserService.resetMfa(
+                actor(authentication), userId, metadata(httpRequest));
+    }
+
     @GetMapping("/{userId}/beach-scopes")
     @Operation(summary = "Consultar escopo territorial do usuário",
             description = "Devolve as áreas de banho vinculadas ao usuário (lista vazia = escopo irrestrito).")

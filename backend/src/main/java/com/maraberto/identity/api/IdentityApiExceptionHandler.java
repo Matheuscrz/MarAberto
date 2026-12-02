@@ -3,6 +3,7 @@ package com.maraberto.identity.api;
 import com.maraberto.identity.domain.AccountInactiveException;
 import com.maraberto.identity.domain.DuplicateOperationalUserException;
 import com.maraberto.identity.domain.InvalidCredentialsException;
+import com.maraberto.identity.domain.InvalidPasswordResetTokenException;
 import com.maraberto.identity.domain.InvalidRefreshTokenException;
 import com.maraberto.identity.domain.OriginNotAllowedException;
 import com.maraberto.identity.domain.SelfAdminProtectionException;
@@ -11,6 +12,7 @@ import com.maraberto.identity.domain.TooManyLoginAttemptsException;
 import com.maraberto.identity.domain.UserNotFoundException;
 import com.maraberto.identity.domain.WeakPasswordException;
 import com.maraberto.shared.api.FieldValidationError;
+import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import org.springframework.http.HttpHeaders;
@@ -52,6 +54,8 @@ public class IdentityApiExceptionHandler extends ResponseEntityExceptionHandler 
     public static final String USER_NOT_FOUND = "https://maraberto.org/problems/user-not-found";
     public static final String SELF_ADMIN_PROTECTION =
             "https://maraberto.org/problems/self-admin-protection";
+    public static final String INVALID_PASSWORD_RESET_TOKEN =
+            "https://maraberto.org/problems/invalid-password-reset-token";
 
     private static final MediaType PROBLEM_JSON_UTF8 =
             new MediaType(MediaType.APPLICATION_PROBLEM_JSON, StandardCharsets.UTF_8);
@@ -98,6 +102,18 @@ public class IdentityApiExceptionHandler extends ResponseEntityExceptionHandler 
                 "Credenciais inválidas",
                 "Identificador ou senha incorretos.",
                 requestUri(request)), new HttpHeaders());
+    }
+
+    @ExceptionHandler(InvalidPasswordResetTokenException.class)
+    public ResponseEntity<Object> handleInvalidPasswordResetToken(
+            InvalidPasswordResetTokenException exception, HttpServletRequest request) {
+        ProblemDetail problem = problem(
+                HttpStatus.BAD_REQUEST,
+                INVALID_PASSWORD_RESET_TOKEN,
+                "Link de redefinição inválido",
+                exception.getMessage(),
+                request.getRequestURI());
+        return response(problem, new HttpHeaders());
     }
 
     @ExceptionHandler(AccountInactiveException.class)
