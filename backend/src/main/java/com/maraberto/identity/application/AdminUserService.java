@@ -58,6 +58,7 @@ public class AdminUserService {
     private final RefreshTokenService refreshTokenService;
     private final TokenRevocationService tokenRevocationService;
     private final TemporaryPasswordGenerator temporaryPasswordGenerator;
+    private final MfaService mfaService;
     private final BlindIndexer blindIndexer;
     private final AuditTrail auditTrail;
     private final NamedParameterJdbcTemplate jdbc;
@@ -69,6 +70,7 @@ public class AdminUserService {
             RefreshTokenService refreshTokenService,
             TokenRevocationService tokenRevocationService,
             TemporaryPasswordGenerator temporaryPasswordGenerator,
+            MfaService mfaService,
             BlindIndexer blindIndexer,
             AuditTrail auditTrail,
             NamedParameterJdbcTemplate jdbc,
@@ -79,6 +81,7 @@ public class AdminUserService {
         this.refreshTokenService = refreshTokenService;
         this.tokenRevocationService = tokenRevocationService;
         this.temporaryPasswordGenerator = temporaryPasswordGenerator;
+        this.mfaService = mfaService;
         this.blindIndexer = blindIndexer;
         this.auditTrail = auditTrail;
         this.jdbc = jdbc;
@@ -251,6 +254,19 @@ public class AdminUserService {
 
         return new ProvisionedAdminUserResponse(
                 AdminUserView.from(user, lastAccessOf(userId)), temporaryPassword, expiresAt);
+    }
+
+    /**
+     * Desativa o MFA de um operador por solicitação administrativa (perda de
+     * dispositivo/códigos) e revoga todas as suas sessões.
+     */
+    @Transactional
+    public AdminUserView resetMfa(
+            UUID actorId, UUID userId, RequestMetadata metadata) {
+        OperationalUser user = users.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException(userId));
+        mfaService.adminReset(user, actorId, metadata);
+        return AdminUserView.from(user, lastAccessOf(userId));
     }
 
     private static void protectSelfAdmin(
