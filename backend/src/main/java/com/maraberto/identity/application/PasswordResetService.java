@@ -70,6 +70,7 @@ public class PasswordResetService {
     private final NamedParameterJdbcTemplate jdbc;
     private final ApplicationEventPublisher eventPublisher;
     private final AuditTrail auditTrail;
+    private final LoginIpRateLimiter ipRateLimiter;
     private final String publicBaseUrl;
     private final Duration resetTokenTtl;
     private final SecureRandom random = new SecureRandom();
@@ -91,6 +92,7 @@ public class PasswordResetService {
             NamedParameterJdbcTemplate jdbc,
             ApplicationEventPublisher eventPublisher,
             AuditTrail auditTrail,
+            LoginIpRateLimiter ipRateLimiter,
             @Value("${maraberto.mail.public-base-url:http://localhost}") String publicBaseUrl,
             @Value("${maraberto.mail.reset-token-ttl:PT20M}") Duration resetTokenTtl) {
         this.users = users;
@@ -109,6 +111,7 @@ public class PasswordResetService {
         this.jdbc = jdbc;
         this.eventPublisher = eventPublisher;
         this.auditTrail = auditTrail;
+        this.ipRateLimiter = ipRateLimiter;
         this.publicBaseUrl = publicBaseUrl;
         this.resetTokenTtl = resetTokenTtl;
     }
@@ -123,6 +126,7 @@ public class PasswordResetService {
      */
     @Transactional
     public void requestReset(String rawEmail, RequestMetadata metadata) {
+        checkIpLimit(metadata);
         if (!emailDispatchPort.isEnabled() || rawEmail == null || rawEmail.isBlank()) {
             return;
         }
@@ -139,6 +143,7 @@ public class PasswordResetService {
      */
     @Transactional
     public void confirmReset(String rawToken, String newPassword, RequestMetadata metadata) {
+        checkIpLimit(metadata);
         passwordPolicy.validate(newPassword, null);
         if (rawToken == null || rawToken.isBlank()) {
             throw new InvalidPasswordResetTokenException();
@@ -180,6 +185,7 @@ public class PasswordResetService {
      */
     @Transactional
     public void requestMfaRecovery(String challengeToken, RequestMetadata metadata) {
+        checkIpLimit(metadata);
         if (!emailDispatchPort.isEnabled() || challengeToken == null || challengeToken.isBlank()) {
             return;
         }
@@ -221,6 +227,7 @@ public class PasswordResetService {
      */
     @Transactional
     public void confirmMfaRecovery(String rawToken, String currentPassword, RequestMetadata metadata) {
+        checkIpLimit(metadata);
         if (rawToken == null || rawToken.isBlank()) {
             throw new InvalidPasswordResetTokenException();
         }
@@ -242,6 +249,12 @@ public class PasswordResetService {
         recoveryToken.markUsed(now);
         tokens.save(recoveryToken);
         mfaService.recoverByEmail(user, metadata);
+    }
+
+    private void checkIpLimit(RequestMetadata metadata) {
+        if (metadata != null && metadata.ipAddress() != null && !metadata.ipAddress().isBlank()) {
+            ipRateLimiter.check(metadata.ipAddress());
+        }
     }
 
     private void issueAndQueuePasswordReset(OperationalUser user, RequestMetadata metadata) {

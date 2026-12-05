@@ -5,6 +5,7 @@ import com.maraberto.identity.domain.DuplicateOperationalUserException;
 import com.maraberto.identity.domain.InvalidCredentialsException;
 import com.maraberto.identity.domain.InvalidPasswordResetTokenException;
 import com.maraberto.identity.domain.InvalidRefreshTokenException;
+import com.maraberto.identity.domain.MfaAlreadyEnabledException;
 import com.maraberto.identity.domain.OriginNotAllowedException;
 import com.maraberto.identity.domain.SelfAdminProtectionException;
 import com.maraberto.identity.domain.TemporaryPasswordExpiredException;
@@ -56,6 +57,8 @@ public class IdentityApiExceptionHandler extends ResponseEntityExceptionHandler 
             "https://maraberto.org/problems/self-admin-protection";
     public static final String INVALID_PASSWORD_RESET_TOKEN =
             "https://maraberto.org/problems/invalid-password-reset-token";
+    public static final String MFA_ALREADY_ENABLED =
+            "https://maraberto.org/problems/mfa-already-enabled";
 
     private static final MediaType PROBLEM_JSON_UTF8 =
             new MediaType(MediaType.APPLICATION_PROBLEM_JSON, StandardCharsets.UTF_8);
@@ -214,6 +217,17 @@ public class IdentityApiExceptionHandler extends ResponseEntityExceptionHandler 
                 HttpStatus.CONFLICT,
                 SELF_ADMIN_PROTECTION,
                 "Acesso de TI preservado",
+                exception.getMessage(),
+                requestUri(request)), new HttpHeaders());
+    }
+
+    @ExceptionHandler(MfaAlreadyEnabledException.class)
+    ResponseEntity<Object> handleMfaAlreadyEnabled(
+            MfaAlreadyEnabledException exception, WebRequest request) {
+        return response(problem(
+                HttpStatus.CONFLICT,
+                MFA_ALREADY_ENABLED,
+                "MFA já ativo",
                 exception.getMessage(),
                 requestUri(request)), new HttpHeaders());
     }

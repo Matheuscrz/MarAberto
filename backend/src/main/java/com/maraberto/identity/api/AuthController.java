@@ -153,14 +153,21 @@ public class AuthController {
             @Valid @RequestBody MfaDisableRequest command,
             Authentication authentication,
             HttpServletRequest request) {
+        String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
+        String bearer = (authHeader != null && authHeader.startsWith("Bearer "))
+                ? authHeader.substring(7).trim()
+                : null;
         mfaService.disable(
                 UUID.fromString(authentication.getName()),
                 command.currentPassword(),
                 command.code(),
-                metadata(request));
+                metadata(request),
+                bearer);
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE,
                         AuthCookie.clear(cookieProperties.isSecure()).toString())
+                .header(HttpHeaders.SET_COOKIE,
+                        AuthCookie.clearTrustedDevice(cookieProperties.isSecure()).toString())
                 .build();
     }
 

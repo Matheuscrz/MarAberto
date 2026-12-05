@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.maraberto.audit.api.AuditTrail;
 import com.maraberto.beaches.api.RiskZoneRequest;
 import com.maraberto.beaches.api.RiskZoneView;
 import com.maraberto.beaches.application.BeachNotFoundException;
@@ -26,6 +27,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.locationtech.jts.geom.Polygon;
+import org.springframework.security.access.AccessDeniedException;
 
 class RiskZoneManagementServiceTests {
 
@@ -134,13 +136,61 @@ class RiskZoneManagementServiceTests {
     @Test
     void throwsWhenUpdatingOrDeletingMissingZone() {
         UUID missing = UUID.randomUUID();
-        when(repository.setActive(missing, false)).thenReturn(0);
-        when(repository.delete(missing)).thenReturn(0);
+        when(repository.findById(missing)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.setActive(missing, false))
                 .isInstanceOf(RiskZoneNotFoundException.class);
         assertThatThrownBy(() -> service.delete(missing))
                 .isInstanceOf(RiskZoneNotFoundException.class);
+    }
+
+    @Test
+    void blocksLifeguardWithoutOpenShiftAndBlocksDelete() throws Exception {
+        UUID beachId = UUID.randomUUID();
+        UUID zoneId = UUID.randomUUID();
+        UUID lifeguardId = UUID.randomUUID();
+        var lifeguard = new RiskZoneManagementService.Actor(lifeguardId, false, false);
+        RiskZoneView existing = new RiskZoneView(
+                zoneId, beachId, "Atalaia", "Corrente",
+                RiskType.RIP_CURRENT, RiskPersistence.PERMANENT, null,
+                "#ef4444", Instant.now(), null, Instant.now(), true, validPolygon());
+
+        when(repository.hasOpenShift(lifeguardId)).thenReturn(false);
+        assertThatThrownBy(() -> service.create(new RiskZoneRequest(
+                beachId, "Corrente", RiskType.RIP_CURRENT, null,
+                RiskPersistence.PERMANENT, null, validPolygon()), lifeguard))
+                .isInstanceOf(AccessDeniedException.class);
+
+        when(repository.findById(zoneId)).thenReturn(Optional.of(existing));
+        when(repository.hasOpenShift(lifeguardId)).thenReturn(true);
+        assertThatThrownBy(() -> service.delete(zoneId, lifeguard))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void blocksCoordinatorOutsideTerritorialScopeAndAuditsAdminDelete() throws Exception {
+        UUID beachId = UUID.randomUUID();
+        UUID zoneId = UUID.randomUUID();
+        UUID coordinatorId = UUID.randomUUID();
+        UUID adminId = UUID.randomUUID();
+        AuditTrail auditTrail = mock(AuditTrail.class);
+        RiskZoneManagementService auditedService =
+                new RiskZoneManagementService(repository, auditTrail);
+        RiskZoneView existing = new RiskZoneView(
+                zoneId, beachId, "Atalaia", "Corrente",
+                RiskType.RIP_CURRENT, RiskPersistence.PERMANENT, null,
+                "#ef4444", Instant.now(), null, Instant.now(), true, validPolygon());
+
+        when(repository.findById(zoneId)).thenReturn(Optional.of(existing));
+        when(repository.isBeachInScope(coordinatorId, beachId)).thenReturn(false);
+        var coordinator = new RiskZoneManagementService.Actor(coordinatorId, false, true);
+        assertThatThrownBy(() -> auditedService.delete(zoneId, coordinator))
+                .isInstanceOf(AccessDeniedException.class);
+
+        when(repository.delete(zoneId)).thenReturn(1);
+        var admin = new RiskZoneManagementService.Actor(adminId, true, false);
+        auditedService.delete(zoneId, admin);
+        verify(auditTrail).record(any());
     }
 
     private static JsonNode validPolygon() throws Exception {

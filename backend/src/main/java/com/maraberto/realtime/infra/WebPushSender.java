@@ -7,6 +7,9 @@ import java.security.Security;
 import nl.martijndwars.webpush.Notification;
 import nl.martijndwars.webpush.PushService;
 import org.apache.http.HttpResponse;
+import org.apache.http.client.config.RequestConfig;
+import org.apache.http.impl.client.CloseableHttpClient;
+import org.apache.http.impl.client.HttpClients;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,8 +55,11 @@ public class WebPushSender {
                     subscription.p256dh(),
                     subscription.auth(),
                     jsonPayload.getBytes(StandardCharsets.UTF_8));
-            HttpResponse response = service.send(notification);
+            HttpResponse response = executeWithoutRedirects(service, notification);
             int statusCode = response.getStatusLine().getStatusCode();
+            if (statusCode >= 300 && statusCode < 400) {
+                throw new IllegalStateException("Redirecionamento recusado no envio Web Push: HTTP " + statusCode);
+            }
             if (statusCode == 404 || statusCode == 410) {
                 log.info("Inscrição Web Push expirada (HTTP {}), removendo", statusCode);
                 repository.deleteByEndpoint(subscription.endpoint());
@@ -66,6 +72,23 @@ public class WebPushSender {
             throw exception;
         } catch (Exception exception) {
             throw new IllegalStateException("Erro ao enviar Web Push", exception);
+        }
+    }
+
+    private HttpResponse executeWithoutRedirects(PushService service, Notification notification)
+            throws Exception {
+        var request = service.preparePost(notification, nl.martijndwars.webpush.Encoding.AES128GCM);
+        RequestConfig requestConfig = RequestConfig.custom()
+                .setConnectTimeout(5_000)
+                .setSocketTimeout(10_000)
+                .setConnectionRequestTimeout(5_000)
+                .setRedirectsEnabled(false)
+                .build();
+        try (CloseableHttpClient client = HttpClients.custom()
+                .setDefaultRequestConfig(requestConfig)
+                .disableRedirectHandling()
+                .build()) {
+            return client.execute(request);
         }
     }
 

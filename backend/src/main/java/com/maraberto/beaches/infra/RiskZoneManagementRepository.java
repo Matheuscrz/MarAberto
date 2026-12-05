@@ -85,6 +85,30 @@ public class RiskZoneManagementRepository {
         return Boolean.TRUE.equals(exists);
     }
 
+    public boolean isBeachInScope(UUID userId, UUID beachId) {
+        Boolean allowed = jdbc.queryForObject("""
+                SELECT NOT EXISTS (
+                    SELECT 1 FROM user_beach_scopes WHERE user_id = :userId
+                ) OR EXISTS (
+                    SELECT 1 FROM user_beach_scopes
+                     WHERE user_id = :userId AND beach_id = :beachId
+                )
+                """, new MapSqlParameterSource()
+                .addValue("userId", userId)
+                .addValue("beachId", beachId), Boolean.class);
+        return Boolean.TRUE.equals(allowed);
+    }
+
+    public boolean hasOpenShift(UUID userId) {
+        Boolean open = jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM shift_sessions
+                     WHERE user_id = :userId AND ended_at IS NULL
+                )
+                """, new MapSqlParameterSource("userId", userId), Boolean.class);
+        return Boolean.TRUE.equals(open);
+    }
+
     public UUID insert(
             UUID beachId,
             String name,

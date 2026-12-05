@@ -7,18 +7,23 @@ import com.maraberto.identity.api.dto.MfaConfirmResponse;
 import com.maraberto.identity.api.dto.MfaSetupResponse;
 import com.maraberto.identity.domain.InvalidCredentialsException;
 import com.maraberto.identity.domain.InvalidRefreshTokenException;
+import com.maraberto.identity.domain.MfaAlreadyEnabledException;
 import com.maraberto.identity.domain.OperationalUser;
 import com.maraberto.identity.domain.UserRecoveryCode;
 import com.maraberto.identity.infra.OperationalUserRepository;
 import com.maraberto.identity.infra.UserRecoveryCodeRepository;
+import com.maraberto.identity.infra.security.JwtService;
 import com.maraberto.identity.infra.security.TokenRevocationService;
 import com.maraberto.identity.infra.security.TotpGenerator;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -46,6 +51,7 @@ public class MfaService {
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenService refreshTokenService;
     private final TokenRevocationService tokenRevocationService;
+    private final JwtService jwtService;
     private final TrustedDeviceService trustedDeviceService;
     private final AuditTrail auditTrail;
     private final SecureRandom random = new SecureRandom();
@@ -57,6 +63,7 @@ public class MfaService {
             PasswordEncoder passwordEncoder,
             RefreshTokenService refreshTokenService,
             TokenRevocationService tokenRevocationService,
+            JwtService jwtService,
             TrustedDeviceService trustedDeviceService,
             AuditTrail auditTrail) {
         this.users = users;
@@ -65,6 +72,7 @@ public class MfaService {
         this.passwordEncoder = passwordEncoder;
         this.refreshTokenService = refreshTokenService;
         this.tokenRevocationService = tokenRevocationService;
+        this.jwtService = jwtService;
         this.trustedDeviceService = trustedDeviceService;
         this.auditTrail = auditTrail;
     }
@@ -72,6 +80,9 @@ public class MfaService {
     @Transactional
     public MfaSetupResponse setup(UUID userId) {
         OperationalUser user = requireActiveUser(userId);
+        if (user.isTotpEnabled()) {
+            throw new MfaAlreadyEnabledException();
+        }
         String secret = totpGenerator.generateSecret();
         user.stageTotpSecret(secret, Instant.now());
         users.save(user);
@@ -170,6 +181,16 @@ public class MfaService {
 
     @Transactional
     public void disable(UUID userId, String currentPassword, String code, RequestMetadata metadata) {
+        disable(userId, currentPassword, code, metadata, null);
+    }
+
+    @Transactional
+    public void disable(
+            UUID userId,
+            String currentPassword,
+            String code,
+            RequestMetadata metadata,
+            String currentBearerToken) {
         OperationalUser user = requireActiveUser(userId);
         if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
             throw new InvalidCredentialsException();
@@ -184,10 +205,25 @@ public class MfaService {
         trustedDeviceService.revokeAllForUser(userId, false, metadata);
         refreshTokenService.revokeAllForUser(userId);
         tokenRevocationService.revokeAllForUser(userId, now);
+        revokeBearerIfPresent(currentBearerToken);
 
         auditTrail.record(AuditEvent.of(
                         userId, AuditActions.MFA_DISABLED, "USER", userId, Map.of("role", user.getRole().name()))
                 .withIpAddress(metadata == null ? null : metadata.ipAddress()));
+    }
+
+    private void revokeBearerIfPresent(String bearerToken) {
+        if (bearerToken == null || bearerToken.isBlank()) {
+            return;
+        }
+        try {
+            Claims claims = jwtService.validateAndExtractClaims(bearerToken.trim());
+            Date exp = claims.getExpiration();
+            tokenRevocationService.revokeToken(
+                    claims.getId(), exp == null ? null : exp.toInstant());
+        } catch (JwtException | IllegalArgumentException ignored) {
+            // Token já expirado ou inválido não precisa entrar na blacklist.
+        }
     }
 
     /**

@@ -8,10 +8,13 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.Iterator;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
 import org.springframework.stereotype.Component;
 
@@ -71,13 +74,36 @@ public class ImageNormalizer {
         if (content == null || content.length == 0) {
             throw new InvalidImageException();
         }
-        try {
-            BufferedImage image = ImageIO.read(new ByteArrayInputStream(content));
-            if (image == null) {
+        try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(content))) {
+            if (input == null) {
                 throw new InvalidImageException();
             }
-            return image;
-        } catch (IOException exception) {
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+            if (!readers.hasNext()) {
+                throw new InvalidImageException();
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(input, true, true);
+                int sourceWidth = reader.getWidth(0);
+                int sourceHeight = reader.getHeight(0);
+                if (sourceWidth <= 0 || sourceHeight <= 0) {
+                    throw new InvalidImageException();
+                }
+                // Valida dimensões a partir do cabeçalho ANTES de decodificar a matriz
+                // de pixels na heap, bloqueando bombas de descompressão (OOM DoS).
+                if ((long) sourceWidth * sourceHeight > MAX_SOURCE_PIXELS) {
+                    throw new InvalidImageException("A imagem enviada é grande demais.");
+                }
+                BufferedImage image = reader.read(0);
+                if (image == null) {
+                    throw new InvalidImageException();
+                }
+                return image;
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException | IndexOutOfBoundsException exception) {
             throw new InvalidImageException();
         }
     }

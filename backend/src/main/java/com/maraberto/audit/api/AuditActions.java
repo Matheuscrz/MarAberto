@@ -42,6 +42,11 @@ public final class AuditActions {
     public static final String CONTENT_UNPUBLISHED = "CONTENT_UNPUBLISHED";
     public static final String CONTENT_REORDERED = "CONTENT_REORDERED";
     public static final String CONTENT_DELETED = "CONTENT_DELETED";
+    public static final String RISK_ZONE_CREATED = "RISK_ZONE_CREATED";
+    public static final String RISK_ZONE_UPDATED = "RISK_ZONE_UPDATED";
+    public static final String RISK_ZONE_STATUS_CHANGED = "RISK_ZONE_STATUS_CHANGED";
+    public static final String RISK_ZONE_CONFIRMED = "RISK_ZONE_CONFIRMED";
+    public static final String RISK_ZONE_DELETED = "RISK_ZONE_DELETED";
 
     private AuditActions() {
     }
