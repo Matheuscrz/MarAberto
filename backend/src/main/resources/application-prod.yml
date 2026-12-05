@@ -5,6 +5,12 @@
 
 server:
   forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      # Aceita X-Forwarded-* apenas do proxy confiável configurado (evita spoof de XFF
+      # por peers arbitrários da rede privada). Ajuste TRUSTED_PROXY_REGEX para o IP/sub-rede
+      # exata do Nginx/LB da sua instalação.
+      internal-proxies: ${TRUSTED_PROXY_REGEX:127\\.0\\.0\\.1|::1}
 
 # Swagger e o documento OpenAPI são ferramenta de desenvolvimento: em produção
 # eles expõem o contrato inteiro da API a quem alcançar o host. O
