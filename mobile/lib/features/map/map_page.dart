@@ -64,6 +64,7 @@ class _PublicMapPageState extends State<PublicMapPage> {
   void dispose() {
     widget.focusRequests?.removeListener(_onExternalFocusRequested);
     widget.controller.removeListener(_onControllerUpdated);
+    _mapController.dispose();
     _searchController.dispose();
     super.dispose();
   }

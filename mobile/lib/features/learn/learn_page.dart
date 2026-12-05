@@ -36,14 +36,17 @@ class _LearnPageState extends State<LearnPage> {
     }
   }
 
+  static final RegExp _youtubeIdPattern = RegExp(r'^[a-zA-Z0-9_-]{11}$');
+
   Future<void> _openYoutube(String youtubeId) async {
-    final uri = Uri.parse('https://www.youtube.com/watch?v=$youtubeId');
+    if (!_youtubeIdPattern.hasMatch(youtubeId)) return;
+    final uri = Uri.https('www.youtube.com', '/watch', {'v': youtubeId});
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   Future<void> _openExternal(String url) async {
     final uri = Uri.tryParse(url);
-    if (uri != null) {
+    if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
@@ -214,6 +217,7 @@ class _ContentCard extends StatelessWidget {
                   Image.network(
                     'https://i.ytimg.com/vi/${item.youtubeId}/hqdefault.jpg',
                     height: 170,
+                    cacheHeight: 340,
                     width: double.infinity,
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => Container(

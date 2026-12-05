@@ -8,6 +8,7 @@ import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -34,6 +35,7 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
                     "alert" -> {
+                        setLockScreenAlarmVisibility(true)
                         SosAlarmManager.alert(
                             applicationContext,
                             call.argument<String>("callId"),
@@ -43,6 +45,7 @@ class MainActivity : FlutterActivity() {
                     }
                     "stop" -> {
                         SosAlarmManager.stop(applicationContext)
+                        setLockScreenAlarmVisibility(false)
                         result.success(true)
                     }
                     else -> result.notImplemented()
@@ -74,6 +77,24 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+    }
+
+    private fun setLockScreenAlarmVisibility(enabled: Boolean) {
+        runOnUiThread {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                setShowWhenLocked(enabled)
+                setTurnScreenOn(enabled)
+            } else {
+                @Suppress("DEPRECATION")
+                val flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                if (enabled) {
+                    window.addFlags(flags)
+                } else {
+                    window.clearFlags(flags)
+                }
+            }
+        }
     }
 
     private fun ensureNotificationPermission() {

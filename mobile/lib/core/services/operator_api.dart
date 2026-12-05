@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:mobile/core/models/operator_models.dart';
 import 'package:mobile/core/models/public_models.dart';
 import 'package:mobile/core/network/api_client.dart';
@@ -628,7 +630,7 @@ class OperatorApi {
   Future<String> uploadMedia(List<int> bytes) async {
     final data = await _client.postJson(
       '/api/v1/media',
-      body: {'contentBase64': _base64(bytes)},
+      body: {'contentBase64': base64Encode(bytes)},
       timeout: const Duration(seconds: 30),
     );
     return (_asMap(data)['id'] ?? '').toString();
@@ -685,22 +687,5 @@ class OperatorApi {
     final km = distance == null ? null : (distance / 1000).toStringAsFixed(1);
     return 'Ponto fora do mapeamento: o lançamento foi enviado para triagem da coordenação. '
         'Praia mapeada mais próxima: $nearest${km == null ? '' : ' ($km km)'}.';
-  }
-
-  static String _base64(List<int> bytes) {
-    const chars =
-        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-    final buffer = StringBuffer();
-    for (var i = 0; i < bytes.length; i += 3) {
-      final b0 = bytes[i];
-      final b1 = i + 1 < bytes.length ? bytes[i + 1] : 0;
-      final b2 = i + 2 < bytes.length ? bytes[i + 2] : 0;
-      final triple = (b0 << 16) | (b1 << 8) | b2;
-      buffer.write(chars[(triple >> 18) & 0x3F]);
-      buffer.write(chars[(triple >> 12) & 0x3F]);
-      buffer.write(i + 1 < bytes.length ? chars[(triple >> 6) & 0x3F] : '=');
-      buffer.write(i + 2 < bytes.length ? chars[triple & 0x3F] : '=');
-    }
-    return buffer.toString();
   }
 }

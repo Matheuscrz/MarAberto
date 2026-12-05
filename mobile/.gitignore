@@ -50,4 +50,7 @@ app.*.map.json
 # Google Services (Firebase). O arquivo é por projeto/ambiente (contém API key
 # e ID do app) e vem do console do Firebase.
 google-services.json
+android/key.properties
+*.jks
+*.keystore
 *:Zone.Identifier
