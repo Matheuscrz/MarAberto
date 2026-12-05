@@ -13,10 +13,12 @@ import java.security.KeyFactory;
 import java.security.PrivateKey;
 import java.security.Signature;
 import java.security.spec.PKCS8EncodedKeySpec;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -37,11 +39,17 @@ public class FcmAccessTokenProvider {
     private static final String DEFAULT_TOKEN_URI =
             "https://oauth2.googleapis.com/token";
 
+    private static final Duration HTTP_CONNECT_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration HTTP_REQUEST_TIMEOUT = Duration.ofSeconds(10);
+
     private final PushProperties pushProperties;
     private final ObjectMapper objectMapper;
-    private final HttpClient httpClient = HttpClient.newHttpClient();
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(HTTP_CONNECT_TIMEOUT)
+            .build();
     private final AtomicReference<CachedToken> cache =
             new AtomicReference<>(new CachedToken(null, Instant.EPOCH));
+    private final ReentrantLock refreshLock = new ReentrantLock();
 
     public FcmAccessTokenProvider(PushProperties pushProperties, ObjectMapper objectMapper) {
         this.pushProperties = pushProperties;
@@ -54,7 +62,8 @@ public class FcmAccessTokenProvider {
         if (current.value() != null && Instant.now().isBefore(current.expiresAt().minusSeconds(60))) {
             return current.value();
         }
-        synchronized (cache) {
+        refreshLock.lock();
+        try {
             current = cache.get();
             if (current.value() != null && Instant.now().isBefore(current.expiresAt().minusSeconds(60))) {
                 return current.value();
@@ -62,6 +71,8 @@ public class FcmAccessTokenProvider {
             CachedToken refreshed = fetch();
             cache.set(refreshed);
             return refreshed.value();
+        } finally {
+            refreshLock.unlock();
         }
     }
 
@@ -74,6 +85,7 @@ public class FcmAccessTokenProvider {
                     + "&assertion=" + assertion;
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(account.tokenUri()))
+                    .timeout(HTTP_REQUEST_TIMEOUT)
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
                     .build();

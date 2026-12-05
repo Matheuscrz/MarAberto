@@ -2,11 +2,13 @@ package com.maraberto.realtime.infra;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.maraberto.realtime.domain.PushSubscription;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
@@ -41,7 +43,12 @@ public class FcmPushSender {
         this.pushProperties = pushProperties;
         this.repository = repository;
         this.accessTokenProvider = accessTokenProvider;
-        this.restClient = RestClient.create();
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(Duration.ofSeconds(5));
+        requestFactory.setReadTimeout(Duration.ofSeconds(10));
+        this.restClient = RestClient.builder()
+                .requestFactory(requestFactory)
+                .build();
     }
 
     public void send(PushSubscription subscription, JsonNode payload) {

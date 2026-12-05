@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.Semaphore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -114,6 +115,8 @@ public class EmergencyOutboxPublisher {
     private final int leaseSeconds;
     private final boolean asyncDispatch;
     private final ExecutorService immediatePublishExecutor = Executors.newVirtualThreadPerTaskExecutor();
+    /** Limita concorrência do dispatch imediato para não saturar o pool JDBC em picos de SOS. */
+    private final Semaphore immediatePublishPermits = new Semaphore(16);
 
     public EmergencyOutboxPublisher(
             NamedParameterJdbcTemplate jdbc,
@@ -172,7 +175,17 @@ public class EmergencyOutboxPublisher {
             return;
         }
         try {
-            immediatePublishExecutor.execute(() -> claimAndPublish(queued.outboxEventId()));
+            immediatePublishExecutor.execute(() -> {
+                if (!immediatePublishPermits.tryAcquire()) {
+                    // Pool de dispatch imediato ocupado sob pico; o sweeper processará em lote.
+                    return;
+                }
+                try {
+                    claimAndPublish(queued.outboxEventId());
+                } finally {
+                    immediatePublishPermits.release();
+                }
+            });
         } catch (RejectedExecutionException exception) {
             log.debug("Executor de publicação imediata encerrado para evento {}; sweep assumirá",
                     queued.outboxEventId());

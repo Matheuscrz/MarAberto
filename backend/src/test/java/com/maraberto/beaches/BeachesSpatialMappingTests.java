@@ -68,7 +68,9 @@ class BeachesSpatialMappingTests extends PostgisIntegrationTest {
                         "idx_flag_updates_position",
                         "idx_occ_loc",
                         // Fila de áreas não identificadas (V18).
-                        "idx_unmapped_signals_location");
+                        "idx_unmapped_signals_location",
+                        // Posição de plantões abertos sem estrutura (V34).
+                        "idx_shift_open_last_position");
 
         assertThat(jdbcTemplate.queryForList("""
                 SELECT conname

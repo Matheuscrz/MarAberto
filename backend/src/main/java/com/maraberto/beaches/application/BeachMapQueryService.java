@@ -8,10 +8,11 @@ import com.maraberto.beaches.api.NearbyBeaches;
 import com.maraberto.beaches.infra.PublicBeachRepository;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.locks.ReentrantLock;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
@@ -45,7 +46,14 @@ public class BeachMapQueryService {
     private static final int CACHE_MAX_ENTRIES = 512;
 
     private final PublicBeachRepository repository;
-    private final ConcurrentMap<String, CacheEntry> cache = new ConcurrentHashMap<>();
+    private final ReentrantLock cacheLock = new ReentrantLock();
+    /** LRU nativo limitado para evitar cache stampede (zero dependência externa). */
+    private final Map<String, CacheEntry> cache = new LinkedHashMap<>(CACHE_MAX_ENTRIES, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, CacheEntry> eldest) {
+            return size() > CACHE_MAX_ENTRIES;
+        }
+    };
 
     public BeachMapQueryService(PublicBeachRepository repository) {
         this.repository = repository;
@@ -106,21 +114,35 @@ public class BeachMapQueryService {
     /** O mapa mudou: o resultado público em cache deixou de valer. */
     @EventListener({BathingAreaMapChanged.class, BeachChanged.class})
     public void invalidate() {
-        cache.clear();
+        cacheLock.lock();
+        try {
+            cache.clear();
+        } finally {
+            cacheLock.unlock();
+        }
     }
 
     @SuppressWarnings("unchecked")
     private <T> T cached(String key, java.util.function.Supplier<T> loader) {
         Instant now = Instant.now();
-        CacheEntry entry = cache.get(key);
+        CacheEntry entry;
+        cacheLock.lock();
+        try {
+            entry = cache.get(key);
+        } finally {
+            cacheLock.unlock();
+        }
         if (entry != null && entry.expiresAt().isAfter(now)) {
             return (T) entry.value();
         }
+        // Carregamento fora do lock para não bloquear Virtual Threads em I/O.
         T value = loader.get();
-        if (cache.size() >= CACHE_MAX_ENTRIES) {
-            cache.clear();
+        cacheLock.lock();
+        try {
+            cache.put(key, new CacheEntry(value, now.plus(CACHE_TTL)));
+        } finally {
+            cacheLock.unlock();
         }
-        cache.put(key, new CacheEntry(value, now.plus(CACHE_TTL)));
         return value;
     }
 
