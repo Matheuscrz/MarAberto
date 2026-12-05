@@ -82,7 +82,7 @@ Descreva o **problema** que ela resolve (e para quem), antes da solução. Se po
 
 ## 🛠️ Ambiente de desenvolvimento
 
-**Pré-requisitos:** Java 21 LTS, Node.js 20+, Docker e Docker Compose.
+**Pré-requisitos:** Java 21 LTS, Node.js 20+, Docker, Docker Compose e (para contribuições mobile) Flutter 3.x+.
 
 ```bash
 # 1) Infraestrutura de apoio (PostGIS, Redis, armazenamento S3-compatível)
@@ -92,10 +92,15 @@ docker compose up -d
 cd backend
 ./gradlew bootRun
 
-# 3) Frontend
-cd frontend
+# 3) Frontend (Web/PWA)
+cd web
 npm install
 npm run dev
+
+# 4) Mobile (Flutter)
+cd mobile
+flutter pub get
+flutter run
 ```
 
 Para testar tudo em containers, incluindo backend e frontend:
@@ -109,7 +114,9 @@ O frontend fica em `http://localhost:3000` e o backend em `http://localhost:8080
 Rodar os testes e as verificações:
 
 ```bash
-cd backend && ./gradlew clean check   # build + testes
+cd backend && ./gradlew clean check        # build + testes + modularidade
+cd ../web && npm run lint && npm run build # lint + build PWA
+cd ../mobile && flutter analyze && flutter test # análise estática + testes Flutter
 ```
 
 > As credenciais do `docker-compose` são **apenas para desenvolvimento local**.
@@ -149,6 +156,9 @@ Prefira PRs pequenos. Um PR que faz uma coisa bem feita é revisado mais rápido
 - Respeite as **fronteiras dos módulos/contextos** (`identity`, `region`, `beaches`, `operations`, `emergency`, `safety`, `tides`, `content`, `occupancy`, `media`, `realtime`, `audit`, `analytics`, `shared`). Um módulo não deve acessar o interior de outro; use a API pública do módulo ou eventos de domínio. O teste `ApplicationModules.verify()` falha o build em caso de violação.
 - Regras de negócio ficam no **domínio**, não em controllers. Controllers apenas traduzem HTTP para casos de uso.
 - **Migrações de banco** (Flyway) são imutáveis depois de integradas: para corrigir, crie uma nova migração.
+- **Virtual Threads e concorrência:** nunca use `synchronized` envolvendo chamadas de I/O (JDBC, HTTP, S3, disco) — prefira `ReentrantLock`. Configure timeouts explícitos em todo cliente HTTP/externo.
+- **Idempotência em escritas:** novos endpoints `POST` sujeitos a *retry* em rede móvel devem usar `client_request_id` (`UNIQUE`) ou integrar o filtro nativo `Idempotency-Key` (`com.maraberto.shared.idempotency.IdempotencyFilter`, tabela `idempotency_keys` na `V35`).
+- **Caches e Views:** prefira caches LRU limitados (sem `cache.clear()` total que causa *cache stampede*), colunas pré-calculadas via trigger para métricas geométricas estáticas (`area_sqm`) e `pg_try_advisory_lock` em refreshes de `MATERIALIZED VIEW`.
 - Consultas geoespaciais: use `geography` para distâncias em metros e `geometry` para polígonos; cuide dos índices GiST e valide a geometria. No SOS, siga a §7.12 da Arquitetura: coluna geográfica **gerada** + GiST, `ST_DWithin`/KNN para escolher postos, `ST_Contains` para geofence (que sinaliza, mas **não** bloqueia o chamado) e `EXPLAIN (ANALYZE, BUFFERS)` no PR que cria o índice.
 - **Quem notificar não é assunto do broker.** A seleção de destinatários do SOS é uma consulta espacial no banco (§7.5/§7.13), gravada em `emergency_dispatches` na transação do chamado; STOMP, Web Push e RabbitMQ só entregam o que já foi decidido. Não proponha routing key por geohash, célula ou posto, nem filtro geográfico no consumidor.
 - Escreva **testes** junto com o código: unitários para regras de negócio e de integração (preferencialmente com Testcontainers) para banco, cache e armazenamento.
@@ -164,6 +174,14 @@ Prefira PRs pequenos. Um PR que faz uma coisa bem feita é revisado mais rápido
 - Estado global (Zustand) guarda apenas preferências não sensíveis; nunca persista coordenadas, `clientRequestId`, CPF, e-mail ou telefone.
 - O service worker **não** pode cachear `/api/**`, requisições não-GET ou respostas com `Range`.
 - O SOS não pode prometer envio offline: a confirmação só aparece após a resposta do servidor e “Ligar 193” fica sempre visível.
+
+### Mobile (Flutter)
+
+- O app fica em `mobile/` e atende o público banhista e o guarda-vidas (`LIFEGUARD`). Rode `flutter analyze` e `flutter test` antes de abrir o PR (zero warnings/erros).
+- Prefira recursos nativos da linguagem/framework (`dart:io`, `dart:convert`, widgets nativos) antes de adicionar novas dependências no `pubspec.yaml`.
+- **Segurança:** nunca grave tokens, PII ou coordenadas em `SharedPreferences` em texto claro nem em `print`/`debugPrint`. Toda sessão persistida passa pelo canal cifrado (`SecureSessionStore` / Android KeyStore). Nunca versione `google-services.json`, `key.properties` ou arquivos `.jks`/`.keystore`.
+- **Ciclo de vida e performance:** sempre descarte `StreamSubscription`, `Timer`, `TextEditingController` e `MapController` no `dispose()`, valide `mounted` após `await` antes de chamar `setState`, e informe `cacheWidth`/`cacheHeight` + `errorBuilder` em imagens remotas (`Image.network`).
+- **Testes:** novos fluxos de autenticação, modelos, APIs ou widgets críticos devem acompanhar testes em `mobile/test/`.
 
 ### Sanitização e criptografia (backend)
 

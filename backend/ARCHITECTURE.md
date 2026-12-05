@@ -11,9 +11,9 @@ Este documento descreve em detalhes a arquitetura, os módulos, o modelo de segu
 | Camada | Tecnologia | Observações |
 | :--- | :--- | :--- |
 | Linguagem & Runtime | **Java 21** + **Virtual Threads** (`spring.threads.virtual.enabled=true`) | Evitar `synchronized` em trechos de I/O; usar `ReentrantLock`. |
-| Framework | **Spring Boot 3.3.4** + **Spring Modulith 1.2.13** | Fronteiras modulares verificadas em tempo de teste (`ModularityTests`). |
+| Framework | **Spring Boot 3.3.13** + **Spring Modulith 1.2.13** | Fronteiras modulares verificadas em tempo de teste (`ModularityTests`). |
 | Banco de Dados | **PostgreSQL 16 + PostGIS 3.4** | Distâncias sempre em metros via `geography`; paginação por cursor; `FOR UPDATE SKIP LOCKED` em filas/jobs. |
-| Migrações | **Flyway** (`ddl-auto: validate`) | `V1` a `V28` em `src/main/resources/db/migration/`. |
+| Migrações | **Flyway** (`ddl-auto: validate`) | `V1` a `V35` em `src/main/resources/db/migration/` (próxima: `V36`). |
 | Cache & Rate Limit | **Redis 7** (opcional no boot) | Nunca fonte da verdade. Fallback degradado em memória para blacklist JWT e rate limit quando Redis não está disponível. |
 | Mensageria | **RabbitMQ 3** (perfil opcional `rabbit`) | Publisher confirms, retry com TTL e DLQ para entrega resiliente de alertas. |
 | Armazenamento de Objetos | **S3-compatível (Garage v2)** | Armazena fotos de sinalizações/postos e arquivos KML originais importados (chave por SHA-256). |
@@ -42,7 +42,7 @@ Todo o código reside em `com.maraberto.<modulo>`. Módulos só podem importar t
 | `audit` | Trilha de auditoria append-only (`audit_log`, `V25`) com encadeamento criptográfico para verificação de integridade, consultável por `traceId`, ator, ação e período. |
 | `analytics` | Agregações operacionais sem PII. |
 | `tides` | Módulo reservado para R2 (inativo na v1). |
-| `shared` | Criptografia (`FieldEncryptor`, `BlindIndexer`, `EncryptedStringConverter`, `SensitiveDataProtector`), sanitização (`@Sanitized`), validação de CPF, RFC 9457 (`ApiProblem`, `ApiProblemWriter`) e headers de segurança. |
+| `shared` | Criptografia (`FieldEncryptor`, `BlindIndexer`, `EncryptedStringConverter`, `SensitiveDataProtector`), sanitização (`@Sanitized`), validação de CPF, RFC 9457 (`ApiProblem`, `ApiProblemWriter`), rate limit local (`LocalTokenBucketRateLimiter`), idempotência HTTP (`IdempotencyFilter` / `IdempotencyStore`) e headers de segurança. |
 
 ---
 
@@ -67,10 +67,10 @@ Todo o código reside em `com.maraberto.<modulo>`. Módulos só podem importar t
 
 ## 4. Consistência, Concorrência e Performance
 
-- **Zero Dual Write:** eventos críticos de SOS são persistidos na tabela `emergency_outbox` na mesma transação do chamado; a publicação ocorre em `AFTER_COMMIT` com sweeper de recuperação (`FOR UPDATE SKIP LOCKED`, `claim_lease=PT30S`).
-- **Idempotência:** garantida por constraints `UNIQUE` no PostgreSQL (`client_request_id`, `emergency_call_id`, índices cegos únicos).
-- **Virtual Threads:** habilitadas para alta concorrência de I/O (HTTP, JDBC, S3, Web Push).
-- **Consultas espaciais:** índices GiST em colunas `geography` e `VIEW`s operacionais para manter latência previsível conforme o volume histórico cresce.
+- **Zero Dual Write:** eventos críticos de SOS e e-mail são persistidos nas tabelas de outbox na mesma transação do comando; a publicação ocorre em `AFTER_COMMIT` com sweeper de recuperação (`FOR UPDATE SKIP LOCKED`, `claim_lease=PT30S`). O dispatch imediato usa `Semaphore(16)` para não saturar o pool JDBC em picos de SOS.
+- **Idempotência:** garantida por constraints `UNIQUE` no PostgreSQL (`client_request_id` no SOS/ocorrências, `ON CONFLICT DO NOTHING` em ocupação, `external_id` em KML) e pelo filtro HTTP nativo `Idempotency-Key` (`shared/idempotency/`, tabela `idempotency_keys` na `V35`, TTL 24 h) em `POST` de bandeiras, estruturas, zonas de risco e mídia (retornando `Idempotency-Replayed: true` em retries).
+- **Virtual Threads, Pools & JVM:** Virtual Threads habilitadas com `ReentrantLock` em vez de `synchronized` em trechos de I/O (`FcmAccessTokenProvider`); HikariCP configurado (`maximum-pool-size=25`, `connection-timeout=5000ms`), `spring.task.scheduling.pool.size=4`, RabbitMQ `concurrency`/`prefetch` explícitos, timeouts em todos os clientes HTTP/S3/FCM/WebPush e tuning de container no `backend/Dockerfile` (`-XX:MaxRAMPercentage=70.0`, `-XX:+UseG1GC`, `-XX:+UseStringDeduplication`, `-XX:+ExitOnOutOfMemoryError`).
+- **Consultas espaciais, Triggers & Caches:** índices GiST (`V1`–`V34`, incluindo `idx_shift_open_last_position` e `idx_flag_updates_set_by_created`), coluna `area_sqm` pré-calculada via triggers (`V35`) eliminando `ST_Area(...::geography)` em leituras de ocupação, `BeachMapProjectionRefresher` com `pg_try_advisory_lock` + debounce, caches LRU nativos sem *stampede* (`BeachMapQueryService`, `PublicMapCache`) e `TokenRevocationService` em 1 `multiGet` Redis.
 
 ---
 
@@ -84,7 +84,7 @@ Todo o código reside em `com.maraberto.<modulo>`. Módulos só podem importar t
    ```
 3. **Configurar variáveis de ambiente** no `.env`:
    - `SPRING_PROFILES_ACTIVE=prod` (em produção sob HTTPS)
-   - `SECURITY_COOKIE_SECURE=true` e `SECURITY_ALLOWED_ORIGINS=https://seu-dominio.cbm.uf.gov.br,https://localhost,capacitor://localhost`
+   - `SECURITY_COOKIE_SECURE=true` e `SECURITY_ALLOWED_ORIGINS=https://seu-dominio.cbm.uf.gov.br`
    - `REALTIME_ALLOWED_ORIGINS=https://seu-dominio.cbm.uf.gov.br`
    - Credenciais próprias de PostgreSQL, Garage (S3) e RabbitMQ (opcional, com `SPRING_PROFILES_ACTIVE=prod,rabbit`).
    - Chaves VAPID (`PUSH_VAPID_*`) para Web Push no PWA.

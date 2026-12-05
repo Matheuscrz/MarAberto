@@ -26,7 +26,6 @@ Use um destes canais privados:
 1. **GitHub Private Vulnerability Reporting** (preferencial): na aba **Security** do repositório, clique em **Report a vulnerability**.
 2. **E-mail:** `matheuslcz@outlook.com` (use o assunto `[SECURITY] maraberto`).
 
-> 📝 **Mantenedor:** habilite o _Private vulnerability reporting_ nas configurações do repositório (Settings → Code security) e substitua o e-mail acima por um endereço real antes de publicar este arquivo.
 
 ### O que incluir no relato
 
@@ -127,11 +126,21 @@ Esta seção descreve o modelo adotado para **todos** os dados vindos da web e p
 ### Sessão e verificação de origem (`OriginVerifier`)
 
 - Os endpoints `POST /api/v1/auth/refresh` e `POST /api/v1/auth/logout` validam o cabeçalho `Origin` contra a allowlist configurada (`OriginVerifier`), bloqueando origens não autorizadas com `403`.
-- **Decisão de design (F-04):** requisições sem cabeçalho `Origin` são aceitas propositalmente para suportar clientes nativos (app mobile Capacitor) e ferramentas CLI.
+- **Decisão de design (F-04):** requisições sem cabeçalho `Origin` são aceitas propositalmente para suportar clientes nativos (app mobile Flutter em `mobile/`) e ferramentas CLI.
 - **Mitigações compensatórias:**
   1. O refresh token trafega exclusivamente no cookie `__Secure-maraberto_rt` (`HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth`, `Secure=true` obrigatório no perfil `prod`), impedindo que navegadores enviem o cookie em requisições cross-site.
   2. **Rotação e binding de sessão:** cada `/refresh` rotaciona o token opaco na família de sessão e detecta reuso indevido (revogando toda a família em caso de replay).
   3. O access token JWT (HS256) tem vida curta (`PT15M`), fica apenas em memória no cliente e passa por blacklist/revogação (`TokenRevocationService`) e revalidação de usuário ativo no banco (`JwtAuthenticationFilter`).
+
+### Endurecimentos da auditoria pós-v1.1.0
+
+O relatório completo (SAST + DAST via Burp Suite MCP) está em [`docs/security-audit/relatorio-auditoria-v1.1.0.md`](docs/security-audit/relatorio-auditoria-v1.1.0.md). Principais controles adicionados:
+
+- **MFA (`/api/v1/auth/mfa/setup`):** bloqueia reconfiguração (`409 Conflict`) quando o segundo fator já está ativo, impedindo desativação silenciosa sem senha e TOTP; `/mfa/disable` revoga também o `jti` do bearer atual e limpa o cookie de dispositivo confiável.
+- **Upload de mídia (`ImageNormalizer`):** valida dimensões do cabeçalho via `ImageReader` antes de decodificar a matriz de pixels, bloqueando bombas de descompressão (OOM DoS) acima de 40 MP.
+- **Zonas de risco (`RiskZoneManagementController`):** `DELETE` restrito a `COORDINATOR`/`ADMIN`, validação de escopo territorial (`user_beach_scopes`) e plantão aberto (`shift_sessions`) para `LIFEGUARD`, com trilha completa em `audit_log`.
+- **SSRF e limites:** `WebPushSender` bloqueia redirecionamentos HTTP `3xx` (`disableRedirectHandling()`) com timeouts explícitos; `SosRateLimiter` e `PasswordResetService` aplicam rate limit com fallback local + lock pessimista (`FOR UPDATE`) nos tokens de recuperação.
+- **App Flutter (`mobile/`):** `network_security_config.xml` bloqueando cleartext (`cleartextTrafficPermitted="false"`), exigência de `https://` em `kReleaseMode`, `showWhenLocked`/`turnScreenOn` restritos ao alarme SOS ativo, validação de esquema `http`/`https` em `launchUrl` e assinatura de release isolada via `android/key.properties` (fora do Git).
 
 ### Regras para novos dados
 
