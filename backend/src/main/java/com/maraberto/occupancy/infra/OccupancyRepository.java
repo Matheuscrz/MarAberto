@@ -62,15 +62,21 @@ public class OccupancyRepository {
         return count == null ? 0 : count;
     }
 
-    /** Área total da área de banho em metros quadrados (PostGIS geography). */
-    public double areaSquareMeters(UUID beachId) {
-        Double area = jdbc.queryForObject("""
-                        SELECT COALESCE(ST_Area(boundary::geography), 0)
+    /** Área total da área de banho em metros quadrados (pré-calculada via trigger V35). */
+    public Optional<Double> findAreaSquareMeters(UUID beachId) {
+        List<Double> rows = jdbc.query("""
+                        SELECT area_sqm
                           FROM beaches
                          WHERE id = ?
                         """,
-                Double.class, beachId);
-        return area == null ? 0.0 : area;
+                (rs, rowNum) -> rs.getDouble("area_sqm"),
+                beachId);
+        return rows.stream().findFirst();
+    }
+
+    /** Área total da área de banho em metros quadrados (0.0 se inexistente). */
+    public double areaSquareMeters(UUID beachId) {
+        return findAreaSquareMeters(beachId).orElse(0.0);
     }
 
     /**
@@ -87,7 +93,7 @@ public class OccupancyRepository {
         return jdbc.query("""
                         SELECT s.id AS sector_id,
                                count(DISTINCT o.anonymous_token) AS samples,
-                               COALESCE(ST_Area(s.geometry::geography), 0) AS area_sqm
+                               s.area_sqm AS area_sqm
                           FROM beach_sectors s
                           LEFT JOIN occupancy_samples o
                                  ON o.sector_id = s.id
@@ -95,7 +101,7 @@ public class OccupancyRepository {
                                 AND o.created_at >= ?
                          WHERE s.beach_id = ?
                            AND s.active
-                         GROUP BY s.id, s.display_order, s.geometry
+                         GROUP BY s.id, s.display_order, s.area_sqm
                          ORDER BY s.display_order, s.id
                         """,
                 (rs, rowNum) -> new SectorSample(

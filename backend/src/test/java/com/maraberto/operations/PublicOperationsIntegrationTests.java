@@ -285,6 +285,11 @@ class PublicOperationsIntegrationTests extends PostgisIntegrationTest {
 
     @Test
     void aLifeguardLaunchesAFlagAndThePublicMapOnlyShowsItWhileItIsValid() throws Exception {
+        jdbcTemplate.update("DELETE FROM shift_sessions WHERE user_id = ?", lifeguard.userId());
+        jdbcTemplate.update("""
+                INSERT INTO shift_sessions (id, user_id, post_id, started_at, last_seen_at)
+                VALUES (?, ?, ?, NOW(), NOW())
+                """, UUID.randomUUID(), lifeguard.userId(), postId);
         ResponseEntity<String> launched = restTemplate.exchange(
                 "/api/v1/operations/flags",
                 HttpMethod.POST,
@@ -338,6 +343,11 @@ class PublicOperationsIntegrationTests extends PostgisIntegrationTest {
 
     @Test
     void theBeachDetailStillShowsTheLastFlagAfterItExpires() throws Exception {
+        jdbcTemplate.update("DELETE FROM shift_sessions WHERE user_id = ?", lifeguard.userId());
+        jdbcTemplate.update("""
+                INSERT INTO shift_sessions (id, user_id, post_id, started_at, last_seen_at)
+                VALUES (?, ?, ?, NOW(), NOW())
+                """, UUID.randomUUID(), lifeguard.userId(), postId);
         restTemplate.exchange(
                 "/api/v1/operations/flags",
                 HttpMethod.POST,

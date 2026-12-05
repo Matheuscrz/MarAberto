@@ -271,12 +271,18 @@ public class StationService {
      */
     @Transactional
     public StationAdminView createStation(UUID userId, CreateStationRequest request) {
-        return createStation(userId, true, request);
+        return createStation(userId, true, true, request);
     }
 
     @Transactional
     public StationAdminView createStation(
             UUID userId, boolean unrestricted, CreateStationRequest request) {
+        return createStation(userId, unrestricted, unrestricted, request);
+    }
+
+    @Transactional
+    public StationAdminView createStation(
+            UUID userId, boolean privileged, boolean isAdmin, CreateStationRequest request) {
         List<UUID> mediaIds = validatedMediaIds(userId, request.mediaIds());
         if (request.kind() == StationKind.FIXED) {
             if (request.beachId() == null) {
@@ -284,8 +290,14 @@ public class StationService {
                         "Posto fixo precisa pertencer a uma área de banho");
             }
             requireActiveBeach(request.beachId());
-            if (!unrestricted && !isBeachInScope(userId, request.beachId())) {
-                throw new StationOutsideShiftException();
+            if (!isAdmin) {
+                if (!isBeachInScope(userId, request.beachId())) {
+                    throw new StationOutsideShiftException();
+                }
+                // A-09: LIFEGUARD sem plantão vivo na praia-alvo não pode criar posto FIXED.
+                if (!privileged && !hasOpenShiftOnBeach(userId, request.beachId())) {
+                    throw new StationOutsideShiftException();
+                }
             }
             UUID createdId = jdbc.queryForObject("""
                             INSERT INTO lifeguard_posts
@@ -440,6 +452,32 @@ public class StationService {
         if (!ownedByOpenShift(actorId, kind, stationId)) {
             throw new StationOutsideShiftException();
         }
+    }
+
+    private boolean hasOpenShiftOnBeach(UUID userId, UUID targetBeachId) {
+        Boolean onBeach = jdbc.query("""
+                        SELECT EXISTS (
+                            SELECT 1
+                              FROM shift_sessions s
+                              LEFT JOIN lifeguard_posts p ON p.id = s.post_id
+                             WHERE s.user_id = :userId
+                               AND s.ended_at IS NULL
+                               AND (
+                                   p.beach_id = :beachId
+                                   OR (s.post_id IS NULL AND s.last_position IS NOT NULL AND EXISTS (
+                                       SELECT 1
+                                         FROM beaches b
+                                        WHERE b.id = :beachId
+                                          AND ST_Contains(b.boundary, s.last_position::geometry)
+                                   ))
+                               )
+                        )
+                        """,
+                new MapSqlParameterSource()
+                        .addValue("userId", userId, Types.OTHER)
+                        .addValue("beachId", targetBeachId, Types.OTHER),
+                rs -> rs.next() ? rs.getBoolean(1) : false);
+        return Boolean.TRUE.equals(onBeach);
     }
 
     private boolean isBeachInScope(UUID userId, UUID beachId) {

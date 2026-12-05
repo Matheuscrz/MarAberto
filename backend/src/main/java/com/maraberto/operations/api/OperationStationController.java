@@ -102,7 +102,7 @@ public class OperationStationController {
             @Valid @RequestBody CreateStationRequest request,
             Authentication authentication) {
         return stationService.createStation(
-                userId(authentication), isAdmin(authentication), request);
+                userId(authentication), isPrivileged(authentication), isAdmin(authentication), request);
     }
 
     @GetMapping("/{kind}/{stationId}")
