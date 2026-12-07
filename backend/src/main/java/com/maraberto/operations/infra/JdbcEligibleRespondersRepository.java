@@ -68,7 +68,7 @@ public class JdbcEligibleRespondersRepository implements EligibleRespondersPort 
               -- `LEAST` aplica o teto da instalação: um raio cadastrado errado
               -- (ou muito generoso) não pode chamar quem está longe demais.
               AND ST_DWithin(COALESCE(s.last_position, p.location), sos.point,
-                             LEAST(COALESCE(p.coverage_radius_m, :defaultRadiusMeters),
+                             LEAST(COALESCE(p.coverage_radius_m, :defaultRadiusMeters) + :accuracyBufferMeters,
                                    :maxRadiusMeters))
             UNION ALL
             SELECT s.user_id, s.id, s.post_id, s.mobile_base_id,
@@ -81,7 +81,7 @@ public class JdbcEligibleRespondersRepository implements EligibleRespondersPort 
             WHERE b.active
               AND s.last_seen_at >= :aliveSince
               AND ST_DWithin(COALESCE(s.last_position, b.location), sos.point,
-                             LEAST(COALESCE(b.coverage_radius_m, :defaultRadiusMeters),
+                             LEAST(COALESCE(b.coverage_radius_m, :defaultRadiusMeters) + :accuracyBufferMeters,
                                    :maxRadiusMeters))
             UNION ALL
             -- Plantão sem posto/base: só a posição do guarda-vidas conta. O
@@ -99,7 +99,7 @@ public class JdbcEligibleRespondersRepository implements EligibleRespondersPort 
               AND s.last_position IS NOT NULL
               AND s.last_seen_at >= :aliveSince
               AND ST_DWithin(s.last_position, sos.point,
-                             LEAST(:defaultRadiusMeters, :maxRadiusMeters))
+                             LEAST(:defaultRadiusMeters + :accuracyBufferMeters, :maxRadiusMeters))
             ORDER BY distance_m
             LIMIT :maxResults
             """;
@@ -208,12 +208,19 @@ public class JdbcEligibleRespondersRepository implements EligibleRespondersPort 
     private final Duration positionStaleAfter;
     private final Duration shiftIdleTimeout;
 
+    /**
+     * Limite superior da margem somada ao raio quando o GPS da vítima tem baixa
+     * precisão. Evita que uma leitura degradada (ex.: 5 km por torre) amplie o
+     * despacho inicial além do razoável.
+     */
+    private static final double MAX_ACCURACY_BUFFER_METERS = 1500.0;
+
     public JdbcEligibleRespondersRepository(
             NamedParameterJdbcTemplate jdbc,
             @Value("${maraberto.dispatch.default-coverage-radius-m:2000}") int defaultRadiusMeters,
             @Value("${maraberto.dispatch.max-recipients:50}") int maxRecipients,
             @Value("${maraberto.dispatch.fallback-recipients:3}") int fallbackRecipients,
-            @Value("${maraberto.dispatch.max-radius-m:5000}") int maxRadiusMeters,
+            @Value("${maraberto.dispatch.max-radius-m:15000}") int maxRadiusMeters,
             @Value("${maraberto.dispatch.position-stale-after:PT30M}") Duration positionStaleAfter,
             @Value("${maraberto.dispatch.shift-idle-timeout:PT15M}") Duration shiftIdleTimeout) {
         this.jdbc = jdbc;
@@ -227,10 +234,20 @@ public class JdbcEligibleRespondersRepository implements EligibleRespondersPort 
 
     @Override
     public List<EligibleResponder> findEligible(double latitude, double longitude) {
+        return findEligible(latitude, longitude, null);
+    }
+
+    @Override
+    public List<EligibleResponder> findEligible(
+            double latitude,
+            double longitude,
+            Double accuracyMeters) {
         if (maxRecipients <= 0) {
             return List.of();
         }
+        double accuracyBuffer = normalizeAccuracyBuffer(accuracyMeters);
         MapSqlParameterSource parameters = commonParameters(latitude, longitude)
+                .addValue("accuracyBufferMeters", accuracyBuffer)
                 .addValue("maxResults", maxRecipients);
 
         List<EligibleResponder> responders = jdbc.query(WITHIN_RADIUS_SQL, parameters, this::mapRow);
@@ -244,6 +261,13 @@ public class JdbcEligibleRespondersRepository implements EligibleRespondersPort 
                 NEAREST_SQL,
                 commonParameters(latitude, longitude).addValue("fallbackResults", fallbackRecipients),
                 this::mapRow);
+    }
+
+    static double normalizeAccuracyBuffer(Double accuracyMeters) {
+        if (accuracyMeters == null || !Double.isFinite(accuracyMeters) || accuracyMeters <= 0.0) {
+            return 0.0;
+        }
+        return Math.min(accuracyMeters, MAX_ACCURACY_BUFFER_METERS);
     }
 
     @Override

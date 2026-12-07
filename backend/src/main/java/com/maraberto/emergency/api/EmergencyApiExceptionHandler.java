@@ -1,5 +1,6 @@
 package com.maraberto.emergency.api;
 
+import com.maraberto.emergency.domain.EmergencyCallNotFoundException;
 import com.maraberto.emergency.domain.SosRateLimitedException;
 import com.maraberto.shared.api.FieldValidationError;
 import java.net.URI;
@@ -53,6 +54,19 @@ public class EmergencyApiExceptionHandler extends ResponseEntityExceptionHandler
                 "O corpo da requisição não pôde ser interpretado.",
                 requestUri(request));
         return response(problem, headers);
+    }
+
+    @ExceptionHandler(EmergencyCallNotFoundException.class)
+    protected ResponseEntity<Object> handleEmergencyCallNotFound(
+            EmergencyCallNotFoundException exception,
+            org.springframework.web.context.request.WebRequest request) {
+        ProblemDetail problem = problem(
+                HttpStatus.NOT_FOUND,
+                "https://maraberto.org/problems/emergency-call-not-found",
+                "Chamado não encontrado",
+                exception.getMessage(),
+                requestUri(request));
+        return response(problem, HttpHeaders.EMPTY);
     }
 
     @ExceptionHandler(SosRateLimitedException.class)

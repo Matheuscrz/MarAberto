@@ -54,7 +54,7 @@ public class EmergencyCallRegistrar {
 
         Instant occurredAt = Instant.now();
         List<EligibleResponder> recipients = recipientResolver.resolve(
-                command.latitude(), command.longitude());
+                command.latitude(), command.longitude(), command.accuracyMeters());
         if (recipients.isEmpty()) {
             // Sem plantão aberto e sem coordenação cadastrada: o chamado existe,
             // mas não há a quem notificar. O console reconcilia por HTTP.
