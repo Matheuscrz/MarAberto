@@ -1,5 +1,7 @@
 {
   "java.jdt.ls.vmargs": "-XX:+UseG1GC -XX:+UseStringDeduplication -Xms128m -Xmx1024m",
   "java.import.gradle.jvmArguments": "-Xmx768m -XX:MaxMetaspaceSize=256m",
-  "java.configuration.updateBuildConfiguration": "interactive"
+  "java.configuration.updateBuildConfiguration": "interactive",
+  "markdown-pdf.executablePath": "/usr/bin/chromium",
+  "markdown-pdf.styles": ["docs/manuais/manual-style.css"]
 }

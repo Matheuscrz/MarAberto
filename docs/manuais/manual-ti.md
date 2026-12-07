@@ -69,10 +69,10 @@ Toda ação sensível (criação/alteração/desativação de usuários, resets 
 ## 5. Checklist de Operação Segura para TI
 
 <div class="callout callout-success">
-
-- Em produção (`SPRING_PROFILES_ACTIVE=prod`), mantenha `SWAGGER` desligado, `IDENTITY_DEV_SEED=false` e defina segredos exclusivos fora do repositório (`JWT_SECRET`, `CRYPTO_MASTER_KEY`, credenciais PostgreSQL/S3/FCM).
-- Configure `TRUSTED_PROXY_REGEX` para o proxy reverso (Nginx) garantir a leitura segura de IP nos rate limits.
-- Monitore `/actuator/health` e alertas operacionais de log (`ALERTA OPERACIONAL` em escalonamento SOS sem coordenador ativo).
-- Mantenha backups criptografados do PostgreSQL + PostGIS e do bucket S3 (Garage).
-
+  <ul>
+    <li>Em produção (<code>SPRING_PROFILES_ACTIVE=prod</code>), mantenha <code>SWAGGER</code> desligado, <code>IDENTITY_DEV_SEED=false</code> e defina segredos exclusivos fora do repositório (<code>JWT_SECRET</code>, <code>CRYPTO_MASTER_KEY</code>, credenciais PostgreSQL/S3/FCM).</li>
+    <li>Configure <code>TRUSTED_PROXY_REGEX</code> para o proxy reverso (Nginx) garantir a leitura segura de IP nos rate limits.</li>
+    <li>Monitore <code>/actuator/health</code> e alertas operacionais de log (<code>ALERTA OPERACIONAL</code> em escalonamento SOS sem coordenador ativo).</li>
+    <li>Mantenha backups criptografados do PostgreSQL + PostGIS e do bucket S3 (Garage).</li>
+  </ul>
 </div>

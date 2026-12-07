@@ -154,12 +154,12 @@ Na aba **Guarda-Vidas** (navegador) ou tocando nos ícones de boia/viatura no ma
 ## 7. Conta, Ajustes, Aba Sobre e Privacidade (LGPD)
 
 <div class="callout callout-success">
-
-- **Zero conta obrigatória:** o banhista não precisa criar cadastro para consultar o mapa ou acionar o SOS.
-- **Coleta de ocupação opcional:** pode ser ligada ou desligada a qualquer momento na aba **Conta**.
-- **Aba Sobre:** exibe a versão atual do aplicativo (`1.2.0`), licença **MIT (Open Source)** e compromissos de privacidade.
-- **Sem rastreamento histórico:** sua localização nunca é salva no histórico local do aparelho ou navegador.
-
+  <ul>
+    <li><strong>Zero conta obrigatória:</strong> o banhista não precisa criar cadastro para consultar o mapa ou acionar o SOS.</li>
+    <li><strong>Coleta de ocupação opcional:</strong> pode ser ligada ou desligada a qualquer momento na aba <strong>Conta</strong>.</li>
+    <li><strong>Aba Sobre:</strong> exibe a versão atual do aplicativo (<code>1.2.0</code>), licença <strong>MIT (Open Source)</strong> e compromissos de privacidade.</li>
+    <li><strong>Sem rastreamento histórico:</strong> sua localização nunca é salva no histórico local do aparelho ou navegador.</li>
+  </ul>
 </div>
 
 <div class="figure-card" align="center">
