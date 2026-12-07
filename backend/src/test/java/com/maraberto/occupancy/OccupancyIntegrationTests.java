@@ -9,6 +9,7 @@ import com.maraberto.beaches.application.BathingAreaImportService.ImportCommand;
 import com.maraberto.beaches.application.ImportMode;
 import com.maraberto.occupancy.application.BeachOccupancy;
 import com.maraberto.occupancy.application.OccupancyEstimate;
+import com.maraberto.occupancy.application.OccupancyProperties;
 import com.maraberto.occupancy.application.OccupancyService;
 import com.maraberto.occupancy.domain.OccupancyLevel;
 import com.maraberto.occupancy.domain.OccupancyStatus;
@@ -41,6 +42,9 @@ class OccupancyIntegrationTests extends PostgisIntegrationTest {
 
     @Autowired
     private OccupancyService occupancyService;
+
+    @Autowired
+    private OccupancyProperties occupancyProperties;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -161,32 +165,41 @@ class OccupancyIntegrationTests extends PostgisIntegrationTest {
 
     @Test
     void normalizesOccupancyBandByAvailableArea() {
-        UUID beachId = importBeach();
-        UUID sectorId = jdbcTemplate.queryForObject(
-                "SELECT id FROM beach_sectors WHERE beach_id = ?", UUID.class, beachId);
+        boolean previousUseAreaRatio = occupancyProperties.isUseAreaRatio();
+        double previousPenetrationRate = occupancyProperties.getAppPenetrationRate();
+        occupancyProperties.setUseAreaRatio(true);
+        occupancyProperties.setAppPenetrationRate(1.0);
+        try {
+            UUID beachId = importBeach();
+            UUID sectorId = jdbcTemplate.queryForObject(
+                    "SELECT id FROM beach_sectors WHERE beach_id = ?", UUID.class, beachId);
 
-        // Reduz o polígono do setor para ~100 m² (10m x 10m aprox):
-        // 5 pessoas * 10 m² / 100 m² ~= 0.50 -> HIGH (em vez de LOW).
-        jdbcTemplate.update("""
-                        UPDATE beach_sectors
-                           SET geometry = ST_Multi(ST_GeomFromText(
-                               'POLYGON((-35.01000 -10.01000, -35.00991 -10.01000, -35.00991 -10.00991, -35.01000 -10.00991, -35.01000 -10.01000))',
-                               4326))
-                         WHERE id = ?
-                        """,
-                sectorId);
+            // Reduz o polígono do setor para ~100 m² (10m x 10m aprox):
+            // 5 pessoas * 10 m² / 100 m² ~= 0.50 -> HIGH (em vez de LOW).
+            jdbcTemplate.update("""
+                            UPDATE beach_sectors
+                               SET geometry = ST_Multi(ST_GeomFromText(
+                                   'POLYGON((-35.01000 -10.01000, -35.00991 -10.01000, -35.00991 -10.00991, -35.01000 -10.00991, -35.01000 -10.01000))',
+                                   4326))
+                             WHERE id = ?
+                            """,
+                    sectorId);
 
-        for (int index = 0; index < 5; index++) {
-            record(-10.00995, -35.00995, "token-compacto-" + index);
+            for (int index = 0; index < 5; index++) {
+                record(-10.00995, -35.00995, "token-compacto-" + index);
+            }
+
+            BeachOccupancy occupancy = occupancyService.occupancy(beachId);
+            assertThat(occupancy.sectors()).hasSize(1);
+            assertThat(occupancy.sectors().getFirst().status()).isEqualTo(OccupancyStatus.ESTIMATE);
+            assertThat(occupancy.sectors().getFirst().level())
+                    .isIn(OccupancyLevel.HIGH, OccupancyLevel.EXTREME);
+            // A praia inteira (polígono maior) continua LOW com as mesmas 5 amostras.
+            assertThat(occupancy.level()).isEqualTo(OccupancyLevel.LOW);
+        } finally {
+            occupancyProperties.setUseAreaRatio(previousUseAreaRatio);
+            occupancyProperties.setAppPenetrationRate(previousPenetrationRate);
         }
-
-        BeachOccupancy occupancy = occupancyService.occupancy(beachId);
-        assertThat(occupancy.sectors()).hasSize(1);
-        assertThat(occupancy.sectors().getFirst().status()).isEqualTo(OccupancyStatus.ESTIMATE);
-        assertThat(occupancy.sectors().getFirst().level())
-                .isIn(OccupancyLevel.HIGH, OccupancyLevel.EXTREME);
-        // A praia inteira (polígono maior) continua LOW com as mesmas 5 amostras.
-        assertThat(occupancy.level()).isEqualTo(OccupancyLevel.LOW);
     }
 
     private OccupancyEstimate record(String token) {
