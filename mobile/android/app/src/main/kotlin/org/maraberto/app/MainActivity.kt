@@ -14,6 +14,7 @@ import android.util.Base64
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.security.KeyStore
@@ -36,7 +37,16 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         SosAlarmManager.ensureChannel(applicationContext)
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, alarmChannelName)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        registerAlarmChannel(messenger)
+        registerSessionChannel(messenger)
+        registerShiftLeaseChannel(messenger)
+        registerWindowSecurityChannel(messenger)
+        registerMediaPickerChannel(messenger)
+    }
+
+    private fun registerAlarmChannel(messenger: BinaryMessenger) {
+        MethodChannel(messenger, alarmChannelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "ensurePermission" -> {
@@ -60,8 +70,10 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, sessionChannelName)
+    private fun registerSessionChannel(messenger: BinaryMessenger) {
+        MethodChannel(messenger, sessionChannelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "read" -> result.success(SecureSessionStore.read(applicationContext))
@@ -81,8 +93,10 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, shiftLeaseChannelName)
+    private fun registerShiftLeaseChannel(messenger: BinaryMessenger) {
+        MethodChannel(messenger, shiftLeaseChannelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "start" -> {
@@ -104,53 +118,60 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, windowSecurityChannelName)
+    private fun registerWindowSecurityChannel(messenger: BinaryMessenger) {
+        MethodChannel(messenger, windowSecurityChannelName)
             .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "setSecure" -> {
-                        val enabled = call.argument<Boolean>("enabled") ?: false
-                        runOnUiThread {
-                            if (enabled) {
-                                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                            } else {
-                                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                            }
-                        }
-                        result.success(true)
-                    }
-                    else -> result.notImplemented()
-                }
-            }
-
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, mediaPickerChannelName)
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "pickImage" -> {
-                        pendingMediaResult?.success(null)
-                        pendingMediaResult = result
-                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "image/*"
-                        }
-                        @Suppress("DEPRECATION")
-                        startActivityForResult(intent, REQUEST_PICK_IMAGE)
-                    }
-                    "capturePhoto" -> {
-                        pendingMediaResult?.success(null)
-                        pendingMediaResult = result
-                        val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-                        if (intent.resolveActivity(packageManager) != null) {
-                            @Suppress("DEPRECATION")
-                            startActivityForResult(intent, REQUEST_CAPTURE_PHOTO)
+                if (call.method == "setSecure") {
+                    val enabled = call.argument<Boolean>("enabled") ?: false
+                    runOnUiThread {
+                        if (enabled) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         } else {
-                            pendingMediaResult = null
-                            result.success(null)
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         }
                     }
+                    result.success(true)
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
+
+    private fun registerMediaPickerChannel(messenger: BinaryMessenger) {
+        MethodChannel(messenger, mediaPickerChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "pickImage" -> launchImagePicker(result)
+                    "capturePhoto" -> launchCameraCapture(result)
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun launchImagePicker(result: MethodChannel.Result) {
+        pendingMediaResult?.success(null)
+        pendingMediaResult = result
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, REQUEST_PICK_IMAGE)
+    }
+
+    private fun launchCameraCapture(result: MethodChannel.Result) {
+        pendingMediaResult?.success(null)
+        pendingMediaResult = result
+        val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+        if (intent.resolveActivity(packageManager) != null) {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQUEST_CAPTURE_PHOTO)
+        } else {
+            pendingMediaResult = null
+            result.success(null)
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -167,41 +188,57 @@ class MainActivity : FlutterActivity() {
         }
         try {
             if (requestCode == REQUEST_PICK_IMAGE) {
-                val uri = data.data
-                if (uri == null) {
-                    callback.success(null)
-                    return
-                }
-                val bytes = contentResolver.openInputStream(uri)?.use { stream ->
-                    val out = ByteArrayOutputStream()
-                    val buf = ByteArray(16384)
-                    var total = 0
-                    while (true) {
-                        val read = stream.read(buf)
-                        if (read <= 0) break
-                        total += read
-                        if (total > MAX_MEDIA_BYTES) {
-                            callback.error("TOO_LARGE", "A imagem excede o limite de 6 MB.", null)
-                            return
-                        }
-                        out.write(buf, 0, read)
-                    }
-                    out.toByteArray()
-                }
-                callback.success(bytes)
+                handlePickedImage(data, callback)
             } else {
-                val bitmap = data.extras?.get("data") as? Bitmap
-                if (bitmap == null) {
-                    callback.success(null)
-                    return
-                }
-                val out = ByteArrayOutputStream()
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
-                callback.success(out.toByteArray())
+                handleCapturedPhoto(data, callback)
             }
         } catch (_: Exception) {
             callback.success(null)
         }
+    }
+
+    private fun handlePickedImage(data: Intent, callback: MethodChannel.Result) {
+        val uri = data.data
+        if (uri == null) {
+            callback.success(null)
+            return
+        }
+        val bytes = contentResolver.openInputStream(uri)?.use { stream ->
+            readLimitedBytes(stream, callback) ?: return
+        }
+        callback.success(bytes)
+    }
+
+    private fun readLimitedBytes(
+        stream: java.io.InputStream,
+        callback: MethodChannel.Result,
+    ): ByteArray? {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(16384)
+        var total = 0
+        while (true) {
+            val read = stream.read(buf)
+            if (read <= 0) break
+            total += read
+            if (total > MAX_MEDIA_BYTES) {
+                callback.error("TOO_LARGE", "A imagem excede o limite de 6 MB.", null)
+                return null
+            }
+            out.write(buf, 0, read)
+        }
+        return out.toByteArray()
+    }
+
+    private fun handleCapturedPhoto(data: Intent, callback: MethodChannel.Result) {
+        @Suppress("DEPRECATION")
+        val bitmap = data.extras?.get("data") as? Bitmap
+        if (bitmap == null) {
+            callback.success(null)
+            return
+        }
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        callback.success(out.toByteArray())
     }
 
     override fun onNewIntent(intent: Intent) {

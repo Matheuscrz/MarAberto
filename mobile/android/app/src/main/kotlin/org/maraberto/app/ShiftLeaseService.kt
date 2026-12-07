@@ -16,7 +16,7 @@ import android.os.Build
 import android.os.IBinder
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -89,7 +89,7 @@ class ShiftLeaseService : Service() {
 
         var conn: HttpURLConnection? = null
         try {
-            val url = URL(endpoint)
+            val url = URI.create(endpoint).toURL()
             conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 5000

@@ -84,9 +84,9 @@ body {
   border-radius: 999px;
   font-size: 8.5pt;
   font-weight: 700;
-  background: rgba(255, 255, 255, 0.16);
+  background: #0f365c;
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.35);
 }
 
 /* Títulos */
