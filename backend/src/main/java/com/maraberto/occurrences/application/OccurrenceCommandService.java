@@ -90,6 +90,15 @@ public class OccurrenceCommandService {
             if (targetBeachId != null && !occurrenceRepository.isBeachInScope(userId, targetBeachId)) {
                 throw new OccurrenceOutsideScopeException();
             }
+            // A-03: LIFEGUARD (sem allScopes) precisa de plantão aberto (na praia-alvo quando mapeada).
+            if (!allScopes) {
+                boolean hasShift = targetBeachId != null
+                        ? occurrenceRepository.hasOpenShiftOnBeach(userId, targetBeachId)
+                        : occurrenceRepository.hasAnyOpenShift(userId);
+                if (!hasShift) {
+                    throw new OccurrenceOutsideScopeException();
+                }
+            }
         }
 
         Optional<UUID> existingId = occurrenceRepository.findIdByClientRequestId(

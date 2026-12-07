@@ -1,5 +1,6 @@
 package com.maraberto.occupancy.application;
 
+import com.maraberto.occupancy.domain.OccupancyBeachNotFoundException;
 import com.maraberto.occupancy.domain.OccupancyLevel;
 import com.maraberto.occupancy.domain.OccupancyStatus;
 import com.maraberto.occupancy.infra.OccupancyRepository;
@@ -79,11 +80,12 @@ public class OccupancyService {
      * (união das amostras), nunca a soma das faixas por setor.
      */
     public BeachOccupancy occupancy(UUID beachId) {
+        double beachAreaSqm = repository.findAreaSquareMeters(beachId)
+                .orElseThrow(() -> new OccupancyBeachNotFoundException(beachId));
         OffsetDateTime since =
                 Instant.now().minus(properties.getWindow()).atOffset(ZoneOffset.UTC);
         int windowMinutes = (int) properties.getWindow().toMinutes();
         int samples = repository.countDistinctTokens(beachId, since);
-        double beachAreaSqm = repository.areaSquareMeters(beachId);
 
         List<OccupancySector> sectors = repository
                 .countDistinctTokensBySector(beachId, since).stream()

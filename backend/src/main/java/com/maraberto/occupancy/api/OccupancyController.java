@@ -2,6 +2,7 @@ package com.maraberto.occupancy.api;
 
 import com.maraberto.occupancy.application.BeachOccupancy;
 import com.maraberto.occupancy.application.OccupancyEstimate;
+import com.maraberto.occupancy.application.OccupancyRateLimiter;
 import com.maraberto.occupancy.application.OccupancyService;
 import com.maraberto.shared.api.ApiProblem;
 import io.swagger.v3.oas.annotations.Operation;
@@ -10,6 +11,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
@@ -33,9 +35,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class OccupancyController {
 
     private final OccupancyService service;
+    private final OccupancyRateLimiter rateLimiter;
 
-    public OccupancyController(OccupancyService service) {
+    public OccupancyController(
+            OccupancyService service,
+            OccupancyRateLimiter rateLimiter) {
         this.service = service;
+        this.rateLimiter = rateLimiter;
     }
 
     @PostMapping("/samples")
@@ -48,10 +54,15 @@ public class OccupancyController {
             @ApiResponse(responseCode = "204", description = "Fora de uma área de banho mapeada"),
             @ApiResponse(responseCode = "400", description = "Amostra inválida (RFC 9457)",
                     content = @Content(mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ApiProblem.class))),
+            @ApiResponse(responseCode = "429", description = "Limite de amostras por IP excedido (RFC 9457)",
+                    content = @Content(mediaType = "application/problem+json",
                             schema = @Schema(implementation = ApiProblem.class)))
     })
     public ResponseEntity<OccupancyEstimate> sample(
-            @Valid @RequestBody OccupancySampleRequest request) {
+            @Valid @RequestBody OccupancySampleRequest request,
+            HttpServletRequest httpRequest) {
+        rateLimiter.check(httpRequest.getRemoteAddr());
         return service.record(request.latitude(), request.longitude(), request.token())
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());

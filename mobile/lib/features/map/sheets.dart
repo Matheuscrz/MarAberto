@@ -239,7 +239,15 @@ class _PinDetailScaffold extends StatelessWidget {
                             children: [
                               Center(
                                 child: InteractiveViewer(
-                                  child: Image.network(url, fit: BoxFit.contain),
+                                  child: Image.network(
+                                    url,
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, _, _) => const Icon(
+                                      Icons.broken_image_outlined,
+                                      color: Colors.white54,
+                                      size: 48,
+                                    ),
+                                  ),
                                 ),
                               ),
                               Positioned(
@@ -266,6 +274,8 @@ class _PinDetailScaffold extends StatelessWidget {
                           url,
                           width: 240,
                           height: 170,
+                          cacheWidth: 480,
+                          cacheHeight: 340,
                           fit: BoxFit.cover,
                           loadingBuilder: (context, child, progress) {
                             if (progress == null) return child;

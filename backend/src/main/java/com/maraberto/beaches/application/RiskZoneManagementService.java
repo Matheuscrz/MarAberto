@@ -1,6 +1,9 @@
 package com.maraberto.beaches.application;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.maraberto.audit.api.AuditActions;
+import com.maraberto.audit.api.AuditEvent;
+import com.maraberto.audit.api.AuditTrail;
 import com.maraberto.beaches.api.RiskZoneRequest;
 import com.maraberto.beaches.api.RiskZoneView;
 import com.maraberto.beaches.domain.RiskPersistence;
@@ -9,12 +12,15 @@ import com.maraberto.beaches.domain.RiskZoneNotFoundException;
 import com.maraberto.beaches.infra.RiskZoneManagementRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.LinearRing;
 import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.PrecisionModel;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,9 +39,21 @@ public class RiskZoneManagementService {
     private static final int MAX_RING_POINTS = 500;
 
     private final RiskZoneManagementRepository repository;
+    private final AuditTrail auditTrail;
+
+    @Autowired
+    public RiskZoneManagementService(
+            RiskZoneManagementRepository repository,
+            AuditTrail auditTrail) {
+        this.repository = repository;
+        this.auditTrail = auditTrail;
+    }
 
     public RiskZoneManagementService(RiskZoneManagementRepository repository) {
-        this.repository = repository;
+        this(repository, event -> {});
+    }
+
+    public record Actor(UUID userId, boolean admin, boolean coordinator) {
     }
 
     @Transactional(readOnly = true)
@@ -45,6 +63,12 @@ public class RiskZoneManagementService {
 
     @Transactional
     public RiskZoneView create(RiskZoneRequest request) {
+        return create(request, null);
+    }
+
+    @Transactional
+    public RiskZoneView create(RiskZoneRequest request, Actor actor) {
+        authorizeMutation(actor, request.beachId(), false);
         ValidatedZone validated = validate(request);
         UUID id = repository.insert(
                 request.beachId(),
@@ -54,12 +78,26 @@ public class RiskZoneManagementService {
                 request.persistence(),
                 request.validUntil(),
                 validated.polygon());
+        recordAudit(actor, AuditActions.RISK_ZONE_CREATED, id, Map.of(
+                "beachId", request.beachId().toString(),
+                "riskType", request.riskType().name()));
         return repository.findById(id)
                 .orElseThrow(() -> new RiskZoneNotFoundException(id));
     }
 
     @Transactional
     public RiskZoneView update(UUID id, RiskZoneRequest request) {
+        return update(id, request, null);
+    }
+
+    @Transactional
+    public RiskZoneView update(UUID id, RiskZoneRequest request, Actor actor) {
+        RiskZoneView existing = repository.findById(id)
+                .orElseThrow(() -> new RiskZoneNotFoundException(id));
+        authorizeMutation(actor, existing.beachId(), false);
+        if (!existing.beachId().equals(request.beachId())) {
+            authorizeMutation(actor, request.beachId(), false);
+        }
         ValidatedZone validated = validate(request);
         int updated = repository.update(
                 id,
@@ -73,33 +111,95 @@ public class RiskZoneManagementService {
         if (updated == 0) {
             throw new RiskZoneNotFoundException(id);
         }
+        recordAudit(actor, AuditActions.RISK_ZONE_UPDATED, id, Map.of(
+                "beachId", request.beachId().toString(),
+                "riskType", request.riskType().name()));
         return repository.findById(id)
                 .orElseThrow(() -> new RiskZoneNotFoundException(id));
     }
 
     @Transactional
     public RiskZoneView setActive(UUID id, boolean active) {
+        return setActive(id, active, null);
+    }
+
+    @Transactional
+    public RiskZoneView setActive(UUID id, boolean active, Actor actor) {
+        RiskZoneView existing = repository.findById(id)
+                .orElseThrow(() -> new RiskZoneNotFoundException(id));
+        authorizeMutation(actor, existing.beachId(), false);
         if (repository.setActive(id, active) == 0) {
             throw new RiskZoneNotFoundException(id);
         }
+        recordAudit(actor, AuditActions.RISK_ZONE_STATUS_CHANGED, id, Map.of(
+                "beachId", existing.beachId().toString(),
+                "active", active));
         return repository.findById(id)
                 .orElseThrow(() -> new RiskZoneNotFoundException(id));
     }
 
     @Transactional
     public RiskZoneView confirm(UUID id) {
+        return confirm(id, null);
+    }
+
+    @Transactional
+    public RiskZoneView confirm(UUID id, Actor actor) {
+        RiskZoneView existing = repository.findById(id)
+                .orElseThrow(() -> new RiskZoneNotFoundException(id));
+        authorizeMutation(actor, existing.beachId(), false);
         if (repository.confirm(id) == 0) {
             throw new RiskZoneNotFoundException(id);
         }
+        recordAudit(actor, AuditActions.RISK_ZONE_CONFIRMED, id, Map.of(
+                "beachId", existing.beachId().toString()));
         return repository.findById(id)
                 .orElseThrow(() -> new RiskZoneNotFoundException(id));
     }
 
     @Transactional
     public void delete(UUID id) {
+        delete(id, null);
+    }
+
+    @Transactional
+    public void delete(UUID id, Actor actor) {
+        RiskZoneView existing = repository.findById(id)
+                .orElseThrow(() -> new RiskZoneNotFoundException(id));
+        authorizeMutation(actor, existing.beachId(), true);
         if (repository.delete(id) == 0) {
             throw new RiskZoneNotFoundException(id);
         }
+        recordAudit(actor, AuditActions.RISK_ZONE_DELETED, id, Map.of(
+                "beachId", existing.beachId().toString()));
+    }
+
+    private void authorizeMutation(Actor actor, UUID beachId, boolean coordinatorOrAdminOnly) {
+        if (actor == null || actor.admin()) {
+            return;
+        }
+        if (actor.coordinator()) {
+            if (beachId != null && !repository.isBeachInScope(actor.userId(), beachId)) {
+                throw new AccessDeniedException(
+                        "Área de banho fora do escopo territorial do coordenador.");
+            }
+            return;
+        }
+        if (coordinatorOrAdminOnly) {
+            throw new AccessDeniedException(
+                    "Apenas coordenação ou administração podem excluir zonas de risco.");
+        }
+        if (!repository.hasOpenShift(actor.userId())) {
+            throw new AccessDeniedException(
+                    "É necessário estar em plantão ativo para alterar zonas de risco.");
+        }
+    }
+
+    private void recordAudit(Actor actor, String action, UUID zoneId, Map<String, Object> detail) {
+        if (actor == null || actor.userId() == null) {
+            return;
+        }
+        auditTrail.record(AuditEvent.of(actor.userId(), action, "CRITICAL_ZONE", zoneId, detail));
     }
 
     private ValidatedZone validate(RiskZoneRequest request) {

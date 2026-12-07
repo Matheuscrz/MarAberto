@@ -1,10 +1,18 @@
 plugins {
     id 'java'
-    id 'org.springframework.boot' version '3.3.4'
-    id 'io.spring.dependency-management' version '1.1.6'
+    id 'org.springframework.boot' version '3.3.13'
+    id 'io.spring.dependency-management' version '1.1.7'
 }
 
 ext['testcontainers.version'] = '2.0.5'
+// Overrides de segurança pós-auditoria OSV (v1.1.0) sobre a linha Spring Boot 3.3.13
+ext['tomcat.version'] = '10.1.62'
+ext['spring-framework.version'] = '6.1.21'
+ext['spring-security.version'] = '6.3.10'
+ext['netty.version'] = '4.1.141.Final'
+ext['postgresql.version'] = '42.7.15'
+ext['logback.version'] = '1.5.38'
+ext['jackson-bom.version'] = '2.17.3'
 group = 'com.maraberto'
 version = '0.0.1-SNAPSHOT'
 
@@ -41,7 +49,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-security'
 
     // Suporte ao algoritmo Argon2id no Spring Security
-    implementation 'org.bouncycastle:bcprov-jdk18on:1.78.1'
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
 
     // JJWT (Java JWT)
     implementation 'io.jsonwebtoken:jjwt-api:0.12.6'

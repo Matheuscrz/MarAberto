@@ -11,6 +11,18 @@ spring:
     username: ${DB_USER:maraberto}
     password: ${DB_PASSWORD:maraberto}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:25}
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
+      connection-timeout: ${DB_POOL_CONNECTION_TIMEOUT_MS:5000}
+      keepalive-time: 300000
+      max-lifetime: 1800000
+      leak-detection-threshold: ${DB_POOL_LEAK_DETECTION_MS:0}
+
+  task:
+    scheduling:
+      pool:
+        size: 4
 
   jpa:
     hibernate:
@@ -76,6 +88,9 @@ spring:
     listener:
       simple:
         missing-queues-fatal: false
+        concurrency: ${RABBITMQ_LISTENER_CONCURRENCY:2}
+        max-concurrency: ${RABBITMQ_LISTENER_MAX_CONCURRENCY:8}
+        prefetch: ${RABBITMQ_LISTENER_PREFETCH:20}
 
 # Documentação OpenAPI/Swagger desligada por padrão (F-03): habilite apenas
 # explicitamente em desenvolvimento local via env ou perfil `dev`/`local`.

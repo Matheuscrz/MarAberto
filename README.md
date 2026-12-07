@@ -304,15 +304,35 @@ npm run dev
 - **Configuração regional do mapa** (sem dados fixos no código): `VITE_MAP_DEFAULT_CENTER` (JSON `[lon, lat]`, padrão `[-51.9253, -14.2350]`, centro do Brasil), `VITE_MAP_DEFAULT_ZOOM` e `VITE_MAP_BOUNDS` (opcional). Qualquer Corpo de Bombeiros pode implantar a própria instância definindo esses valores.
 - `npm run build` gera o PWA; `npm run lint` verifica o código; `npm run icons` regenera os ícones PNG.
 
-### 4. Rodar os testes
+### 4. Rodar o App Mobile (Flutter)
+
+O aplicativo nativo em Flutter (`mobile/`) atende o público banhista (mapa, praias, SOS e Aprender) e o guarda-vidas (`LIFEGUARD`), enquanto `web/` atua exclusivamente como Web/PWA (incluindo `/gestao` e `/admin`).
+
+**Pré-requisitos:** Flutter SDK 3.x+, Dart SDK e Android SDK (para build Android).
 
 ```bash
-cd backend
-./gradlew clean check
-cd ../web && npm run lint && npm run build
+cd mobile
+flutter pub get
+
+# Emulador Android (padrão http://10.0.2.2:8080)
+flutter run
+
+# Apontando para um servidor específico (em release exige https://)
+flutter run --dart-define=API_BASE_URL=https://sua-instancia.gov.br
 ```
 
-### 5. Criptografia de dados sensíveis
+- **Firebase / FCM:** o arquivo `mobile/android/app/google-services.json` **não é versionado** (ignorado em `mobile/.gitignore`). Sem ele, o app sobe normalmente usando polling como fallback.
+- **Assinatura Android (release):** configure `mobile/android/key.properties` (ou as variáveis `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD`) antes de gerar o APK/AAB de produção (`flutter build appbundle --release --dart-define=API_BASE_URL=https://...`).
+
+### 5. Rodar os testes
+
+```bash
+cd backend && ./gradlew clean check
+cd ../web && npm run lint && npm run build
+cd ../mobile && flutter analyze && flutter test
+```
+
+### 6. Criptografia de dados sensíveis
 
 O backend cifra dados sensíveis em repouso com AES-256-GCM e exige uma chave mestra de 32 bytes:
 

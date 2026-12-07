@@ -249,34 +249,55 @@ web/src/
 
 A guarda de rota no cliente é **só experiência de uso**; a autorização real é do servidor (13.2).
 
-### 6.2 Empacotamento mobile (Capacitor, ADR-019)
+### 6.2 Aplicativo mobile nativo (Flutter — v1.1.0)
 
-O app Android/iOS na `v1.0.2` é o **mesmo `web/` empacotado em WebView com Capacitor** — não há fork nem segunda base de UI. Browser, PWA instalada e app nativo compartilham as telas, as regras e o cliente HTTP; o projeto Flutter em `mobile/` está **congelado na v1**, com plano de reativação para público e guarda-vidas e posterior remoção do Capacitor documentado em [`docs/plan/roadmap-pos-v1.0.2.md`](./plan/roadmap-pos-v1.0.2.md).
+A partir da **v1.1.0**, o Capacitor foi descomissionado de `web/` (que atua exclusivamente como Web/PWA, incluindo `/gestao` e `/admin`) e o aplicativo móvel passa a ser o projeto nativo em **Flutter** em `mobile/`, atendendo o público banhista e o guarda-vidas (`LIFEGUARD`).
 
 ```
-web/
-├── capacitor.config.ts       # appId org.maraberto.app, webDir "dist"
-├── .env.capacitor.example    # VITE_API_BASE_URL absoluto e HTTPS no build nativo
-├── android/                  # projeto nativo (versionado; build/ e assets copiados ignorados)
-├── ios/                      # gerado só em macOS com Xcode
-└── dist/                     # saída do Vite, copiada pelo `cap sync`
+mobile/
+├── lib/
+│   ├── app/                # config.dart (--dart-define), theme, app.dart (shells público e operador)
+│   ├── core/
+│   │   ├── models/         # DTOs imutáveis (público e operador)
+│   │   ├── network/        # ApiClient nativo (dart:io HttpClient, exige HTTPS em release)
+│   │   ├── notifications/  # PushService (FCM como gatilho) e ponte SosAlarmManager
+│   │   └── services/       # PublicApi e OperatorApi
+│   └── features/           # auth (JWT/MFA + KeyStore), map, beaches, learn, sos, operator
+└── android/
+    └── app/src/main/
+        ├── kotlin/org/maraberto/app/  # MainActivity (SecureSessionStore AES-256-GCM + SosAlarmManager)
+        └── res/xml/network_security_config.xml  # cleartextTrafficPermitted="false", trust system
 ```
 
-**O que muda no nativo e não pode ser esquecido:**
+**Fluxo Mobile (Flutter) -> Backend:**
 
-| Tema | Navegador/PWA | App Capacitor |
-| --- | --- | --- |
-| Origem | mesma origem + proxy `/api` | `https://localhost` (Android) / `capacitor://localhost` (iOS): `VITE_API_BASE_URL` **absoluto e HTTPS** |
-| Sessão | cookie `HttpOnly; Secure; SameSite=Strict` na mesma origem | `CapacitorHttp` + `CapacitorCookies` (jar nativo), mantendo o cookie; nunca token em storage |
-| Offline | service worker + `offline.html` | bundle local; **service worker não existe** no WKWebView |
-| Alerta do SOS | popup + sirene + `showNotification` via SW | popup + sirene + **notificação nativa** (`local-notifications`); `push-notifications` registra o aparelho no FCM e recebe com o app fechado **quando o servidor envia** (envio ainda pendente, ADR-018 item 6) |
-| GPS / câmera / links | APIs do navegador | GPS por `@capacitor/geolocation`; `tel:193` e rota no Maps abertos pelo `Bridge` (sem plugin; câmera pendente) |
-| CSP | Nginx (`web/nginx.conf`) | `<meta http-equiv="Content-Security-Policy">` no `index.html` |
-| Backup | — | `android:allowBackup="false"` (o storage do WebView não vai para o backup) |
+```mermaid
+sequenceDiagram
+    participant App as App Flutter (mobile/)
+    participant KeyStore as Android KeyStore
+    participant API as Backend Spring Boot (/api/v1)
+    participant FCM as Firebase Cloud Messaging
 
-**Regra de código:** nenhuma feature importa `@capacitor/*` diretamente. Detecção de plataforma e adaptadores ficam em `shared/lib/platform.ts` (plataforma), `shared/lib/native.ts` (plugins: GPS, notificação, push e keep-awake) e `shared/lib/push.ts` (registro no FCM), com a implementação web como padrão em `shared/lib/geolocation.ts` e `shared/lib/pwa.ts` — assim o PWA continua funcionando sem plugin e as fronteiras da ADR-015 seguem válidas.
+    App->>API: POST /api/v1/auth/login (+ /mfa/verify se TOTP ativo)
+    API-->>App: JWT accessToken + OperatorUser
+    App->>KeyStore: Cifra sessão (AES-256-GCM) via MethodChannel
+    App->>API: POST /api/v1/push/subscriptions (token FCM)
+    Note over API,FCM: Novo SOS na área de cobertura (Outbox -> RabbitMQ -> FcmPushSender)
+    API->>FCM: Push alta prioridade (canal sos_alerts)
+    FCM-->>App: Gatilho de despertar / recarga (sem confiar em payload)
+    App->>API: GET /api/v1/dispatch/calls (Authorization: Bearer JWT)
+    App->>App: Dispara alarme nativo (SosAlarmManager) e exibe ficha SOS
+```
 
-**Build:** `cd web && npm run cap:sync` (equivale a `npm run build:app` + `npx cap sync android`); o APK/AAB sai do Android Studio (`npm run cap:open`) ou de `web/android/gradlew assembleDebug|assembleRelease` (JDK 21 + Android SDK com platform 36). O APK **debug** já é gerado com `JAVA_HOME` no Temurin 21 e `sdk.dir` em `web/android/local.properties`; o release exige keystore. O build nativo usa `--mode capacitor`: exige `VITE_API_BASE_URL` absoluto em HTTPS (validado pelo `vite.config.ts`), injeta a CSP por `<meta>` e desliga o service worker. O `google-services.json` do projeto Firebase fica em `web/android/app/` e **não é versionado** (contém a API key do app); sem ele o `app/build.gradle` não aplica o plugin `com.google.gms.google-services` e o app sobe sem push. `cap add ios` e o build iOS exigem macOS + Xcode. Detalhes e o procedimento passo a passo ficam na ADR-019.
+**Contratos de segurança e operação do app:**
+
+| Tema | Implementação no `mobile/` |
+| --- | --- |
+| Transporte | `network_security_config.xml` bloqueia cleartext (`cleartextTrafficPermitted="false"`); `AppConfig` e `ApiClient` exigem `https://` em `kReleaseMode`. |
+| Sessão | `SecureSessionStore` (`MainActivity.kt`) cifra `accessToken` + perfil com **AES-256-GCM** usando chave gerada no Android KeyStore (`allowBackup="false"`). |
+| Push & Alarme SOS | FCM atua apenas como gatilho leve (`PushService`); a fila real é recarregada via REST autenticado. `showWhenLocked`/`turnScreenOn` são ativados dinamicamente apenas durante o alarme ativo (`SosAlarmManager`). |
+| Links e mídia | `learn_page.dart` valida esquema `http`/`https` e formato de `youtubeId` antes de `launchUrl`; imagens usam `cacheWidth`/`cacheHeight` e `errorBuilder`. |
+| Assinatura & segredos | `google-services.json`, `android/key.properties` e `*.jks`/`*.keystore` ficam fora do Git (`mobile/.gitignore`). |
 
 ---
 
@@ -679,7 +700,13 @@ O job reivindica `DISPATCHED` com prazo vencido por `FOR UPDATE SKIP LOCKED` (ba
 - **Views materializadas** para agregações/relatórios caros e snapshots (ex.: ocupação por grade, resumos para o GeoJSON). Criar **índice único** para permitir `REFRESH MATERIALIZED VIEW CONCURRENTLY`; definir a estratégia de atualização (evento ou job) e aceitar a defasagem. **Não** usar para dados que exigem frescor forte, como SOS, bandeira vigente ou disponibilidade de postos.
 - **`SELECT ... FOR UPDATE SKIP LOCKED`** para consumo concorrente de filas no banco (Outbox, escalonamento de SOS, notificações), com transações curtas e índice parcial no status. Não usar em leituras de usuário nem quando a ordenação/justiça da fila for crítica sem critério explícito.
 - **Cache com Redis** para leituras quentes (GeoJSON, contexto da praia, bandeira vigente), em _cache-aside_ com chaves versionadas (`geo:beaches:v{n}`), TTL e invalidação por eventos (`BeachChanged`, `RiskZoneChanged`, `FlagChanged`). Proteger contra _stampede_ (single-flight/lock curto) e prever _fallback_ local se o Redis cair. **Nunca** tornar o cache fonte da verdade para SOS, ack ou escrita; o banco decide.
-- **Idempotência** em toda escrita sujeita a retry/duplo toque: `client_request_id` único no SOS, `Idempotency-Key` nos endpoints de escrita, constraints únicas + `INSERT ... ON CONFLICT`, consumidores de evento idempotentes e deduplicação no Outbox. A operação repetida deve devolver o mesmo resultado, não duplicar efeitos. No SOS, a corrida entre dois pedidos simultâneos é decidida pela constraint única: a transação perdedora é desfeita e o chamador devolve o chamado vencedor, nunca `500` (§8.1, ADR-018).
+- **Idempotência** em toda escrita sujeita a retry/duplo toque: `client_request_id` único no SOS e em ocorrências, `INSERT ... ON CONFLICT DO NOTHING` em amostras de ocupação, `external_id` na importação KML e o filtro HTTP nativo **`Idempotency-Key`** (`com.maraberto.shared.idempotency.IdempotencyFilter`, tabela `idempotency_keys` na `V35`, TTL 24 h) cobrindo `POST` em bandeiras (`/api/v1/operations/flags`), estruturas (`/stations`), zonas de risco (`/risk-zones`) e upload de mídia (`/media`). Quando o cliente reenvia a mesma chave sob rede 3G/4G instável, o servidor devolve a resposta original com o cabeçalho `Idempotency-Replayed: true`, sem duplicar registros nem arquivos no S3.
+- **Otimizações aplicadas na base (V34 / V35):**
+  - Índices dedicados (`V34`): `idx_flag_updates_set_by_created` em `flag_updates (set_by, created_at DESC)` (elimina *seq scan* no polling de 15 s da equipe) e índice GiST parcial `idx_shift_open_last_position` em `shift_sessions (last_position) WHERE ended_at IS NULL AND last_position IS NOT NULL` (acelera `ST_DWithin` em plantões livres).
+  - Área geodésica pré-calculada via trigger (`V35`): coluna `area_sqm` em `beaches` e `beach_sectors` mantida pelos triggers `trg_beaches_area_sqm` e `trg_beach_sectors_area_sqm` (`BEFORE INSERT OR UPDATE OF boundary/geometry`), eliminando o recálculo de `ST_Area(...::geography)` nas leituras de ocupação.
+  - Refresh seguro da materialized view: `BeachMapProjectionRefresher` protege `REFRESH MATERIALIZED VIEW CONCURRENTLY beach_map_features` com `pg_try_advisory_lock` + flag coalescida (`AtomicBoolean`), evitando disputa de lock em importações concorrentes.
+  - Caches de mapa sem *stampede*: `BeachMapQueryService` (512 entradas) e `PublicMapCache` (256 entradas) usam LRU limitado nativo (`LinkedHashMap` + `ReentrantLock` fora do I/O), evitando descartar o cache inteiro ao atingir o teto.
+  - Concorrência e Redis: `TokenRevocationService` consolida checagem de `jti` e corte de usuário em 1 `multiGet`; `EmergencyOutboxPublisher` limita o dispatch imediato com `Semaphore(16)` para proteger o pool HikariCP (`maximum-pool-size=25`, `connection-timeout=5000ms`); `spring.task.scheduling.pool.size=4` isola os jobs agendados.
 - Medir antes e depois com `EXPLAIN (ANALYZE, BUFFERS)`; índices GiST/B-tree, views, cache e materializações só entram com consulta real e ganho que justifique.
 
 **Escala e troca de persistência.** O envelope de capacidade do caminho crítico do SOS (chamados/s, plantões abertos, linhas por chamado, volume anual), os gargalos em ordem de probabilidade (consulta de elegibilidade não indexável por `COALESCE`, fan-out de entrega, contenção de pool, crescimento sem retenção) e os **gatilhos numéricos** para escalar verticalmente, particionar, usar Redis ou trocar por NoSQL/Kafka estão em `docs/adr/020-escala-e-persistencia-do-caminho-critico-do-sos.md`. Nada entra sem `EXPLAIN`/`pg_stat_statements`/k6 que o justifique.
@@ -1563,7 +1590,7 @@ A cada minuto, um usuário de teste dispara um SOS **simulado** numa praia de te
 
 **Recomendação:** começar em **Mínimo** com backup testado e **escalar para Equilibrado antes da alta temporada**. Não há necessidade comprovada de Kubernetes para esta carga; Compose (ou Docker Swarm, se o órgão já usar) basta.
 
-**Perfil `prod`.** `SPRING_PROFILES_ACTIVE=prod` ativa `application-prod.yml`, que fixa cookie `Secure` e `server.forward-headers-strategy=native`. O boot recusa chave de cifragem/JWT de desenvolvimento, seed de dev ligado, storage `stub` e cookie sem `Secure`. A allowlist de `Origin` de `/refresh` e `/logout` vem de `SECURITY_ALLOWED_ORIGINS`, é **obrigatória** e só aceita `https://` ou `capacitor://`: a lista padrão é a de desenvolvimento e o boot falha em vez de deixar o `/refresh` do domínio real respondendo `403`. Ela precisa incluir o app Capacitor (`https://localhost` e `capacitor://localhost`). O Nginx deve continuar sendo o único proxy interno a emitir `X-Forwarded-For`; fora das faixas privadas, ajuste `server.tomcat.remoteip.internal-proxies`.
+**Perfil `prod` e JVM em container.** `SPRING_PROFILES_ACTIVE=prod` ativa `application-prod.yml`, que fixa cookie `Secure` e `server.forward-headers-strategy=native`. O boot recusa chave de cifragem/JWT de desenvolvimento, seed de dev ligado, storage `stub` e cookie sem `Secure`. A allowlist de `Origin` de `/refresh` e `/logout` vem de `SECURITY_ALLOWED_ORIGINS`, é **obrigatória** e só aceita `https://`: a lista padrão é a de desenvolvimento e o boot falha em vez de deixar o `/refresh` do domínio real respondendo `403`. O Nginx deve continuar sendo o único proxy interno a emitir `X-Forwarded-For` e preservar `X-Forwarded-Proto`; fora das faixas privadas, ajuste `server.tomcat.remoteip.internal-proxies`. No `backend/Dockerfile`, a JVM roda com `JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=70.0 -XX:InitialRAMPercentage=40.0 -XX:+UseG1GC -XX:+UseStringDeduplication -XX:+ExitOnOutOfMemoryError"` para controlar o consumo de RAM em containers e deduplicar payloads JSON/GeoJSON repetitivos.
 
 ### 15.2 Estrutura de implantação
 

@@ -3,7 +3,7 @@ package com.maraberto.shared.redis;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -79,7 +79,11 @@ class RedisAvailabilityGuardTests {
         MutableClock clock = new MutableClock(Instant.parse("2026-11-27T18:00:00Z"));
         RedisAvailabilityGuard guard = new RedisAvailabilityGuard(Duration.ofSeconds(15), clock);
         StringRedisTemplate redis = mock(StringRedisTemplate.class);
-        when(redis.hasKey(anyString())).thenThrow(new RedisConnectionFailureException("redis down"));
+        @SuppressWarnings("unchecked")
+        org.springframework.data.redis.core.ValueOperations<String, String> valueOps =
+                mock(org.springframework.data.redis.core.ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(valueOps);
+        when(valueOps.multiGet(anyCollection())).thenThrow(new RedisConnectionFailureException("redis down"));
 
         StaticListableBeanFactory beanFactory = new StaticListableBeanFactory();
         beanFactory.addBean("stringRedisTemplate", redis);
@@ -97,7 +101,7 @@ class RedisAvailabilityGuardTests {
         assertThat(service.isRevoked("jti-3", userId, issuedAt)).isFalse();
 
         // Apenas a primeira consulta tocou o Redis; as demais caíram direto no estado local.
-        verify(redis, times(1)).hasKey(anyString());
+        verify(valueOps, times(1)).multiGet(anyCollection());
 
         // Fallback local continua revogando normalmente enquanto o Redis está fora.
         service.revokeToken("jti-local", Instant.now().plusSeconds(300));

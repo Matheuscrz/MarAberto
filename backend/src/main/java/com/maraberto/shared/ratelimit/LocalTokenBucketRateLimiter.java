@@ -19,6 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class LocalTokenBucketRateLimiter {
 
     private static final int MAX_ENTRIES = 10_000;
+    private static final int HARD_MAX_ENTRIES = 25_000;
 
     private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
 
@@ -45,6 +46,9 @@ public class LocalTokenBucketRateLimiter {
 
         if (buckets.size() > MAX_ENTRIES) {
             purgeExpired(now, windowMs * 2);
+            if (buckets.size() > HARD_MAX_ENTRIES) {
+                buckets.clear();
+            }
         }
 
         return allowed ? RateLimitResult.permit() : RateLimitResult.reject(retryAfter(windowMs, capacity));
@@ -60,7 +64,7 @@ public class LocalTokenBucketRateLimiter {
 
     private static final class Bucket {
         private double tokens;
-        private long updatedAt;
+        private volatile long updatedAt;
 
         private Bucket(double tokens, long updatedAt) {
             this.tokens = tokens;

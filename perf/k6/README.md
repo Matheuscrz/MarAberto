@@ -82,3 +82,36 @@ docker run --rm -i --network=host \
 - **Nginx:** acima de `30 req/s` por IP o `limit_req` responde `429`. Para
   capacidade da JVM/PostgreSQL, meça no `:8080`; para a borda, meça no `:80`.
 
+## Cenários especializados (pós-v1.1.0)
+
+### 1. Pico de SOS simultâneos + WebSocket STOMP (`sos-spike-ws.js`)
+
+Estressa `POST /api/v1/emergency-calls` em rampa enquanto mantém um operador
+conectado via STOMP (`/ws` -> `/user/queue/sos`), medindo separadamente
+`sos_created`, `sos_rate_limited`, `ws_sos_received`, `sos_write_latency` e
+`sos_delivery_latency` (Outbox -> RabbitMQ -> STOMP).
+
+```bash
+k6 run \
+  -e BASE_URL=http://localhost:8080 \
+  -e OPERATOR_IDENTIFIER=gv@maraberto.dev \
+  -e OPERATOR_PASSWORD=demo1234 \
+  -e SOS_PEAK_RPS=15 \
+  perf/k6/sos-spike-ws.js
+```
+
+### 2. Estresse geoespacial PostGIS / GiST (`geospatial-gist.js`)
+
+Gera coordenadas distribuídas ao longo de uma grade costeira (`SPREAD_DEG=0.8`)
+com raios variados (`2 km` a `30 km`) e consultas de `bbox` em zonas de risco,
+evitando cache hit artificial de 120 s no `BeachMapQueryService` para exercitar
+diretamente `ST_DWithin` e os índices GiST no PostgreSQL.
+
+```bash
+k6 run \
+  -e BASE_URL=http://localhost:8080 \
+  -e CENTER_LAT=-10.985 -e CENTER_LON=-37.048 \
+  perf/k6/geospatial-gist.js
+```
+
+

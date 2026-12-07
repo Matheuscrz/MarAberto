@@ -29,14 +29,11 @@ class PushService {
   /// Avisa o SOS para recarregar a fila assim que uma mensagem chega.
   Stream<void> get messages => _messages.stream;
 
-  /// Mensagens recebidas em primeiro plano ou ao tocar na notificação.
-  /// O `SosPage` consome com [takePending].
-  final List<RemoteMessage> _pending = [];
-
   bool _bootstrapped = false;
   bool _available = false;
   String? _token;
   OperatorApi? _api;
+  StreamSubscription<String>? _tokenRefreshSub;
 
   bool get available => _available;
 
@@ -67,17 +64,7 @@ class PushService {
   }
 
   void _onMessage(RemoteMessage message) {
-    if (_pending.length > 20) _pending.removeAt(0);
-    _pending.add(message);
     if (!_messages.isClosed) _messages.add(null);
-  }
-
-  /// Devolve e limpa as mensagens acumuladas desde a última chamada.
-  List<RemoteMessage> takePending() {
-    if (_pending.isEmpty) return const [];
-    final copy = List<RemoteMessage>.unmodifiable(_pending);
-    _pending.clear();
-    return copy;
   }
 
   /// Registra o token FCM do aparelho para o operador autenticado.
@@ -90,11 +77,14 @@ class PushService {
       if (token == null || token.isEmpty) return;
       _token = token;
       await api.registerPushToken(token);
+      await _tokenRefreshSub?.cancel();
       // ignore: deprecated_member_use
-      FirebaseMessaging.instance.onTokenRefresh.listen((fresh) async {
+      _tokenRefreshSub = FirebaseMessaging.instance.onTokenRefresh.listen((fresh) async {
+        final currentApi = _api;
+        if (currentApi == null) return;
         _token = fresh;
         try {
-          await api.registerPushToken(fresh);
+          await currentApi.registerPushToken(fresh);
         } catch (_) {
           // Sem rede: o próximo login reenvia o token.
         }
@@ -106,6 +96,8 @@ class PushService {
 
   /// Remove o token do operador antes do logout (evita push para a conta errada).
   Future<void> unregister(OperatorApi api) async {
+    await _tokenRefreshSub?.cancel();
+    _tokenRefreshSub = null;
     final token = _token;
     _token = null;
     _api = null;

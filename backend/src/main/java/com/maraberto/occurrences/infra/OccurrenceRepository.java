@@ -319,6 +319,46 @@ public class OccurrenceRepository {
         return count != null && count > 0;
     }
 
+    public boolean hasAnyOpenShift(UUID userId) {
+        Boolean open = jdbc.query("""
+                        SELECT EXISTS (
+                            SELECT 1
+                              FROM shift_sessions s
+                             WHERE s.user_id = :userId
+                               AND s.ended_at IS NULL
+                        )
+                        """,
+                new MapSqlParameterSource().addValue("userId", userId, Types.OTHER),
+                rs -> rs.next() ? rs.getBoolean(1) : false);
+        return Boolean.TRUE.equals(open);
+    }
+
+    public boolean hasOpenShiftOnBeach(UUID userId, UUID targetBeachId) {
+        Boolean onBeach = jdbc.query("""
+                        SELECT EXISTS (
+                            SELECT 1
+                              FROM shift_sessions s
+                              LEFT JOIN lifeguard_posts p ON p.id = s.post_id
+                             WHERE s.user_id = :userId
+                               AND s.ended_at IS NULL
+                               AND (
+                                   p.beach_id = :beachId
+                                   OR (s.post_id IS NULL AND s.last_position IS NOT NULL AND EXISTS (
+                                       SELECT 1
+                                         FROM beaches b
+                                        WHERE b.id = :beachId
+                                          AND ST_Contains(b.boundary, s.last_position::geometry)
+                                   ))
+                               )
+                        )
+                        """,
+                new MapSqlParameterSource()
+                        .addValue("userId", userId, Types.OTHER)
+                        .addValue("beachId", targetBeachId, Types.OTHER),
+                rs -> rs.next() ? rs.getBoolean(1) : false);
+        return Boolean.TRUE.equals(onBeach);
+    }
+
     public boolean isBeachInScope(UUID userId, UUID beachId) {
         Boolean allowed = jdbc.query("""
                         SELECT NOT EXISTS (

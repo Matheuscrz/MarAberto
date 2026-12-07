@@ -70,7 +70,9 @@ public class ManagementTeamService {
               LEFT JOIN LATERAL (
                   SELECT ab.id
                     FROM beaches ab
-                   WHERE s.last_position IS NOT NULL
+                   WHERE p.beach_id IS NULL
+                     AND sector.beach_id IS NULL
+                     AND s.last_position IS NOT NULL
                      AND ab.active
                      AND ST_Contains(ab.boundary, CAST(s.last_position AS geometry))
                    ORDER BY ab.id

@@ -99,6 +99,10 @@ public class FlagService {
         Duration validity = validityOf(request.validityHours());
 
         if (resolved.isEmpty()) {
+            // A-10: LIFEGUARD sem plantão vivo não pode registrar sinalização pública/triagem.
+            if (!isAdmin && !privileged && !hasAnyOpenShift(userId)) {
+                throw new FlagOutsideScopeException();
+            }
             return FlagLaunchResponse.unmapped(unmappedSignals.record(
                     userId, postId, request, mediaIds, now.plus(validity)));
         }
@@ -108,7 +112,8 @@ public class FlagService {
             if (!isBeachInScope(userId, scope.beachId())) {
                 throw new FlagOutsideScopeException();
             }
-            if (!privileged && hasOpenShiftOutsideBeach(userId, scope.beachId())) {
+            // A-10: LIFEGUARD precisa de plantão vivo na praia-alvo para lançar bandeira.
+            if (!privileged && !hasOpenShiftOnBeach(userId, scope.beachId())) {
                 throw new FlagOutsideScopeException();
             }
         }
@@ -211,17 +216,41 @@ public class FlagService {
         return Boolean.TRUE.equals(allowed);
     }
 
-    private boolean hasOpenShiftOutsideBeach(UUID userId, UUID targetBeachId) {
-        Boolean outside = jdbc.query("""
+    private boolean hasAnyOpenShift(UUID userId) {
+        Boolean open = jdbc.query("""
                         SELECT EXISTS (
                             SELECT 1
                               FROM shift_sessions s
-                              JOIN lifeguard_posts p ON p.id = s.post_id
                              WHERE s.user_id = :userId
                                AND s.ended_at IS NULL
                                AND s.last_seen_at >= NOW() - make_interval(secs => :idleSeconds)
-                               AND p.beach_id IS NOT NULL
-                               AND p.beach_id <> :beachId
+                        )
+                        """,
+                new MapSqlParameterSource()
+                        .addValue("userId", userId)
+                        .addValue("idleSeconds", idleTimeout.toSeconds()),
+                rs -> rs.next() ? rs.getBoolean(1) : false);
+        return Boolean.TRUE.equals(open);
+    }
+
+    private boolean hasOpenShiftOnBeach(UUID userId, UUID targetBeachId) {
+        Boolean onBeach = jdbc.query("""
+                        SELECT EXISTS (
+                            SELECT 1
+                              FROM shift_sessions s
+                              LEFT JOIN lifeguard_posts p ON p.id = s.post_id
+                             WHERE s.user_id = :userId
+                               AND s.ended_at IS NULL
+                               AND s.last_seen_at >= NOW() - make_interval(secs => :idleSeconds)
+                               AND (
+                                   p.beach_id = :beachId
+                                   OR (s.post_id IS NULL AND s.last_position IS NOT NULL AND EXISTS (
+                                       SELECT 1
+                                         FROM beaches b
+                                        WHERE b.id = :beachId
+                                          AND ST_Contains(b.boundary, s.last_position::geometry)
+                                   ))
+                               )
                         )
                         """,
                 new MapSqlParameterSource()
@@ -229,7 +258,7 @@ public class FlagService {
                         .addValue("beachId", targetBeachId)
                         .addValue("idleSeconds", idleTimeout.toSeconds()),
                 rs -> rs.next() ? rs.getBoolean(1) : false);
-        return Boolean.TRUE.equals(outside);
+        return Boolean.TRUE.equals(onBeach);
     }
 
     private boolean canCloseFlag(UUID userId, UUID flagId, UUID beachId) {

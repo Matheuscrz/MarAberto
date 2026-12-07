@@ -4,6 +4,7 @@ import com.maraberto.audit.domain.InvalidAuditCursorException;
 import com.maraberto.shared.api.FieldValidationError;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -12,6 +13,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -57,6 +59,34 @@ public class AuditApiExceptionHandler extends ResponseEntityExceptionHandler {
                 "https://maraberto.org/problems/malformed-json",
                 "JSON inválido",
                 "O corpo da requisição não pôde ser interpretado.",
+                request), headers);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleTypeMismatch(
+            TypeMismatchException exception,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+        return response(problem(
+                HttpStatus.BAD_REQUEST,
+                "https://maraberto.org/problems/invalid-parameter",
+                "Parâmetro inválido",
+                "Um ou mais parâmetros de consulta têm formato inválido.",
+                request), headers);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMissingServletRequestParameter(
+            MissingServletRequestParameterException exception,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+        return response(problem(
+                HttpStatus.BAD_REQUEST,
+                "https://maraberto.org/problems/invalid-parameter",
+                "Parâmetro obrigatório ausente",
+                "Informe o parâmetro obrigatório: " + exception.getParameterName() + ".",
                 request), headers);
     }
 

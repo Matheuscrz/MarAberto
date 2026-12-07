@@ -130,21 +130,34 @@ public class TokenRevocationService {
         StringRedisTemplate redis = redisProvider.getIfAvailable();
         if (redis != null && redisGuard.allowAttempt()) {
             try {
-                if (jti != null && !jti.isBlank() && Boolean.TRUE.equals(redis.hasKey(JTI_PREFIX + jti))) {
+                boolean hasJti = jti != null && !jti.isBlank();
+                boolean hasUser = userId != null && issuedAt != null;
+                if (hasJti && hasUser) {
+                    var values = redis.opsForValue().multiGet(java.util.List.of(
+                            JTI_PREFIX + jti, USER_PREFIX + userId));
                     redisGuard.recordSuccess();
-                    return true;
-                }
-                if (userId != null && issuedAt != null) {
-                    String rawCutoff = redis.opsForValue().get(USER_PREFIX + userId);
-                    if (rawCutoff != null) {
-                        long cutoffMillis = Long.parseLong(rawCutoff);
-                        if (issuedAt.toEpochMilli() < cutoffMillis) {
-                            redisGuard.recordSuccess();
+                    if (values != null && values.size() == 2) {
+                        if (values.get(0) != null) {
+                            return true;
+                        }
+                        String rawCutoff = values.get(1);
+                        if (rawCutoff != null && issuedAt.toEpochMilli() < Long.parseLong(rawCutoff)) {
                             return true;
                         }
                     }
+                } else if (hasJti) {
+                    boolean revoked = Boolean.TRUE.equals(redis.hasKey(JTI_PREFIX + jti));
+                    redisGuard.recordSuccess();
+                    if (revoked) {
+                        return true;
+                    }
+                } else if (hasUser) {
+                    String rawCutoff = redis.opsForValue().get(USER_PREFIX + userId);
+                    redisGuard.recordSuccess();
+                    if (rawCutoff != null && issuedAt.toEpochMilli() < Long.parseLong(rawCutoff)) {
+                        return true;
+                    }
                 }
-                redisGuard.recordSuccess();
             } catch (RuntimeException exception) {
                 redisGuard.recordFailure(exception);
                 log.debug("Redis indisponível ao consultar blacklist JWT; seguindo com estado local", exception);

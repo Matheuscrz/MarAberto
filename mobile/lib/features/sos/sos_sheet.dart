@@ -38,6 +38,7 @@ class _SosSheetState extends State<SosSheet> {
       final loc = await widget.locationService.readCurrentPosition(
         requestIfDenied: true,
       );
+      if (!mounted) return;
       if (loc.position == null) {
         setState(() {
           _error =
@@ -52,10 +53,12 @@ class _SosSheetState extends State<SosSheet> {
         longitude: loc.position!.longitude,
         accuracyMeters: loc.position!.accuracyMeters,
       );
+      if (!mounted) return;
       setState(() {
         _sent = result;
       });
     } catch (error) {
+      if (!mounted) return;
       setState(() {
         _error =
             'Falha ao enviar o alerta (${error.toString()}). Ligue imediatamente para ${AppConfig.emergencyNumber}.';
@@ -126,7 +129,7 @@ class _SosSheetState extends State<SosSheet> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Protocolo: ${_sent!.callId.substring(0, 8)} · Status: ${_sent!.status}',
+                      'Protocolo: ${_sent!.callId.length >= 8 ? _sent!.callId.substring(0, 8) : _sent!.callId} · Status: ${_sent!.status}',
                       style: const TextStyle(
                         fontSize: 12,
                         color: Color(0xFF047857),

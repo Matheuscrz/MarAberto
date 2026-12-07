@@ -125,6 +125,7 @@ class SecurityAuditFixesIntegrationTests extends PostgisIntegrationTest {
         TestOperatorAuth.Session coordinator = TestOperatorAuth.registerAndLogin(
                 authenticationService, restTemplate, objectMapper, "COORDINATOR");
 
+        openFixedShift(author.userId(), postA, -10.90, -37.05);
         UUID flagId = launchFlag(author.accessToken(), beachA);
 
         // Outro guarda-vidas fora da praia -> 403 Forbidden
@@ -404,6 +405,10 @@ class SecurityAuditFixesIntegrationTests extends PostgisIntegrationTest {
         TestOperatorAuth.Session guardB = TestOperatorAuth.registerAndLogin(
                 authenticationService, restTemplate, objectMapper, "LIFEGUARD");
 
+        UUID postDup = insertPost(beach, "Posto Duplicata", -10.810, -37.090);
+        openFixedShift(guardA.userId(), postDup, -10.810, -37.090);
+        openFixedShift(guardB.userId(), postDup, -10.8101, -37.0901);
+
         ResponseEntity<String> createdByA = restTemplate.postForEntity(
                 "/api/v1/occurrences",
                 new HttpEntity<>(Map.of(
@@ -436,6 +441,62 @@ class SecurityAuditFixesIntegrationTests extends PostgisIntegrationTest {
         assertThat(createdByB.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(objectMapper.readTree(createdByB.getBody()).get("possibleDuplicates"))
                 .isEmpty();
+    }
+
+    @Test
+    void a03a09a10a11BlocksLifeguardWithoutOpenShiftAndReturnsRfc9457ForOccupancy() {
+        TestOperatorAuth.Session offDutyGuard = TestOperatorAuth.registerAndLogin(
+                authenticationService, restTemplate, objectMapper, "LIFEGUARD");
+
+        // A-09: LIFEGUARD sem plantão não pode criar posto FIXED
+        ResponseEntity<String> fixedStation = restTemplate.postForEntity(
+                "/api/v1/operations/stations",
+                new HttpEntity<>(Map.of(
+                        "kind", "FIXED",
+                        "name", "Posto Indevido",
+                        "beachId", beachA,
+                        "latitude", -10.90,
+                        "longitude", -37.05), bearerJson(offDutyGuard.accessToken())),
+                String.class);
+        assertThat(fixedStation.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        // A-10: LIFEGUARD sem plantão não pode lançar bandeira pública
+        ResponseEntity<String> flag = restTemplate.postForEntity(
+                "/api/v1/operations/flags",
+                new HttpEntity<>(Map.of(
+                        "beachId", beachA,
+                        "flag", "RED"), bearerJson(offDutyGuard.accessToken())),
+                String.class);
+        assertThat(flag.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        // A-03: LIFEGUARD sem plantão não pode registrar ocorrência manual
+        ResponseEntity<String> occurrence = restTemplate.postForEntity(
+                "/api/v1/occurrences",
+                new HttpEntity<>(Map.of(
+                        "clientRequestId", UUID.randomUUID(),
+                        "origin", "FIELD_ATTENDED",
+                        "nature", "RESCUE",
+                        "occurredAt", Instant.now().toString(),
+                        "beachId", beachA,
+                        "referenceText", "Em frente ao posto",
+                        "summary", "Tentativa sem plantão"), bearerJson(offDutyGuard.accessToken())),
+                String.class);
+        assertThat(occurrence.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        // A-11: ocupação para UUID inexistente devolve 404 RFC 9457 e UUID malformado 400 RFC 9457
+        ResponseEntity<String> missingBeach = restTemplate.getForEntity(
+                "/api/v1/occupancy/beaches/" + UUID.randomUUID(), String.class);
+        assertThat(missingBeach.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(missingBeach.getHeaders().getContentType()).isNotNull();
+        assertThat(missingBeach.getHeaders().getContentType().toString())
+                .contains("application/problem+json");
+
+        ResponseEntity<String> badUuid = restTemplate.getForEntity(
+                "/api/v1/occupancy/beaches/nao-e-uuid", String.class);
+        assertThat(badUuid.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(badUuid.getHeaders().getContentType()).isNotNull();
+        assertThat(badUuid.getHeaders().getContentType().toString())
+                .contains("application/problem+json");
     }
 
     private static HttpHeaders bearerJson(String token) {

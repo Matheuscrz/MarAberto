@@ -4,9 +4,10 @@ import com.maraberto.operations.api.FlagChanged;
 import com.maraberto.operations.api.PostChanged;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -39,7 +40,14 @@ public class PublicMapCache {
 
     private static final int MAX_ENTRIES = 256;
 
-    private final ConcurrentMap<String, CacheEntry> cache = new ConcurrentHashMap<>();
+    private final ReentrantLock cacheLock = new ReentrantLock();
+    /** LRU nativo limitado para evitar cache stampede ao atingir MAX_ENTRIES. */
+    private final Map<String, CacheEntry> cache = new LinkedHashMap<>(MAX_ENTRIES, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, CacheEntry> eldest) {
+            return size() > MAX_ENTRIES;
+        }
+    };
     /** Muda a cada invalidação; impede que uma leitura em voo repovoe o cache. */
     private final AtomicLong generation = new AtomicLong();
     private final Duration ttl;
@@ -61,7 +69,13 @@ public class PublicMapCache {
             return loader.get();
         }
         Instant now = Instant.now();
-        CacheEntry entry = cache.get(key);
+        CacheEntry entry;
+        cacheLock.lock();
+        try {
+            entry = cache.get(key);
+        } finally {
+            cacheLock.unlock();
+        }
         if (entry != null && entry.expiresAt().isAfter(now)) {
             return (T) entry.value();
         }
@@ -70,10 +84,14 @@ public class PublicMapCache {
         // Se um evento limpou o cache enquanto a consulta rodava, o resultado
         // pode ser anterior ao commit: devolve para quem pediu, mas não guarda.
         if (generation.get() == startedAt) {
-            if (cache.size() >= MAX_ENTRIES) {
-                cache.clear();
+            cacheLock.lock();
+            try {
+                if (generation.get() == startedAt) {
+                    cache.put(key, new CacheEntry(value, now.plus(ttl)));
+                }
+            } finally {
+                cacheLock.unlock();
             }
-            cache.put(key, new CacheEntry(value, now.plus(ttl)));
         }
         return value;
     }
@@ -81,7 +99,12 @@ public class PublicMapCache {
     /** Invalida tudo: a próxima leitura pública busca o estado atual. */
     public void clear() {
         generation.incrementAndGet();
-        cache.clear();
+        cacheLock.lock();
+        try {
+            cache.clear();
+        } finally {
+            cacheLock.unlock();
+        }
     }
 
     @TransactionalEventListener(

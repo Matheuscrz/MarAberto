@@ -27,9 +27,20 @@ class AppConfig {
 
   static String get apiBaseUrl {
     if (_envApiBaseUrl.isNotEmpty) {
-      return _envApiBaseUrl.replaceAll(RegExp(r'/+$'), '');
+      final cleaned = _envApiBaseUrl.replaceAll(RegExp(r'/+$'), '');
+      if (kReleaseMode && !cleaned.startsWith('https://')) {
+        throw StateError(
+          'API_BASE_URL deve usar https:// em builds de release.',
+        );
+      }
+      return cleaned;
     }
-    if (!kReleaseMode && defaultTargetPlatform == TargetPlatform.android) {
+    if (kReleaseMode) {
+      throw StateError(
+        'API_BASE_URL obrigatório em builds de release (--dart-define=API_BASE_URL=https://...).',
+      );
+    }
+    if (defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:8080';
     }
     return 'http://localhost:8080';

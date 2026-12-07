@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:mobile/app/config.dart';
 
 /// Exception representing an HTTP or RFC 9457 Problem Details error.
@@ -42,11 +43,21 @@ class ApiClient {
   }
 
   Uri resolveUri(String path) {
+    final Uri uri;
     if (path.startsWith('http://') || path.startsWith('https://')) {
-      return Uri.parse(path);
+      uri = Uri.parse(path);
+    } else {
+      final normalized = path.startsWith('/') ? path : '/$path';
+      uri = Uri.parse('$baseUrl$normalized');
     }
-    final normalized = path.startsWith('/') ? path : '/$path';
-    return Uri.parse('$baseUrl$normalized');
+    if (kReleaseMode && uri.scheme != 'https') {
+      throw StateError('Tráfego HTTP em texto claro bloqueado em release.');
+    }
+    return uri;
+  }
+
+  void close({bool force = false}) {
+    _http.close(force: force);
   }
 
   Uri resolveMediaUrl(String path) => resolveUri(path);

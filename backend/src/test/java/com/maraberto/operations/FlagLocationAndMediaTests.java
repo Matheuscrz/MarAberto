@@ -535,6 +535,9 @@ class FlagLocationAndMediaTests extends PostgisIntegrationTest {
                 .isCloseTo(BEACH_MIN_Y + 0.0005, within(1e-6));
 
         // F-01: guarda-vidas só reposiciona estrutura vinculada ao seu plantão aberto.
+        jdbcTemplate.update(
+                "UPDATE shift_sessions SET ended_at = NOW() WHERE user_id = ? AND ended_at IS NULL",
+                lifeguard.userId());
         ResponseEntity<String> openedShift = restTemplate.postForEntity(
                 "/api/v1/dispatch/shifts",
                 authorized(lifeguard.accessToken(), """
@@ -628,6 +631,9 @@ class FlagLocationAndMediaTests extends PostgisIntegrationTest {
 
         // Abrir o plantão no posto é o que dá ao guarda-vidas o direito de
         // tirá-lo do mapa quando precisa sair ou quando ele fica indisponível.
+        jdbcTemplate.update(
+                "UPDATE shift_sessions SET ended_at = NOW() WHERE user_id = ? AND ended_at IS NULL",
+                lifeguard.userId());
         ResponseEntity<String> shift = restTemplate.exchange(
                 "/api/v1/dispatch/shifts",
                 HttpMethod.POST,
@@ -735,8 +741,17 @@ class FlagLocationAndMediaTests extends PostgisIntegrationTest {
     }
 
     private TestOperatorAuth.Session login(String role) {
-        return TestOperatorAuth.registerAndLogin(
+        TestOperatorAuth.Session session = TestOperatorAuth.registerAndLogin(
                 authenticationService, restTemplate, objectMapper, role);
+        if ("LIFEGUARD".equals(role)) {
+            jdbcTemplate.update("""
+                    INSERT INTO shift_sessions
+                        (id, user_id, started_at, last_seen_at, last_position, last_position_at)
+                    VALUES (?, ?, NOW(), NOW(),
+                            CAST(ST_SetSRID(ST_MakePoint(?, ?), 4326) AS geography), NOW())
+                    """, UUID.randomUUID(), session.userId(), BEACH_MIN_X + 0.0005, BEACH_MIN_Y + 0.0005);
+        }
+        return session;
     }
 
     private ResponseEntity<String> launch(String accessToken, String body) {

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -81,8 +82,10 @@ public class RiskZoneManagementController {
                     content = @Content(mediaType = "application/problem+json",
                             schema = @Schema(implementation = ApiProblem.class)))
     })
-    public ResponseEntity<RiskZoneView> create(@Valid @RequestBody RiskZoneRequest request) {
-        RiskZoneView created = service.create(request);
+    public ResponseEntity<RiskZoneView> create(
+            @Valid @RequestBody RiskZoneRequest request,
+            Authentication authentication) {
+        RiskZoneView created = service.create(request, actorOf(authentication));
         return ResponseEntity
                 .created(URI.create("/api/v1/operations/risk-zones/" + created.id()))
                 .body(created);
@@ -92,28 +95,43 @@ public class RiskZoneManagementController {
     @Operation(summary = "Atualizar zona de risco")
     public RiskZoneView update(
             @PathVariable UUID id,
-            @Valid @RequestBody RiskZoneRequest request) {
-        return service.update(id, request);
+            @Valid @RequestBody RiskZoneRequest request,
+            Authentication authentication) {
+        return service.update(id, request, actorOf(authentication));
     }
 
     @PatchMapping("/{id}/active")
     @Operation(summary = "Ativar ou desativar zona de risco")
     public RiskZoneView setActive(
             @PathVariable UUID id,
-            @Valid @RequestBody RiskZoneActiveRequest request) {
-        return service.setActive(id, request.active());
+            @Valid @RequestBody RiskZoneActiveRequest request,
+            Authentication authentication) {
+        return service.setActive(id, request.active(), actorOf(authentication));
     }
 
     @PostMapping("/{id}/confirm")
     @Operation(summary = "Confirmar zona de risco em campo")
-    public RiskZoneView confirm(@PathVariable UUID id) {
-        return service.confirm(id);
+    public RiskZoneView confirm(@PathVariable UUID id, Authentication authentication) {
+        return service.confirm(id, actorOf(authentication));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('COORDINATOR', 'ADMIN')")
     @Operation(summary = "Excluir zona de risco")
-    public ResponseEntity<Void> delete(@PathVariable UUID id) {
-        service.delete(id);
+    public ResponseEntity<Void> delete(@PathVariable UUID id, Authentication authentication) {
+        service.delete(id, actorOf(authentication));
         return ResponseEntity.noContent().build();
+    }
+
+    private static RiskZoneManagementService.Actor actorOf(Authentication authentication) {
+        if (authentication == null) {
+            return null;
+        }
+        UUID userId = UUID.fromString(authentication.getName());
+        boolean admin = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        boolean coordinator = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_COORDINATOR".equals(a.getAuthority()));
+        return new RiskZoneManagementService.Actor(userId, admin, coordinator);
     }
 }
