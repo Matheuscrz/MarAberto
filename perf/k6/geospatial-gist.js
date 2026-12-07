@@ -53,7 +53,7 @@ export function queryNearbyAndRiskZones() {
   const radius = RADII[Math.floor(Math.random() * RADII.length)];
 
   const nearbyRes = http.get(
-    `${BASE_URL}/api/v1/public/beaches/nearby?lat=${lat}&lon=${lon}&radiusM=${radius}`,
+    `${BASE_URL}/api/v1/beaches?lat=${lat}&lon=${lon}&radiusM=${radius}`,
     { tags: { endpoint: "public_beaches_nearby_gist" } },
   );
   readLatency.add(nearbyRes.timings.duration);
@@ -66,7 +66,7 @@ export function queryNearbyAndRiskZones() {
   const maxLon = (lon + 0.15).toFixed(4);
   const maxLat = (lat + 0.15).toFixed(4);
   const riskRes = http.get(
-    `${BASE_URL}/api/v1/public/risk-zones?bbox=${minLon},${minLat},${maxLon},${maxLat}`,
+    `${BASE_URL}/api/v1/risk-zones?west=${minLon}&south=${minLat}&east=${maxLon}&north=${maxLat}`,
     { tags: { endpoint: "public_risk_zones_bbox" } },
   );
   readLatency.add(riskRes.timings.duration);
