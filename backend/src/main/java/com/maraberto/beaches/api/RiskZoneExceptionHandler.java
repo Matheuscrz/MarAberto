@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -35,6 +36,13 @@ public class RiskZoneExceptionHandler {
             BeachNotFoundException exception, WebRequest request) {
         return problem(HttpStatus.NOT_FOUND, "praia-nao-encontrada",
                 "Área de banho não encontrada", exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Object> handleAccessDenied(
+            AccessDeniedException exception, WebRequest request) {
+        return problem(HttpStatus.FORBIDDEN, "zona-risco-sem-permissao",
+                "Operação não permitida", exception.getMessage(), request);
     }
 
     private static ResponseEntity<Object> problem(
