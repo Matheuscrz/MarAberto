@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -12,7 +12,10 @@ import {
 } from "lucide-react";
 import { Card, PageHeader } from "@/shared/components/Card";
 import { ApiError } from "@/shared/lib/api-client";
-import { createEmergencyCall } from "@/features/sos/api/emergency-calls";
+import {
+  createEmergencyCall,
+  fetchEmergencyCallStatus,
+} from "@/features/sos/api/emergency-calls";
 import {
   GeolocationError,
   getDevicePosition,
@@ -52,8 +55,41 @@ export function SosPage() {
   const [location, setLocation] = useState<Coordinates | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [callId, setCallId] = useState<string | null>(null);
+  const [callStatus, setCallStatus] = useState<string>("DISPATCHED");
   const online = useOnlineStatus();
   const requestIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (phase !== "sent") return;
+    const reqId = requestIdRef.current;
+    if (!reqId) return;
+    if (
+      callStatus === "RESOLVED" ||
+      callStatus === "CANCELLED" ||
+      callStatus === "FALSE_ALARM"
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    const poll = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const res = await fetchEmergencyCallStatus(reqId);
+        if (!cancelled) {
+          setCallStatus(res.status);
+        }
+      } catch {
+        // Falha transitória: próxima checagem reconcilia.
+      }
+    };
+
+    const timer = window.setInterval(poll, 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [phase, callStatus]);
 
   const locate = useCallback(async () => {
     setPhase("locating");
@@ -110,6 +146,7 @@ export function SosPage() {
         accuracyMeters: location.accuracyMeters,
       });
       setCallId(response.callId);
+      setCallStatus(response.status);
       setPhase("sent");
     } catch (error) {
       setPhase("error");
@@ -138,6 +175,7 @@ export function SosPage() {
   const reset = () => {
     requestIdRef.current = null;
     setCallId(null);
+    setCallStatus("DISPATCHED");
     setLocation(null);
     setMessage(null);
     setPhase("idle");
@@ -191,6 +229,10 @@ export function SosPage() {
               Protocolo:{" "}
               <span className="font-mono font-bold">
                 {sanitizeText(callId, 64)}
+              </span>
+              {" · "}
+              <span className="font-semibold">
+                {sosStatusLabel(callStatus)}
               </span>
             </p>
           ) : null}
@@ -338,4 +380,23 @@ export function SosPage() {
       </Card>
     </div>
   );
+}
+
+function sosStatusLabel(status: string): string {
+  switch (status) {
+    case "ACKNOWLEDGED":
+      return "Guarda-vidas assumiu";
+    case "EN_ROUTE":
+      return "Guarda-vidas a caminho";
+    case "ON_SCENE":
+      return "Guarda-vidas no local";
+    case "RESOLVED":
+      return "Atendimento encerrado";
+    case "CANCELLED":
+      return "Chamado cancelado";
+    case "FALSE_ALARM":
+      return "Encerrado";
+    default:
+      return "Aguardando guarda-vidas";
+  }
 }

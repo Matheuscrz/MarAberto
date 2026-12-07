@@ -7,12 +7,14 @@ import {
 
 export type OccupancyLevel = "LOW" | "MODERATE" | "HIGH" | "EXTREME";
 export type OccupancyStatus = "INSUFFICIENT" | "ESTIMATE";
+export type OccupancySource = "APP_MOVEMENT" | "FIELD_OBSERVED";
 
 /** Faixa de um setor. O `INSUFFICIENT` é o esperado em setor com pouca gente. */
 export interface OccupancySector {
   readonly sectorId: string;
   readonly status: OccupancyStatus;
   readonly level: OccupancyLevel | null;
+  readonly source?: OccupancySource | null;
 }
 
 /**
@@ -26,6 +28,7 @@ export interface BeachOccupancy {
   readonly beachId: string;
   readonly status: OccupancyStatus;
   readonly level: OccupancyLevel | null;
+  readonly source?: OccupancySource | null;
   readonly windowMinutes: number;
   readonly sectors: readonly OccupancySector[];
 }
