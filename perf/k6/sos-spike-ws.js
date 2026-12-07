@@ -66,7 +66,7 @@ export const options = {
 
 function uuidV4() {
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
+    const r = Math.trunc(Math.random() * 16);
     const v = c === "x" ? r : (r & 0x3) | 0x8;
     return v.toString(16);
   });
@@ -86,7 +86,7 @@ export function setup() {
     return { token: null };
   }
   const body = loginRes.json();
-  const token = body && body.accessToken ? body.accessToken : null;
+  const token = body?.accessToken ?? null;
   if (token) {
     // Abre plantão livre na área de teste para que o operador seja destinatário do SOS.
     http.post(
@@ -103,8 +103,40 @@ export function setup() {
   return { token };
 }
 
+function recordSosDeliveryLatency(msg) {
+  const bodyStart = msg.indexOf("\n\n");
+  if (bodyStart === -1) {
+    return;
+  }
+  const raw = msg.slice(bodyStart + 2);
+  const cleanRaw = raw.endsWith("\u0000") ? raw.slice(0, -1) : raw;
+  try {
+    const payload = JSON.parse(cleanRaw);
+    if (!payload?.createdAt) {
+      return;
+    }
+    const delta = Date.now() - Date.parse(payload.createdAt);
+    if (Number.isFinite(delta) && delta >= 0) {
+      sosDeliveryLatency.add(delta);
+    }
+  } catch {
+    // Frame não-JSON ignorado.
+  }
+}
+
+function handleStompMessage(msg, socket, subscribeFrame) {
+  if (msg.startsWith("CONNECTED")) {
+    socket.send(subscribeFrame);
+    return;
+  }
+  if (msg.startsWith("MESSAGE")) {
+    wsSosReceived.add(1);
+    recordSosDeliveryLatency(msg);
+  }
+}
+
 export function listenStomp(data) {
-  if (!data || !data.token) {
+  if (!data?.token) {
     sleep(5);
     return;
   }
@@ -118,35 +150,14 @@ export function listenStomp(data) {
       socket.send(connectFrame);
     });
     socket.on("message", (msg) => {
-      if (msg.startsWith("CONNECTED")) {
-        socket.send(subscribeFrame);
-        return;
-      }
-      if (msg.startsWith("MESSAGE")) {
-        wsSosReceived.add(1);
-        const bodyStart = msg.indexOf("\n\n");
-        if (bodyStart !== -1) {
-          try {
-            const raw = msg.slice(bodyStart + 2).replace(/\u0000$/, "");
-            const payload = JSON.parse(raw);
-            if (payload && payload.createdAt) {
-              const delta = Date.now() - Date.parse(payload.createdAt);
-              if (Number.isFinite(delta) && delta >= 0) {
-                sosDeliveryLatency.add(delta);
-              }
-            }
-          } catch (_) {
-            // Frame não-JSON ignorado.
-          }
-        }
-      }
+      handleStompMessage(msg, socket, subscribeFrame);
     });
     socket.setTimeout(() => {
       socket.close();
     }, 85_000);
   });
 
-  check(res, { "ws upgrade 101": (r) => r && r.status === 101 });
+  check(res, { "ws upgrade 101": (r) => r?.status === 101 });
 }
 
 export function triggerSos() {
