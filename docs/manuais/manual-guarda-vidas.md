@@ -49,9 +49,7 @@
 ## 3. Gerenciando o Plantão e Atendendo Chamados SOS
 
 <div class="callout callout-danger">
-
-**Importante:** Fora de plantão você **não recebe chamados de SOS** e não pode lançar sinalizações nem alterar zonas de risco.
-
+  <p><strong>Importante:</strong> Fora de plantão você <strong>não recebe chamados de SOS</strong> e não pode lançar sinalizações nem alterar zonas de risco.</p>
 </div>
 
 1. Na aba **SOS / Plantão**, toque em **Entrar de plantão**.
@@ -116,9 +114,7 @@
 2. Você pode **Criar**, **Editar**, **Confirmar** em campo ou **Ocultar / Ativar** uma zona de risco.
 
 <div class="callout">
-
-**Atenção:** A exclusão definitiva de zonas de risco não está disponível para guarda-vidas — use **Ocultar** e solicite exclusão à Coordenação quando necessário.
-
+  <p><strong>Atenção:</strong> A exclusão definitiva de zonas de risco não está disponível para guarda-vidas — use <strong>Ocultar</strong> e solicite exclusão à Coordenação quando necessário.</p>
 </div>
 
 <div class="figure-card" align="center">

@@ -13,9 +13,7 @@
 </div>
 
 <div class="callout callout-danger">
-
-**Aviso essencial de emergência:** O **MarAberto** é uma ferramenta de apoio à prevenção e segurança balnear. **Em emergência com risco de vida, ligue imediatamente para o 193 (Corpo de Bombeiros).** O aplicativo não substitui o acionamento oficial nem a orientação presencial do guarda-vidas.
-
+  <p><strong>Aviso essencial de emergência:</strong> O <strong>MarAberto</strong> é uma ferramenta de apoio à prevenção e segurança balnear. <strong>Em emergência com risco de vida, ligue imediatamente para o 193 (Corpo de Bombeiros).</strong> O aplicativo não substitui o acionamento oficial nem a orientação presencial do guarda-vidas.</p>
 </div>
 
 ---
@@ -128,9 +126,7 @@ Na aba **Guarda-Vidas** (navegador) ou tocando nos ícones de boia/viatura no ma
 ## 6. Como Acionar o SOS Cidadão
 
 <div class="callout callout-danger">
-
-**Lembre-se:** o SOS exige conexão com a internet e localização ativa. Se estiver sem sinal ou em risco imediato, **ligue 193**.
-
+  <p><strong>Lembre-se:</strong> o SOS exige conexão com a internet e localização ativa. Se estiver sem sinal ou em risco imediato, <strong>ligue 193</strong>.</p>
 </div>
 
 1. Toque no botão vermelho **SOS**.
