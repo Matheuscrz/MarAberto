@@ -18,6 +18,13 @@
 	<string>MarAberto</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>O MarAberto usa sua localização para mostrar áreas de banho próximas e enviar sua posição em caso de SOS.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Para guarda-vidas em plantão, o MarAberto mantém a posição atualizada em segundo plano para garantir o despacho correto de chamados SOS.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>remote-notification</string>
+	</array>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>tel</string>

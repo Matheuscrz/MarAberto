@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app/theme.dart';
 import 'package:mobile/core/format.dart';
 import 'package:mobile/core/location/location_service.dart';
+import 'package:mobile/core/location/shift_lease_service.dart';
 import 'package:mobile/core/models/operator_models.dart';
 import 'package:mobile/core/network/api_client.dart';
 import 'package:mobile/core/services/operator_api.dart';
@@ -104,7 +105,14 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
 
   void _restartSignal() {
     _signalTimer?.cancel();
-    if (_shift == null) return;
+    if (_shift == null) {
+      unawaited(ShiftLeaseService.stop());
+      return;
+    }
+    unawaited(ShiftLeaseService.start(
+      baseUrl: widget.api.client.baseUrl,
+      accessToken: widget.api.client.accessToken,
+    ));
     _signalTimer = Timer.periodic(
       const Duration(seconds: 60),
       (_) => _sendSignal(),
@@ -142,6 +150,7 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
 
   void _shiftExpired() {
     _signalTimer?.cancel();
+    unawaited(ShiftLeaseService.stop());
     setState(() {
       _shift = null;
       _feedback =
@@ -266,6 +275,7 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
       await widget.api.closeShift();
       if (!mounted) return;
       _signalTimer?.cancel();
+      unawaited(ShiftLeaseService.stop());
       setState(() {
         _shift = null;
         _busy = false;
@@ -694,6 +704,20 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
             ),
           ],
         ),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _busy ? null : _openOccupancyObservationSheet,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+              padding: const EdgeInsets.symmetric(vertical: 10),
+            ),
+            icon: const Icon(Icons.groups_rounded, size: 17),
+            label: const Text('Informar lotação observada'),
+          ),
+        ),
         if (_confirmClose) ...[
           const SizedBox(height: 8),
           InfoBanner(
@@ -706,6 +730,124 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
         ],
       ],
     );
+  }
+
+  Future<void> _openOccupancyObservationSheet() async {
+    List<BeachOption> beaches;
+    try {
+      beaches = await widget.api.riskZoneBeaches();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = 'Não foi possível carregar as áreas de banho: $error');
+      return;
+    }
+    if (!mounted) return;
+    if (beaches.isEmpty) {
+      setState(() => _error = 'Nenhuma área de banho mapeada disponível.');
+      return;
+    }
+    final targetBeachName = _currentTarget?.beachName?.toLowerCase();
+    String selectedBeachId = beaches.first.id;
+    if (targetBeachName != null) {
+      for (final b in beaches) {
+        if (b.name.toLowerCase() == targetBeachName) {
+          selectedBeachId = b.id;
+          break;
+        }
+      }
+    }
+
+    final result = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        String currentBeachId = selectedBeachId;
+        return StatefulBuilder(
+          builder: (ctx, setModalState) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Lotação observada em campo',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Registre a faixa observada agora (válida por 60 min).',
+                    style: TextStyle(fontSize: 12.5, color: Colors.black54),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: currentBeachId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Área de banho',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: beaches
+                        .map((b) => DropdownMenuItem(
+                              value: b.id,
+                              child: Text(b.name, overflow: TextOverflow.ellipsis),
+                            ))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setModalState(() => currentBeachId = v);
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final entry in const [
+                        ('LOW', 'Baixa'),
+                        ('MODERATE', 'Moderada'),
+                        ('HIGH', 'Alta'),
+                        ('EXTREME', 'Muito alta'),
+                      ])
+                        FilledButton.tonal(
+                          onPressed: () =>
+                              Navigator.of(ctx).pop('$currentBeachId|${entry.$1}'),
+                          child: Text(entry.$2),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    if (result == null || !mounted) return;
+    final parts = result.split('|');
+    if (parts.length != 2) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.api.recordOccupancyObservation(
+        beachId: parts[0],
+        level: parts[1],
+      );
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _feedback = 'Lotação observada registrada com sucesso.';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'Falha ao registrar lotação: $error';
+      });
+    }
   }
 
   Widget _buildPositionRow() {

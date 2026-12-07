@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app/theme.dart';
 import 'package:mobile/core/format.dart';
 import 'package:mobile/core/location/location_service.dart';
 import 'package:mobile/core/models/public_models.dart';
+import 'package:mobile/core/services/native_media_picker.dart';
 import 'package:mobile/core/services/operator_api.dart';
 import 'package:mobile/features/operator/widgets/operator_widgets.dart';
 
@@ -40,6 +43,7 @@ class _SignalsPageState extends State<SignalsPage> {
   String? _sectorId;
   FlagColor _flag = FlagColor.green;
   final _notesCtrl = TextEditingController();
+  final List<Uint8List> _photos = [];
   double _validityHours = 12;
 
   bool _loading = true;
@@ -154,6 +158,11 @@ class _SignalsPageState extends State<SignalsPage> {
       _feedback = null;
     });
     try {
+      final mediaIds = <String>[];
+      for (final bytes in _photos) {
+        final mediaId = await widget.api.uploadMedia(bytes);
+        mediaIds.add(mediaId);
+      }
       final result = await widget.api.launchFlag(
         beachId: _mode == _SignalMode.beach ? _beachId : null,
         sectorId: _mode == _SignalMode.beach ? _sectorId : null,
@@ -164,17 +173,20 @@ class _SignalsPageState extends State<SignalsPage> {
         longitude: _mode == _SignalMode.location ? _position?.longitude : null,
         accuracyMeters:
             _mode == _SignalMode.location ? _position?.accuracyMeters : null,
+        mediaIds: mediaIds,
       );
       if (!mounted) return;
       if (result.outcome == 'UNMAPPED') {
         setState(() {
           _busy = false;
+          _photos.clear();
           _feedback = result.unmappedMessage;
         });
       } else {
         _notesCtrl.clear();
         setState(() {
           _busy = false;
+          _photos.clear();
           _feedback = 'Sinalização publicada. O mapa público já mostra a bandeira.';
         });
         if (_mode == _SignalMode.beach) await _loadBeachData();
@@ -460,6 +472,16 @@ class _SignalsPageState extends State<SignalsPage> {
                     ),
                   )
                   .toList(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          FieldGroup(
+            label: 'Fotos (opcional, até 3)',
+            child: PhotoAttachmentField(
+              photos: _photos,
+              disabled: _busy,
+              onAddPhoto: (bytes) => setState(() => _photos.add(bytes)),
+              onRemoveAt: (index) => setState(() => _photos.removeAt(index)),
             ),
           ),
           const SizedBox(height: 14),

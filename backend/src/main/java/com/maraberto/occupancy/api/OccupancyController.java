@@ -14,12 +14,15 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -71,11 +74,37 @@ public class OccupancyController {
     @GetMapping("/beaches/{beachId}")
     @Operation(
             summary = "Ocupação da área e dos setores",
-            description = "Janela móvel de 15 min; sem amostra mínima devolve dados insuficientes "
-                    + "na área e no setor. A faixa da área é a união das amostras, nunca a soma "
-                    + "das faixas por setor: quem está na fronteira conta nos dois setores.")
+            description = "Janela móvel de 15 min; sem amostra mínima nem observação de campo vigente "
+                    + "devolve dados insuficientes na área e no setor. A faixa da área é a união das "
+                    + "amostras, nunca a soma das faixas por setor: quem está na fronteira conta nos dois setores.")
     @ApiResponse(responseCode = "200", description = "Faixa de ocupação atual")
     public BeachOccupancy estimate(@PathVariable UUID beachId) {
         return service.occupancy(beachId);
+    }
+
+    @PostMapping("/observations")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(
+            summary = "Registrar lotação observada em campo",
+            description = "Permite ao guarda-vidas ou à coordenação registrar em poucos toques a "
+                    + "faixa de lotação observada na praia ou setor (verdade de campo com validade padrão de 60 min).")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Observação registrada"),
+            @ApiResponse(responseCode = "400", description = "Payload inválido (RFC 9457)",
+                    content = @Content(mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ApiProblem.class))),
+            @ApiResponse(responseCode = "404", description = "Área de banho não encontrada (RFC 9457)",
+                    content = @Content(mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ApiProblem.class)))
+    })
+    public BeachOccupancy recordObservation(
+            @Valid @RequestBody OccupancyObservationRequest request,
+            Authentication authentication) {
+        UUID recordedBy = UUID.fromString(authentication.getName());
+        return service.recordFieldObservation(
+                request.beachId(),
+                request.sectorId(),
+                request.level(),
+                recordedBy);
     }
 }

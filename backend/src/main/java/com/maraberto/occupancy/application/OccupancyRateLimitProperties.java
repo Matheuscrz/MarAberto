@@ -7,16 +7,16 @@ import org.springframework.stereotype.Component;
 /**
  * Limite de envio de amostras anônimas de ocupação por IP (A-02).
  *
- * <p>Padrão conservador: no máximo 3 amostras por IP a cada 15 minutos,
- * abaixo do quórum {@code k >= 5} para impedir que um único IP fabrique tokens
- * e manipule a faixa de lotação de uma praia.
+ * <p>Padrão equilibrado para CGNAT/Wi-Fi compartilhado: até 10 amostras por IP
+ * a cada 15 minutos, permitindo atingir o quórum {@code k >= 5} de banhistas
+ * legítimos na mesma rede sem abrir brecha para flood/Sybil em massa.
  */
 @Component
 @ConfigurationProperties(prefix = "maraberto.occupancy.rate-limit")
 public class OccupancyRateLimitProperties {
 
     private boolean enabled = true;
-    private int capacity = 3;
+    private int capacity = 10;
     private Duration window = Duration.ofMinutes(15);
 
     public boolean isEnabled() {

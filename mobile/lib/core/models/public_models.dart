@@ -521,26 +521,44 @@ class BeachOccupancy {
     required this.status,
     required this.level,
     required this.windowMinutes,
+    this.source,
   });
 
   final String beachId;
   final String status; // INSUFFICIENT | ESTIMATE
   final String? level; // LOW | MODERATE | HIGH | EXTREME
+  final String? source; // APP_MOVEMENT | FIELD_OBSERVED
   final int windowMinutes;
+
+  bool get isFieldObserved => source == 'FIELD_OBSERVED';
 
   String get displayLabel {
     if (status != 'ESTIMATE' || level == null) {
       return 'Dados insuficientes (privacidade k ≥ 5)';
     }
+    if (isFieldObserved) {
+      switch (level) {
+        case 'LOW':
+          return 'Lotação baixa (observada em campo)';
+        case 'MODERATE':
+          return 'Lotação moderada (observada em campo)';
+        case 'HIGH':
+          return 'Lotação alta (observada em campo)';
+        case 'EXTREME':
+          return 'Lotação muito alta (observada em campo)';
+        default:
+          return 'Dados insuficientes';
+      }
+    }
     switch (level) {
       case 'LOW':
-        return 'Ocupação baixa';
+        return 'Movimento baixo no app';
       case 'MODERATE':
-        return 'Ocupação moderada';
+        return 'Movimento moderado no app';
       case 'HIGH':
-        return 'Ocupação alta';
+        return 'Movimento alto no app';
       case 'EXTREME':
-        return 'Ocupação muito alta';
+        return 'Movimento muito alto no app';
       default:
         return 'Dados insuficientes';
     }
@@ -551,6 +569,7 @@ class BeachOccupancy {
       beachId: json['beachId'].toString(),
       status: (json['status'] ?? 'INSUFFICIENT').toString(),
       level: json['level']?.toString(),
+      source: json['source']?.toString(),
       windowMinutes: (json['windowMinutes'] as num?)?.toInt() ?? 15,
     );
   }
@@ -562,12 +581,33 @@ class SosResult {
     required this.status,
     required this.clientRequestId,
     required this.createdAt,
+    this.acknowledgedAt,
+    this.accuracyMeters,
+    this.updatedAt,
   });
 
   final String callId;
   final String status;
   final String clientRequestId;
   final String createdAt;
+  final String? acknowledgedAt;
+  final double? accuracyMeters;
+  final String? updatedAt;
+
+  bool get isAcknowledged =>
+      status == 'ACKNOWLEDGED' || status == 'EN_ROUTE' || status == 'ON_SCENE';
+  bool get isClosed =>
+      status == 'RESOLVED' || status == 'CANCELLED' || status == 'FALSE_ALARM';
+
+  String get statusLabel => switch (status) {
+        'ACKNOWLEDGED' => 'Assumido por guarda-vidas',
+        'EN_ROUTE' => 'Guarda-vidas a caminho',
+        'ON_SCENE' => 'Guarda-vidas no local',
+        'RESOLVED' => 'Atendimento encerrado',
+        'CANCELLED' => 'Chamado cancelado',
+        'FALSE_ALARM' => 'Encerrado',
+        _ => 'Aguardando guarda-vidas',
+      };
 
   factory SosResult.fromJson(Map<String, dynamic> json) {
     return SosResult(
@@ -575,6 +615,9 @@ class SosResult {
       status: (json['status'] ?? 'DISPATCHED').toString(),
       clientRequestId: (json['clientRequestId'] ?? '').toString(),
       createdAt: (json['createdAt'] ?? '').toString(),
+      acknowledgedAt: json['acknowledgedAt']?.toString(),
+      accuracyMeters: (json['accuracyMeters'] as num?)?.toDouble(),
+      updatedAt: json['updatedAt']?.toString(),
     );
   }
 }

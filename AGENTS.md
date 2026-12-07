@@ -11,7 +11,7 @@
 
 ## Stack e Arquitetura
 
-- **Backend (`backend/`)**: Java 21, Spring Boot 3.3.13, **Spring Modulith 1.2.13** (ADR-011), Virtual Threads, Gradle, PostgreSQL 16 + PostGIS, Flyway (`ddl-auto: validate`, **próxima migration: `V36`**), Redis (opcional no boot, nunca fonte da verdade), RabbitMQ (opcional), S3 (Garage).
+- **Backend (`backend/`)**: Java 21, Spring Boot 3.3.13, **Spring Modulith 1.2.13** (ADR-011), Virtual Threads, Gradle, PostgreSQL 16 + PostGIS, Flyway (`ddl-auto: validate`, **próxima migration: `V37`**), Redis (opcional no boot, nunca fonte da verdade), RabbitMQ (opcional), S3 (Garage).
   - **Módulos (`com.maraberto.*`)**: `identity`, `region`, `beaches`, `operations`, `emergency`, `occurrences`, `safety`, `tides` (inativo), `content`, `occupancy`, `media`, `realtime`, `audit`, `analytics`, `shared`.
   - **Fronteira estrita**: Módulos importam apenas pacotes `api/` públicos de outros módulos (`ModularityTests`).
 - **Frontend (`web/`)**: Vite 8, React 19, TypeScript 6, Tailwind 4, MapLibre GL + PMTiles, STOMP/WebSocket.
@@ -55,9 +55,11 @@
 | **13** | ✅ Usuários reais (senha temporária obrigatória), trilha de auditoria (ADR-027), bootstrap `admin`/`admin`, blacklist JWT + revalidação de `active`, AAD por coluna e MFA TOTP opcional | `V24`, `V25`, `V28`      |
 | **14** | ✅ Coleta anônima de amostras de ocupação no mapa público + perfil RabbitMQ e Web Push (VAPID/FCM)                                                   | `V27`                    |
 | **15** | ✅ Containers endurecidos (`nginx-unprivileged`, `HEALTHCHECK`, `limit_req`, HSTS), CI frontend, RNF18, ADR-030 (JWT HS256), testes k6 (`perf/k6/`) e docs (`backend/ARCHITECTURE.md`, `web/ARCHITECTURE.md`) | — |
+| **v1.1.0** | ✅ App Flutter nativo (`mobile/`, ADR-031), descomissionamento do Capacitor, auditoria de segurança/performance pós-v1.1.0 (Boot 3.3.13, `V34`/`V35`, idempotência HTTP) | `V30`–`V35` |
+| **v1.2.0** | 🚧 SOS rápido (<= 3 s) + feedback/refinamento via `clientRequestId` (ADR-001), precisão GPS na seleção, Foreground Service de plantão Android + iOS background, recalibração de ocupação com observação de campo (`V36`), pausa de polling em background e `FLAG_SECURE` | `V36` |
 
 ## Onde Consultar Detalhes
 
 - `docs/Requirements.md` e `docs/Architecture.md` — requisitos e arquitetura detalhada.
-- `docs/adr/001`–`029` — decisões arquiteturais.
-- `docs/plan/roadmap-pos-v1.0.2.md` — inventário arquitetado vs. implementado pós-v1.0.2 e próximos passos (login/MFA, Flutter, R2/R3).
+- `docs/adr/001`–`031` — decisões arquiteturais.
+- `CHANGELOG.md` e `docs/security-audit/relatorio-auditoria-v1.1.0.md` — histórico de entregas e auditoria.

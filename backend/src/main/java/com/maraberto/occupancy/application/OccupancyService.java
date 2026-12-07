@@ -2,6 +2,7 @@ package com.maraberto.occupancy.application;
 
 import com.maraberto.occupancy.domain.OccupancyBeachNotFoundException;
 import com.maraberto.occupancy.domain.OccupancyLevel;
+import com.maraberto.occupancy.domain.OccupancySource;
 import com.maraberto.occupancy.domain.OccupancyStatus;
 import com.maraberto.occupancy.infra.OccupancyRepository;
 import com.maraberto.shared.security.crypto.BlindIndexer;
@@ -9,6 +10,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -76,44 +78,98 @@ public class OccupancyService {
     }
 
     /**
+     * Registra uma observação de lotação feita em campo por guarda-vidas ou
+     * coordenação (verdade de campo com TTL configurável).
+     */
+    @Transactional
+    public BeachOccupancy recordFieldObservation(
+            UUID beachId,
+            UUID sectorId,
+            OccupancyLevel level,
+            UUID recordedBy) {
+        repository.findAreaSquareMeters(beachId)
+                .orElseThrow(() -> new OccupancyBeachNotFoundException(beachId));
+        Instant now = Instant.now();
+        OffsetDateTime expiresAt = now.plus(properties.getObservationTtl()).atOffset(ZoneOffset.UTC);
+        repository.insertFieldObservation(beachId, sectorId, level, recordedBy, expiresAt);
+        repository.purgeObservationsOlderThan(now.minus(properties.getRetention()).atOffset(ZoneOffset.UTC));
+        return occupancy(beachId);
+    }
+
+    /**
      * Faixa da área e de cada setor ativo. A área usa a contagem própria
-     * (união das amostras), nunca a soma das faixas por setor.
+     * (união das amostras), nunca a soma das faixas por setor. Quando há
+     * observação de campo vigente, ela prevalece com {@link OccupancySource#FIELD_OBSERVED}.
      */
     public BeachOccupancy occupancy(UUID beachId) {
         double beachAreaSqm = repository.findAreaSquareMeters(beachId)
                 .orElseThrow(() -> new OccupancyBeachNotFoundException(beachId));
-        OffsetDateTime since =
-                Instant.now().minus(properties.getWindow()).atOffset(ZoneOffset.UTC);
+        Instant now = Instant.now();
+        OffsetDateTime nowUtc = now.atOffset(ZoneOffset.UTC);
+        OffsetDateTime since = now.minus(properties.getWindow()).atOffset(ZoneOffset.UTC);
         int windowMinutes = (int) properties.getWindow().toMinutes();
         int samples = repository.countDistinctTokens(beachId, since);
 
+        Optional<OccupancyLevel> beachObserved = repository.findActiveBeachObservation(beachId, nowUtc);
+        Map<UUID, OccupancyLevel> sectorObserved = repository.findActiveSectorObservations(beachId, nowUtc);
+
         List<OccupancySector> sectors = repository
                 .countDistinctTokensBySector(beachId, since).stream()
-                .map(sector -> band(sector.sectorId(), sector.samples(), sector.areaSqm()))
+                .map(sector -> band(
+                        sector.sectorId(),
+                        sector.samples(),
+                        sector.areaSqm(),
+                        sectorObserved.get(sector.sectorId())))
                 .toList();
+
+        if (beachObserved.isPresent()) {
+            return new BeachOccupancy(
+                    beachId,
+                    OccupancyStatus.ESTIMATE,
+                    beachObserved.get(),
+                    OccupancySource.FIELD_OBSERVED,
+                    windowMinutes,
+                    sectors);
+        }
 
         OccupancyStatus status = statusOf(samples);
         return new BeachOccupancy(
                 beachId,
                 status,
                 status == OccupancyStatus.ESTIMATE ? level(samples, beachAreaSqm) : null,
+                status == OccupancyStatus.ESTIMATE ? OccupancySource.APP_MOVEMENT : null,
                 windowMinutes,
                 sectors);
     }
 
     private OccupancyEstimate estimate(UUID beachId, Instant now) {
+        OffsetDateTime nowUtc = now.atOffset(ZoneOffset.UTC);
+        int windowMinutes = (int) properties.getWindow().toMinutes();
+        Optional<OccupancyLevel> observed = repository.findActiveBeachObservation(beachId, nowUtc);
+        if (observed.isPresent()) {
+            return new OccupancyEstimate(
+                    beachId,
+                    OccupancyStatus.ESTIMATE,
+                    observed.get(),
+                    OccupancySource.FIELD_OBSERVED,
+                    windowMinutes);
+        }
+
         int samples = repository.countDistinctTokens(
                 beachId,
                 now.minus(properties.getWindow()).atOffset(ZoneOffset.UTC));
-        int windowMinutes = (int) properties.getWindow().toMinutes();
 
         OccupancyStatus status = statusOf(samples);
         if (status == OccupancyStatus.INSUFFICIENT) {
-            return new OccupancyEstimate(beachId, status, null, windowMinutes);
+            return new OccupancyEstimate(beachId, status, null, null, windowMinutes);
         }
         double beachAreaSqm = repository.areaSquareMeters(beachId);
         return new OccupancyEstimate(
-                beachId, status, level(samples, beachAreaSqm), windowMinutes);
+                beachId,
+                status,
+                level(samples, beachAreaSqm),
+                OccupancySource.APP_MOVEMENT,
+                windowMinutes);
     }
 
     private OccupancyStatus statusOf(int samples) {
@@ -122,15 +178,33 @@ public class OccupancyService {
                 : OccupancyStatus.ESTIMATE;
     }
 
-    private OccupancySector band(UUID sectorId, int samples, double areaSqm) {
+    private OccupancySector band(
+            UUID sectorId,
+            int samples,
+            double areaSqm,
+            OccupancyLevel observedLevel) {
+        if (observedLevel != null) {
+            return new OccupancySector(
+                    sectorId,
+                    OccupancyStatus.ESTIMATE,
+                    observedLevel,
+                    OccupancySource.FIELD_OBSERVED);
+        }
         OccupancyStatus status = statusOf(samples);
         return new OccupancySector(
-                sectorId, status, status == OccupancyStatus.ESTIMATE ? level(samples, areaSqm) : null);
+                sectorId,
+                status,
+                status == OccupancyStatus.ESTIMATE ? level(samples, areaSqm) : null,
+                status == OccupancyStatus.ESTIMATE ? OccupancySource.APP_MOVEMENT : null);
     }
 
     private OccupancyLevel level(int samples, double areaSqm) {
-        if (areaSqm > 0 && properties.getSpacePerPersonSqm() > 0) {
-            double occupancyRatio = (samples * properties.getSpacePerPersonSqm()) / areaSqm;
+        if (properties.isUseAreaRatio()
+                && areaSqm > 0
+                && properties.getSpacePerPersonSqm() > 0
+                && properties.getAppPenetrationRate() > 0) {
+            double estimatedPeople = samples / properties.getAppPenetrationRate();
+            double occupancyRatio = (estimatedPeople * properties.getSpacePerPersonSqm()) / areaSqm;
             if (occupancyRatio < properties.getModerateRatio()) {
                 return OccupancyLevel.LOW;
             }

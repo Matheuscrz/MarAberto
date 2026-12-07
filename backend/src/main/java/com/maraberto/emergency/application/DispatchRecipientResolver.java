@@ -40,9 +40,16 @@ public class DispatchRecipientResolver {
     }
 
     public List<EligibleResponder> resolve(double latitude, double longitude) {
+        return resolve(latitude, longitude, null);
+    }
+
+    public List<EligibleResponder> resolve(
+            double latitude,
+            double longitude,
+            Double accuracyMeters) {
         try {
             List<EligibleResponder> eligible = requiresNew.execute(
-                    status -> eligibleResponders.findEligible(latitude, longitude));
+                    status -> eligibleResponders.findEligible(latitude, longitude, accuracyMeters));
             if (eligible != null && !eligible.isEmpty()) {
                 return eligible;
             }

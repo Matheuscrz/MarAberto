@@ -97,7 +97,7 @@ class PublicApi {
       final minLat = (latitude - delta).toStringAsFixed(4);
       final maxLon = (longitude + delta).toStringAsFixed(4);
       final maxLat = (latitude + delta).toStringAsFixed(4);
-      suffix = '?bbox=$minLon,$minLat,$maxLon,$maxLat';
+      suffix = '?west=$minLon&south=$minLat&east=$maxLon&north=$maxLat';
     }
     final data = await _client.getJson('/api/v1/risk-zones$suffix');
     if (data is! Map<String, dynamic>) return const [];
@@ -151,6 +151,37 @@ class PublicApi {
     }
     final data = await _client.postJson(
       '/api/v1/emergency-calls',
+      body: body,
+      timeout: const Duration(seconds: 5),
+    );
+    return SosResult.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<SosResult> fetchEmergencyCallStatus(String clientRequestId) async {
+    final encoded = Uri.encodeComponent(clientRequestId);
+    final data = await _client.getJson(
+      '/api/v1/emergency-calls/$encoded',
+      timeout: const Duration(seconds: 5),
+    );
+    return SosResult.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<SosResult> refineEmergencyCallLocation({
+    required String clientRequestId,
+    required double latitude,
+    required double longitude,
+    double? accuracyMeters,
+  }) async {
+    final encoded = Uri.encodeComponent(clientRequestId);
+    final body = <String, dynamic>{
+      'latitude': latitude,
+      'longitude': longitude,
+    };
+    if (accuracyMeters != null) {
+      body['accuracyMeters'] = accuracyMeters;
+    }
+    final data = await _client.patchJson(
+      '/api/v1/emergency-calls/$encoded/location',
       body: body,
       timeout: const Duration(seconds: 5),
     );

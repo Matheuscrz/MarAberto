@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/models/public_models.dart';
 import 'package:mobile/features/about/about_page.dart';
+import 'package:mobile/features/about/system_about_page.dart';
 import 'package:mobile/features/auth/auth_controller.dart';
 import 'package:mobile/features/beaches/occupancy_sampler.dart';
 
@@ -56,5 +57,14 @@ void main() {
     );
     expect(find.textContaining('193'), findsWidgets);
     expect(find.textContaining('LGPD'), findsOneWidget);
+  });
+
+  testWidgets('SystemAboutPage displays version, MIT open source and 193', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: SystemAboutPage()),
+    );
+    expect(find.textContaining('1.2.0'), findsOneWidget);
+    expect(find.textContaining('MIT'), findsWidgets);
+    expect(find.textContaining('193'), findsWidgets);
   });
 }

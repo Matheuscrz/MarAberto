@@ -9,9 +9,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * Parâmetros do limite de chamados do SOS anônimo (RN05).
  *
  * <p>O limite existe contra abuso, nunca contra a vítima: o token bucket
- * devolve a ficha aos poucos, então quem precisa de um quarto chamado em
- * sequência espera segundos, não a janela inteira. Desligar o limite só é
- * aceitável em teste.
+ * recarrega de forma contínua ({@code window / capacity}; no padrão de 3
+ * chamados por 10 minutos, 1 ficha nova a cada ~200 s). Em redes móveis sob
+ * CGNAT, vários banhistas podem compartilhar o mesmo IP público; instalações
+ * de alto fluxo podem ajustar {@code capacity} via {@code SOS_RATE_LIMIT_CAPACITY}.
+ * Reenvios idempotentes com o mesmo {@code clientRequestId} nunca consomem ficha.
+ * Desligar o limite só é aceitável em teste.
  */
 @Getter
 @Setter

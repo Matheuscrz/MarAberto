@@ -141,24 +141,45 @@ public class SosEscalationService {
             return;
         }
 
-        notifyCoordination(call.callId(), alreadyNotified, rings.size() + 2, now);
-        jdbc.update(FINISH_ESCALATION_SQL, new MapSqlParameterSource()
-                .addValue("callId", call.callId())
-                .addValue("step", rings.size()));
-        log.warn("SOS {} esgotou a escada de escalonamento sem ack; coordenação acionada",
-                call.callId());
+        boolean coordinationReached = notifyCoordination(
+                call.callId(), alreadyNotified, rings.size() + 2, now);
+        if (coordinationReached) {
+            jdbc.update(FINISH_ESCALATION_SQL, new MapSqlParameterSource()
+                    .addValue("callId", call.callId())
+                    .addValue("step", rings.size()));
+            log.warn("SOS {} esgotou a escada de escalonamento sem ack; coordenação acionada",
+                    call.callId());
+        } else {
+            // Nenhum coordenador ativo disponível: NÃO encerrar a escalada silenciosamente.
+            // Reagenda para nova tentativa de contingência assim que houver coordenador ativo.
+            jdbc.update(SCHEDULE_NEXT_RING_SQL, new MapSqlParameterSource()
+                    .addValue("callId", call.callId())
+                    .addValue("step", rings.size())
+                    .addValue("nextAt", OffsetDateTime.ofInstant(
+                            policy.deadlineFrom(now), ZoneOffset.UTC)));
+            log.error("ALERTA OPERACIONAL: SOS {} esgotou a escada sem nenhum coordenador ativo; "
+                    + "reagendando nova tentativa de contingência", call.callId());
+        }
     }
 
-    private void notifyCoordination(UUID callId, Set<UUID> alreadyNotified, int round, Instant now) {
-        List<EligibleResponder> coordination = operatorDirectory.activeCoordinationUserIds()
-                .stream()
+    private boolean notifyCoordination(
+            UUID callId,
+            Set<UUID> alreadyNotified,
+            int round,
+            Instant now) {
+        List<UUID> activeCoordinators = operatorDirectory.activeCoordinationUserIds();
+        if (activeCoordinators.isEmpty()) {
+            return false;
+        }
+        List<EligibleResponder> coordination = activeCoordinators.stream()
                 .filter(userId -> !alreadyNotified.contains(userId))
                 .map(EligibleResponder::coordination)
                 .toList();
-        if (coordination.isEmpty()) {
-            return;
+        if (!coordination.isEmpty()) {
+            notifier.notify(callId, coordination, round, now);
         }
-        notifier.notify(callId, coordination, round, now);
+        // Coordenação ativa existe e já foi notificada (nesta ou em rodada anterior).
+        return true;
     }
 
     private record DueCall(UUID callId, double latitude, double longitude, int step) {

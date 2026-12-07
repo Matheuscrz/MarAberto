@@ -11,3 +11,9 @@ export interface SosResponse {
   readonly clientRequestId: string;
   readonly createdAt: string;
 }
+
+export interface SosStatusResponse extends SosResponse {
+  readonly accuracyMeters?: number | null;
+  readonly acknowledgedAt?: string | null;
+  readonly updatedAt?: string | null;
+}

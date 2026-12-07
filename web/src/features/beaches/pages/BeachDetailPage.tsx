@@ -17,6 +17,7 @@ import {
   fetchOccupancy,
   type BeachOccupancy,
   type OccupancyLevel,
+  type OccupancySource,
   type OccupancyStatus,
 } from "@/features/beaches/api/occupancy";
 import {
@@ -176,7 +177,11 @@ export function BeachDetailPage() {
               Previsão de ocupação
             </dt>
             <dd className="text-sm font-black text-ocean-950">
-              {occupancyLabel(currentOccupancy?.status, currentOccupancy?.level)}
+              {occupancyLabel(
+                currentOccupancy?.status,
+                currentOccupancy?.level,
+                currentOccupancy?.source,
+              )}
             </dd>
           </div>
           <div>
@@ -271,6 +276,7 @@ export function BeachDetailPage() {
                           {occupancyLabel(
                             sectorOccupancy?.status,
                             sectorOccupancy?.level,
+                            sectorOccupancy?.source,
                           )}
                         </span>
                       </div>
@@ -322,16 +328,24 @@ export function BeachDetailPage() {
   );
 }
 
-const OCCUPANCY_LABEL: Record<OccupancyLevel, string> = {
-  LOW: "Baixa",
-  MODERATE: "Moderada",
-  HIGH: "Alta",
-  EXTREME: "Muito alta",
+const OCCUPANCY_APP_LABEL: Record<OccupancyLevel, string> = {
+  LOW: "Movimento baixo no app",
+  MODERATE: "Movimento moderado no app",
+  HIGH: "Movimento alto no app",
+  EXTREME: "Movimento muito alto no app",
+};
+
+const OCCUPANCY_FIELD_LABEL: Record<OccupancyLevel, string> = {
+  LOW: "Baixa (observada em campo)",
+  MODERATE: "Moderada (observada em campo)",
+  HIGH: "Alta (observada em campo)",
+  EXTREME: "Muito alta (observada em campo)",
 };
 
 function occupancyLabel(
   status: OccupancyStatus | undefined,
   level: OccupancyLevel | null | undefined,
+  source?: OccupancySource | null,
 ): string {
   if (!status) {
     return "—";
@@ -339,5 +353,7 @@ function occupancyLabel(
   if (status === "INSUFFICIENT" || !level) {
     return "Dados insuficientes";
   }
-  return OCCUPANCY_LABEL[level];
+  return source === "FIELD_OBSERVED"
+    ? OCCUPANCY_FIELD_LABEL[level]
+    : OCCUPANCY_APP_LABEL[level];
 }

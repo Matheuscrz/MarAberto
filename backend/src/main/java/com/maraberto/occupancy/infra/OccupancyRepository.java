@@ -1,7 +1,10 @@
 package com.maraberto.occupancy.infra;
 
+import com.maraberto.occupancy.domain.OccupancyLevel;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -113,6 +116,61 @@ public class OccupancyRepository {
 
     public void purgeOlderThan(OffsetDateTime cutoff) {
         jdbc.update("DELETE FROM occupancy_samples WHERE created_at < ?", cutoff);
+    }
+
+    /** Registra uma observação de lotação em campo (praia inteira ou setor). */
+    public void insertFieldObservation(
+            UUID beachId,
+            UUID sectorId,
+            OccupancyLevel level,
+            UUID recordedBy,
+            OffsetDateTime expiresAt) {
+        jdbc.update("""
+                        INSERT INTO occupancy_field_observations
+                            (beach_id, sector_id, level, recorded_by, expires_at)
+                        VALUES (?, ?, ?, ?, ?)
+                        """,
+                beachId, sectorId, level.name(), recordedBy, expiresAt);
+    }
+
+    /** Observação de campo vigente mais recente para a área de banho (escopo geral). */
+    public Optional<OccupancyLevel> findActiveBeachObservation(UUID beachId, OffsetDateTime now) {
+        List<OccupancyLevel> rows = jdbc.query("""
+                        SELECT level
+                          FROM occupancy_field_observations
+                         WHERE beach_id = ?
+                           AND sector_id IS NULL
+                           AND expires_at > ?
+                         ORDER BY created_at DESC
+                         LIMIT 1
+                        """,
+                (rs, rowNum) -> OccupancyLevel.valueOf(rs.getString("level")),
+                beachId, now);
+        return rows.stream().findFirst();
+    }
+
+    /** Observações de campo vigentes mais recentes por setor da área de banho. */
+    public Map<UUID, OccupancyLevel> findActiveSectorObservations(UUID beachId, OffsetDateTime now) {
+        Map<UUID, OccupancyLevel> map = new HashMap<>();
+        jdbc.query("""
+                        SELECT DISTINCT ON (sector_id) sector_id, level
+                          FROM occupancy_field_observations
+                         WHERE beach_id = ?
+                           AND sector_id IS NOT NULL
+                           AND expires_at > ?
+                         ORDER BY sector_id, created_at DESC
+                        """,
+                rs -> {
+                    map.put(
+                            rs.getObject("sector_id", UUID.class),
+                            OccupancyLevel.valueOf(rs.getString("level")));
+                },
+                beachId, now);
+        return map;
+    }
+
+    public void purgeObservationsOlderThan(OffsetDateTime cutoff) {
+        jdbc.update("DELETE FROM occupancy_field_observations WHERE expires_at < ?", cutoff);
     }
 
     public record SectorLocation(UUID sectorId, UUID beachId) {

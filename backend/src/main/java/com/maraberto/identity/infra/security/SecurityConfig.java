@@ -90,8 +90,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE,
                                 "/api/v1/auth/mfa/trusted-devices").hasAnyRole("LIFEGUARD", "COORDINATOR", "ADMIN")
                         .requestMatchers("/api/v1/auth/me").authenticated()
-                        // Rotas públicas do banhista.
+                        // Rotas públicas do banhista (POST cria SOS; GET/PATCH usam clientRequestId UUID v4 como capability - ADR-001).
                         .requestMatchers(HttpMethod.POST, "/api/v1/emergency-calls/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/emergency-calls/*").permitAll()
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/emergency-calls/*/location").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/beaches/**").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/stations/**",
@@ -103,9 +105,12 @@ public class SecurityConfig {
                                 "/api/v1/media/**",
                                 "/api/v1/risk-zones/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/content/**").permitAll()
-                        // Ocupação é anônima por definição (RF10/RNF04): amostra e leitura
-                        // públicas, sem sessão.
-                        .requestMatchers("/api/v1/occupancy/**").permitAll()
+                        // Ocupação: amostra anônima e leitura são públicas (RF10/RNF04);
+                        // observação de campo exige operador autenticado.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/occupancy/observations")
+                        .hasAnyRole("LIFEGUARD", "COORDINATOR", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/occupancy/samples").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/occupancy/**").permitAll()
                         .requestMatchers("/ws/**").permitAll()
                         // Áreas operacionais por papel.
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")

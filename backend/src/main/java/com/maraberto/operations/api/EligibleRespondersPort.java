@@ -29,6 +29,22 @@ public interface EligibleRespondersPort {
     List<EligibleResponder> findEligible(double latitude, double longitude);
 
     /**
+     * Variante que considera a incerteza do GPS da vítima ({@code accuracyMeters})
+     * para ampliar o raio efetivo de busca (limitado ao teto da instalação)
+     * quando a leitura inicial tem baixa precisão.
+     *
+     * @param latitude       latitude WGS84 do SOS
+     * @param longitude      longitude WGS84 do SOS
+     * @param accuracyMeters precisão horizontal estimada em metros (opcional)
+     */
+    default List<EligibleResponder> findEligible(
+            double latitude,
+            double longitude,
+            Double accuracyMeters) {
+        return findEligible(latitude, longitude);
+    }
+
+    /**
      * Plantões abertos dentro de um <strong>anel absoluto</strong> de
      * escalonamento, excluindo quem já foi avisado neste chamado.
      *

@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app/theme.dart';
 import 'package:mobile/core/format.dart';
 import 'package:mobile/core/location/location_service.dart';
 import 'package:mobile/core/models/operator_models.dart';
+import 'package:mobile/core/services/native_media_picker.dart';
 import 'package:mobile/core/services/operator_api.dart';
 import 'package:mobile/features/operator/widgets/operator_widgets.dart';
 
@@ -562,6 +565,7 @@ class _NewStationSheetState extends State<_NewStationSheet> {
   bool _readingPosition = false;
   bool _saving = false;
   String? _error;
+  final List<Uint8List> _photos = [];
 
   @override
   void dispose() {
@@ -604,6 +608,11 @@ class _NewStationSheetState extends State<_NewStationSheet> {
       _error = null;
     });
     try {
+      final mediaIds = <String>[];
+      for (final bytes in _photos) {
+        final mediaId = await widget.api.uploadMedia(bytes);
+        mediaIds.add(mediaId);
+      }
       await widget.api.createStation(
         kind: _kind,
         name: _nameCtrl.text,
@@ -611,6 +620,7 @@ class _NewStationSheetState extends State<_NewStationSheet> {
         latitude: _position!.latitude,
         longitude: _position!.longitude,
         accuracyMeters: _position!.accuracyMeters,
+        mediaIds: mediaIds,
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -750,6 +760,17 @@ class _NewStationSheetState extends State<_NewStationSheet> {
                           child: Text(_readingPosition ? 'Lendo…' : 'Ler GPS'),
                         ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  FieldGroup(
+                    label: 'Fotos da estrutura (opcional, até 3)',
+                    child: PhotoAttachmentField(
+                      photos: _photos,
+                      disabled: _saving,
+                      onAddPhoto: (bytes) => setState(() => _photos.add(bytes)),
+                      onRemoveAt: (index) =>
+                          setState(() => _photos.removeAt(index)),
                     ),
                   ),
                   const SizedBox(height: 18),

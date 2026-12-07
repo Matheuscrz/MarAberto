@@ -101,7 +101,8 @@ public class FlagService {
         if (resolved.isEmpty()) {
             // A-10: LIFEGUARD sem plantão vivo não pode registrar sinalização pública/triagem.
             if (!isAdmin && !privileged && !hasAnyOpenShift(userId)) {
-                throw new FlagOutsideScopeException();
+                throw new FlagOutsideScopeException(
+                        "Abra um plantão ativo antes de lançar uma sinalização.");
             }
             return FlagLaunchResponse.unmapped(unmappedSignals.record(
                     userId, postId, request, mediaIds, now.plus(validity)));
@@ -110,11 +111,19 @@ public class FlagService {
         Scope scope = resolved.get();
         if (!isAdmin) {
             if (!isBeachInScope(userId, scope.beachId())) {
-                throw new FlagOutsideScopeException();
+                throw new FlagOutsideScopeException(
+                        "Você não tem permissão para lançar sinalizações nesta área de banho.");
             }
             // A-10: LIFEGUARD precisa de plantão vivo na praia-alvo para lançar bandeira.
-            if (!privileged && !hasOpenShiftOnBeach(userId, scope.beachId())) {
-                throw new FlagOutsideScopeException();
+            if (!privileged) {
+                if (!hasAnyOpenShift(userId)) {
+                    throw new FlagOutsideScopeException(
+                            "Abra um plantão ativo antes de lançar uma sinalização.");
+                }
+                if (!hasOpenShiftOnBeach(userId, scope.beachId())) {
+                    throw new FlagOutsideScopeException(
+                            "Você só pode lançar sinalizações na praia do seu plantão aberto.");
+                }
             }
         }
 
@@ -239,17 +248,26 @@ public class FlagService {
                             SELECT 1
                               FROM shift_sessions s
                               LEFT JOIN lifeguard_posts p ON p.id = s.post_id
+                              LEFT JOIN mobile_bases mb ON mb.id = s.mobile_base_id
                              WHERE s.user_id = :userId
                                AND s.ended_at IS NULL
                                AND s.last_seen_at >= NOW() - make_interval(secs => :idleSeconds)
                                AND (
                                    p.beach_id = :beachId
-                                   OR (s.post_id IS NULL AND s.last_position IS NOT NULL AND EXISTS (
-                                       SELECT 1
-                                         FROM beaches b
-                                        WHERE b.id = :beachId
-                                          AND ST_Contains(b.boundary, s.last_position::geometry)
-                                   ))
+                                   OR (
+                                       s.post_id IS NULL
+                                       AND COALESCE(s.last_position, mb.location) IS NOT NULL
+                                       AND EXISTS (
+                                           SELECT 1
+                                             FROM beaches b
+                                            WHERE b.id = :beachId
+                                              AND ST_DWithin(
+                                                      CAST(b.boundary AS geography),
+                                                      COALESCE(s.last_position, mb.location),
+                                                      1500
+                                                  )
+                                       )
+                                   )
                                )
                         )
                         """,

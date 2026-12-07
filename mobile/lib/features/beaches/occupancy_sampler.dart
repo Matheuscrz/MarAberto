@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:mobile/core/location/location_service.dart';
 import 'package:mobile/core/services/public_api.dart';
 
@@ -8,13 +8,16 @@ import 'package:mobile/core/services/public_api.dart';
 ///
 /// Keeps an ephemeral token in memory only and automatically submits at most
 /// one anonymous sample per 15-minute bucket after explicit user consent.
-class OccupancySampler extends ChangeNotifier {
+/// Pauses periodic collection while the app is in background.
+class OccupancySampler extends ChangeNotifier with WidgetsBindingObserver {
   OccupancySampler({
     PublicApi? api,
     LocationService? locationService,
   })  : _api = api ?? PublicApi(),
         _locationService = locationService ?? LocationService(),
-        _ephemeralToken = _generateToken();
+        _ephemeralToken = _generateToken() {
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   final PublicApi _api;
   final LocationService _locationService;
@@ -23,6 +26,8 @@ class OccupancySampler extends ChangeNotifier {
   bool _consentGranted = false;
   bool _promptShownThisSession = false;
   int? _lastBucketSent;
+  double? _lastLatSent;
+  double? _lastLonSent;
   Timer? _timer;
 
   bool get consentGranted => _consentGranted;
@@ -52,7 +57,7 @@ class OccupancySampler extends ChangeNotifier {
   Future<bool> _collectSample() async {
     if (!_consentGranted) return false;
     try {
-      final loc = await _locationService.readCurrentPosition(
+      final loc = await _locationService.readCoarsePosition(
         requestIfDenied: true,
       );
       if (loc.position == null) return false;
@@ -72,7 +77,11 @@ class OccupancySampler extends ChangeNotifier {
     if (!_consentGranted) return false;
     final bucket = DateTime.now().toUtc().millisecondsSinceEpoch ~/
         const Duration(minutes: 15).inMilliseconds;
-    if (_lastBucketSent == bucket) {
+    final movedSignificantly = _lastLatSent == null ||
+        _lastLonSent == null ||
+        (latitude - _lastLatSent!).abs() >= 0.003 ||
+        (longitude - _lastLonSent!).abs() >= 0.003;
+    if (_lastBucketSent == bucket && !movedSignificantly) {
       return false;
     }
     await _api.sendOccupancySample(
@@ -81,13 +90,32 @@ class OccupancySampler extends ChangeNotifier {
       token: _ephemeralToken,
     );
     _lastBucketSent = bucket;
+    _lastLatSent = latitude;
+    _lastLonSent = longitude;
     notifyListeners();
     return true;
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (_consentGranted) {
+        _timer?.cancel();
+        _timer = Timer.periodic(
+          const Duration(minutes: 15),
+          (_) => _collectSample(),
+        );
+      }
+    } else {
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+
+  @override
   void dispose() {
     _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app/theme.dart';
 import 'package:mobile/core/format.dart';
+import 'package:mobile/core/location/shift_lease_service.dart';
 import 'package:mobile/core/models/operator_models.dart';
 import 'package:mobile/core/services/operator_api.dart';
 import 'package:mobile/features/operator/widgets/operator_widgets.dart';
@@ -69,6 +70,7 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
   @override
   void initState() {
     super.initState();
+    WindowSecurity.setSecure(true);
     if (widget.initialDetail != null) {
       _applyDetail(widget.initialDetail!);
       _loading = false;
@@ -78,6 +80,7 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
 
   @override
   void dispose() {
+    WindowSecurity.setSecure(false);
     _summaryCtrl.dispose();
     _notesCtrl.dispose();
     _referenceCtrl.dispose();
