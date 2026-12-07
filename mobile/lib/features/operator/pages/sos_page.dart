@@ -82,6 +82,11 @@ class _SosPageState extends State<SosPage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _load();
+      _poll?.cancel();
+      _poll = Timer.periodic(const Duration(seconds: 10), (_) => _load());
+    } else {
+      _poll?.cancel();
+      _poll = null;
     }
   }
 

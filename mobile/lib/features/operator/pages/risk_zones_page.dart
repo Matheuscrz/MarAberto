@@ -102,31 +102,6 @@ class _RiskZonesPageState extends State<RiskZonesPage> {
     }
   }
 
-  Future<void> _delete(ManagedRiskZone zone) async {
-    final confirmed = await confirmAction(
-      context,
-      title: 'Excluir zona de risco',
-      message:
-          'A zona “${zone.name}” será removida definitivamente do mapa e do histórico de gestão.',
-      confirmLabel: 'Excluir',
-      destructive: true,
-    );
-    if (!confirmed) return;
-    setState(() => _busyId = zone.id);
-    try {
-      await widget.api.deleteRiskZone(zone.id);
-      if (!mounted) return;
-      setState(() => _busyId = null);
-      await _load();
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _busyId = null;
-        _error = error.toString();
-      });
-    }
-  }
-
   Future<void> _edit({ManagedRiskZone? zone}) async {
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -247,7 +222,6 @@ class _RiskZonesPageState extends State<RiskZonesPage> {
                         onEdit: () => _edit(zone: zone),
                         onConfirm: () => _confirm(zone),
                         onToggle: () => _toggleActive(zone),
-                        onDelete: () => _delete(zone),
                       ),
                       const SizedBox(height: 10),
                     ],
@@ -297,7 +271,6 @@ class _ZoneCard extends StatelessWidget {
     required this.onEdit,
     required this.onConfirm,
     required this.onToggle,
-    required this.onDelete,
   });
 
   final ManagedRiskZone zone;
@@ -305,7 +278,6 @@ class _ZoneCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onConfirm;
   final VoidCallback onToggle;
-  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -433,15 +405,6 @@ class _ZoneCard extends StatelessWidget {
                     size: 16,
                   ),
                   label: Text(zone.active ? 'Ocultar' : 'Ativar'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: onDelete,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.coral700,
-                    side: const BorderSide(color: AppColors.coral200),
-                  ),
-                  icon: const Icon(Icons.delete_outline_rounded, size: 16),
-                  label: const Text('Excluir'),
                 ),
               ],
             ),

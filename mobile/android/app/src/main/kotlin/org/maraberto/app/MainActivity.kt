@@ -1,10 +1,13 @@
 package org.maraberto.app
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Build
+import android.provider.MediaStore
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -12,6 +15,7 @@ import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -22,6 +26,11 @@ class MainActivity : FlutterActivity() {
 
     private val alarmChannelName = "org.maraberto.app/sos_alarm"
     private val sessionChannelName = "org.maraberto.app/session_storage"
+    private val shiftLeaseChannelName = "org.maraberto.app/shift_lease"
+    private val windowSecurityChannelName = "org.maraberto.app/window_security"
+    private val mediaPickerChannelName = "org.maraberto.app/media_picker"
+
+    private var pendingMediaResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -72,6 +81,127 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, shiftLeaseChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "start" -> {
+                        val baseUrl = call.argument<String>("baseUrl").orEmpty()
+                        val accessToken = call.argument<String>("accessToken").orEmpty()
+                        if (baseUrl.isNotBlank() && accessToken.isNotBlank()) {
+                            ShiftLeaseService.start(applicationContext, baseUrl, accessToken)
+                        }
+                        result.success(true)
+                    }
+                    "updateToken" -> {
+                        ShiftLeaseService.updateToken(call.argument<String>("accessToken"))
+                        result.success(true)
+                    }
+                    "stop" -> {
+                        ShiftLeaseService.stop(applicationContext)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, windowSecurityChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "setSecure" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        runOnUiThread {
+                            if (enabled) {
+                                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            } else {
+                                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            }
+                        }
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, mediaPickerChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "pickImage" -> {
+                        pendingMediaResult?.success(null)
+                        pendingMediaResult = result
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "image/*"
+                        }
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(intent, REQUEST_PICK_IMAGE)
+                    }
+                    "capturePhoto" -> {
+                        pendingMediaResult?.success(null)
+                        pendingMediaResult = result
+                        val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                        if (intent.resolveActivity(packageManager) != null) {
+                            @Suppress("DEPRECATION")
+                            startActivityForResult(intent, REQUEST_CAPTURE_PHOTO)
+                        } else {
+                            pendingMediaResult = null
+                            result.success(null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_PICK_IMAGE && requestCode != REQUEST_CAPTURE_PHOTO) {
+            return
+        }
+        val callback = pendingMediaResult ?: return
+        pendingMediaResult = null
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            callback.success(null)
+            return
+        }
+        try {
+            if (requestCode == REQUEST_PICK_IMAGE) {
+                val uri = data.data
+                if (uri == null) {
+                    callback.success(null)
+                    return
+                }
+                val bytes = contentResolver.openInputStream(uri)?.use { stream ->
+                    val out = ByteArrayOutputStream()
+                    val buf = ByteArray(16384)
+                    var total = 0
+                    while (true) {
+                        val read = stream.read(buf)
+                        if (read <= 0) break
+                        total += read
+                        if (total > MAX_MEDIA_BYTES) {
+                            callback.error("TOO_LARGE", "A imagem excede o limite de 6 MB.", null)
+                            return
+                        }
+                        out.write(buf, 0, read)
+                    }
+                    out.toByteArray()
+                }
+                callback.success(bytes)
+            } else {
+                val bitmap = data.extras?.get("data") as? Bitmap
+                if (bitmap == null) {
+                    callback.success(null)
+                    return
+                }
+                val out = ByteArrayOutputStream()
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
+                callback.success(out.toByteArray())
+            }
+        } catch (_: Exception) {
+            callback.success(null)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -112,6 +242,9 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val REQUEST_NOTIFICATIONS = 1001
+        const val REQUEST_PICK_IMAGE = 1002
+        const val REQUEST_CAPTURE_PHOTO = 1003
+        const val MAX_MEDIA_BYTES = 6 * 1024 * 1024
     }
 }
 

@@ -62,7 +62,14 @@ class _OccurrencesPageState extends State<OccurrencesPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _load(quiet: true);
+    if (state == AppLifecycleState.resumed) {
+      _load(quiet: true);
+      _poll?.cancel();
+      _poll = Timer.periodic(const Duration(seconds: 30), (_) => _load(quiet: true));
+    } else {
+      _poll?.cancel();
+      _poll = null;
+    }
   }
 
   Future<void> _loadBeaches() async {

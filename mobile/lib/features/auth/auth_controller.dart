@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:mobile/core/location/shift_lease_service.dart';
 import 'package:mobile/core/models/operator_models.dart';
 import 'package:mobile/core/network/api_client.dart';
 import 'package:mobile/core/notifications/push_service.dart';
@@ -173,6 +174,7 @@ class AuthController extends ChangeNotifier {
     _session = null;
     _mfaChallengeToken = null;
     api.client.accessToken = null;
+    unawaited(ShiftLeaseService.stop());
     await _storage.clear();
     notifyListeners();
   }
@@ -181,6 +183,7 @@ class AuthController extends ChangeNotifier {
     if (_session == null) return;
     _session = null;
     api.client.accessToken = null;
+    unawaited(ShiftLeaseService.stop());
     unawaited(_storage.clear());
     notifyListeners();
   }
@@ -197,6 +200,7 @@ class AuthController extends ChangeNotifier {
     }
     final token = (data['accessToken'] ?? '').toString();
     api.client.accessToken = token;
+    unawaited(ShiftLeaseService.updateToken(token));
     _session = OperatorSession(accessToken: token, user: user);
     unawaited(_storage.write(StoredSession(accessToken: token, user: user)));
     notifyListeners();

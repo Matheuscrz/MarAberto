@@ -2,14 +2,24 @@ import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:mobile/core/notifications/sos_alarm.dart';
 import 'package:mobile/core/services/operator_api.dart';
 
-/// Handler de mensagens em background. A notificação com `notification` no
-/// payload é exibida pelo próprio sistema Android; aqui só garantimos o Firebase.
+/// Handler de mensagens em background. Garante inicialização do Firebase e
+/// tenta acionar o alarme nativo caso o payload seja de SOS.
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   if (Firebase.apps.isEmpty) {
     await Firebase.initializeApp();
+  }
+  final data = message.data;
+  final callId = data['callId']?.toString();
+  final type = data['type']?.toString().toUpperCase();
+  if (type == 'SOS' || (callId != null && callId.isNotEmpty)) {
+    await SosAlarm.start(
+      callId: callId ?? 'sos',
+      distanceLabel: data['distance']?.toString(),
+    );
   }
 }
 
@@ -49,6 +59,11 @@ class PushService {
       FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
       final messaging = FirebaseMessaging.instance;
       await messaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      await messaging.setForegroundNotificationPresentationOptions(
         alert: true,
         badge: true,
         sound: true,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app/config.dart';
 import 'package:mobile/core/location/location_service.dart';
@@ -5,7 +7,9 @@ import 'package:mobile/core/models/public_models.dart';
 import 'package:mobile/core/services/public_api.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Emergency SOS modal sheet with idempotent submission and mandatory 193 fallback (P3).
+/// Emergency SOS modal sheet with fast-path GPS dispatch (<= 3 s),
+/// background GPS refinement, status feedback via capability token,
+/// and mandatory 193 fallback (ADR-001, RNF01).
 class SosSheet extends StatefulWidget {
   const SosSheet({super.key, required this.api, required this.locationService});
 
@@ -16,11 +20,38 @@ class SosSheet extends StatefulWidget {
   State<SosSheet> createState() => _SosSheetState();
 }
 
-class _SosSheetState extends State<SosSheet> {
+class _SosSheetState extends State<SosSheet> with WidgetsBindingObserver {
   final String _clientRequestId = PublicApi.generateClientRequestId();
   bool _sending = false;
+  bool _refiningGps = false;
   SosResult? _sent;
   String? _error;
+  Timer? _statusTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    _statusTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (_sent != null && !_sent!.isClosed) {
+        _pollStatus();
+        _startStatusPolling();
+      }
+    } else {
+      _statusTimer?.cancel();
+    }
+  }
 
   Future<void> _call193() async {
     final uri = Uri(scheme: 'tel', path: AppConfig.emergencyNumber);
@@ -35,28 +66,31 @@ class _SosSheetState extends State<SosSheet> {
     });
 
     try {
-      final loc = await widget.locationService.readCurrentPosition(
+      final loc = await widget.locationService.readFastPosition(
         requestIfDenied: true,
       );
       if (!mounted) return;
       if (loc.position == null) {
         setState(() {
           _error =
-              'Não foi possível obter sua localização. Ligue imediatamente para ${AppConfig.emergencyNumber}.';
+              'Não foi possível obter sua localização rapidamente. Ligue imediatamente para ${AppConfig.emergencyNumber}.';
         });
         return;
       }
 
+      final initialPos = loc.position!;
       final result = await widget.api.createEmergencyCall(
         clientRequestId: _clientRequestId,
-        latitude: loc.position!.latitude,
-        longitude: loc.position!.longitude,
-        accuracyMeters: loc.position!.accuracyMeters,
+        latitude: initialPos.latitude,
+        longitude: initialPos.longitude,
+        accuracyMeters: initialPos.accuracyMeters,
       );
       if (!mounted) return;
       setState(() {
         _sent = result;
       });
+      _startStatusPolling();
+      unawaited(_refineLocationInBackground(initialPos.accuracyMeters));
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -72,8 +106,74 @@ class _SosSheetState extends State<SosSheet> {
     }
   }
 
+  void _startStatusPolling() {
+    _statusTimer?.cancel();
+    if (_sent == null || _sent!.isClosed) return;
+    _statusTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _pollStatus(),
+    );
+  }
+
+  Future<void> _pollStatus() async {
+    if (!mounted || _sent == null || _sent!.isClosed) {
+      _statusTimer?.cancel();
+      return;
+    }
+    try {
+      final updated = await widget.api.fetchEmergencyCallStatus(_clientRequestId);
+      if (!mounted) return;
+      setState(() {
+        _sent = updated;
+      });
+      if (updated.isClosed) {
+        _statusTimer?.cancel();
+      }
+    } catch (_) {
+      // Transient network errors will be retried on the next polling tick.
+    }
+  }
+
+  Future<void> _refineLocationInBackground(double? initialAccuracy) async {
+    if (!mounted || _sent == null || _sent!.isClosed) return;
+    setState(() => _refiningGps = true);
+    try {
+      final highFix = await widget.locationService.readCurrentPosition(
+        requestIfDenied: false,
+      );
+      if (!mounted || _sent == null || _sent!.isClosed) return;
+      final refined = highFix.position;
+      if (refined == null) return;
+      final shouldSend = initialAccuracy == null ||
+          (refined.accuracyMeters != null &&
+              refined.accuracyMeters! < initialAccuracy);
+      if (!shouldSend) return;
+
+      final updated = await widget.api.refineEmergencyCallLocation(
+        clientRequestId: _clientRequestId,
+        latitude: refined.latitude,
+        longitude: refined.longitude,
+        accuracyMeters: refined.accuracyMeters,
+      );
+      if (!mounted) return;
+      setState(() {
+        _sent = updated;
+      });
+    } catch (_) {
+      // Best-effort refinement; initial SOS is already registered.
+    } finally {
+      if (mounted) {
+        setState(() => _refiningGps = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final sent = _sent;
+    final isAcknowledged = sent?.isAcknowledged ?? false;
+    final isClosed = sent?.isClosed ?? false;
+
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -109,32 +209,60 @@ class _SosSheetState extends State<SosSheet> {
               ],
             ),
             const SizedBox(height: 16),
-            if (_sent != null) ...[
+            if (sent != null) ...[
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFECFDF5),
+                  color: isAcknowledged
+                      ? const Color(0xFFDCFCE7)
+                      : isClosed
+                          ? const Color(0xFFF1F5F9)
+                          : const Color(0xFFECFDF5),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFA7F3D0)),
+                  border: Border.all(
+                    color: isAcknowledged
+                        ? const Color(0xFF4ADE80)
+                        : isClosed
+                            ? const Color(0xFFCBD5E1)
+                            : const Color(0xFFA7F3D0),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Alerta enviado aos guarda-vidas próximos',
+                    Text(
+                      isAcknowledged
+                          ? 'Guarda-vidas assumiu seu chamado!'
+                          : isClosed
+                              ? 'Atendimento encerrado'
+                              : 'Alerta enviado aos guarda-vidas próximos',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF065F46),
+                        color: isClosed
+                            ? const Color(0xFF334155)
+                            : const Color(0xFF065F46),
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Protocolo: ${_sent!.callId.length >= 8 ? _sent!.callId.substring(0, 8) : _sent!.callId} · Status: ${_sent!.status}',
-                      style: const TextStyle(
+                      'Protocolo: ${sent.callId.length >= 8 ? sent.callId.substring(0, 8) : sent.callId} · ${sent.statusLabel}',
+                      style: TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF047857),
+                        color: isClosed
+                            ? const Color(0xFF475569)
+                            : const Color(0xFF047857),
                       ),
                     ),
+                    if (_refiningGps) ...[
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Refinando precisão do GPS…',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFF047857),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

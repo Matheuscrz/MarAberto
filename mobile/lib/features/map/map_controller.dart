@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:mobile/app/config.dart';
 import 'package:mobile/core/location/location_service.dart';
@@ -7,12 +7,15 @@ import 'package:mobile/core/models/public_models.dart';
 import 'package:mobile/core/services/public_api.dart';
 
 /// Holds public map layers, 30 km proximity data, and 30-second refresh polling.
-class PublicMapController extends ChangeNotifier {
+/// Polling pauses automatically while the app is backgrounded.
+class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
   PublicMapController({
     PublicApi? api,
     LocationService? locationService,
   })  : _api = api ?? PublicApi(),
-        _locationService = locationService ?? LocationService();
+        _locationService = locationService ?? LocationService() {
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   final PublicApi _api;
   final LocationService _locationService;
@@ -52,6 +55,10 @@ class PublicMapController extends ChangeNotifier {
 
   Future<void> initialize() async {
     await refresh(requestPermission: true);
+    _startPolling();
+  }
+
+  void _startPolling() {
     _pollTimer?.cancel();
     _pollTimer = Timer.periodic(
       const Duration(seconds: 30),
@@ -59,14 +66,31 @@ class PublicMapController extends ChangeNotifier {
     );
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      refresh(requestPermission: false);
+      _startPolling();
+    } else {
+      _pollTimer?.cancel();
+      _pollTimer = null;
+    }
+  }
+
   Future<void> refresh({bool requestPermission = false}) async {
     try {
-      final loc = await _locationService.readCurrentPosition(
+      final loc = await _locationService.readCoarsePosition(
         requestIfDenied: requestPermission,
       );
       _locationStatus = loc.status;
       if (loc.position != null) {
+        final hadPosition = _position != null;
         _position = loc.position;
+        if (!hadPosition) {
+          // Notifica imediatamente para o mapa centralizar no usuário sem
+          // esperar o round-trip HTTP das camadas.
+          notifyListeners();
+        }
       }
 
       final lat = _position?.latitude;
@@ -152,6 +176,7 @@ class PublicMapController extends ChangeNotifier {
   @override
   void dispose() {
     _pollTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 }

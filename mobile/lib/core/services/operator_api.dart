@@ -659,6 +659,30 @@ class OperatorApi {
         .toList();
   }
 
+  // -------------------------------------------------------------------------
+  // Ocupação observada em campo
+  // -------------------------------------------------------------------------
+
+  Future<BeachOccupancy> recordOccupancyObservation({
+    required String beachId,
+    String? sectorId,
+    required String level,
+  }) async {
+    final body = <String, dynamic>{
+      'beachId': beachId,
+      'level': level,
+    };
+    if (sectorId != null && sectorId.isNotEmpty) {
+      body['sectorId'] = sectorId;
+    }
+    final data = await _client.postJson(
+      '/api/v1/occupancy/observations',
+      body: body,
+      timeout: const Duration(seconds: 8),
+    );
+    return BeachOccupancy.fromJson(_asMap(data));
+  }
+
   static BeachFlagSignal _signalFromFlagResponse(Map<String, dynamic> json) {
     return BeachFlagSignal(
       id: (json['id'] ?? '').toString(),

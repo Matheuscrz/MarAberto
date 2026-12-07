@@ -47,6 +47,7 @@ class PublicMapPage extends StatefulWidget {
 class _PublicMapPageState extends State<PublicMapPage> {
   final MapController _mapController = MapController();
   final TextEditingController _searchController = TextEditingController();
+  bool _mapReady = false;
   bool _centeredOnUser = false;
   bool _showBeaches = false;
   String _searchQuery = '';
@@ -76,16 +77,24 @@ class _PublicMapPageState extends State<PublicMapPage> {
     _focusBeach(request.beach, sectorId: request.sectorId);
   }
 
+  void _onMapReady() {
+    _mapReady = true;
+    _tryCenterOnUser();
+  }
+
   void _onControllerUpdated() {
-    if (!mounted) return;
+    _tryCenterOnUser();
+  }
+
+  void _tryCenterOnUser() {
+    if (!mounted || !_mapReady || _centeredOnUser) return;
     final pos = widget.controller.position;
-    if (pos != null && !_centeredOnUser) {
-      _centeredOnUser = true;
-      _mapController.move(
-        LatLng(pos.latitude, pos.longitude),
-        AppConfig.focusedZoom,
-      );
-    }
+    if (pos == null) return;
+    _centeredOnUser = true;
+    _mapController.move(
+      LatLng(pos.latitude, pos.longitude),
+      AppConfig.focusedZoom,
+    );
   }
 
   Future<void> _centerOnUser() async {
@@ -394,6 +403,7 @@ class _PublicMapPageState extends State<PublicMapPage> {
                 initialZoom: ctrl.position != null
                     ? AppConfig.focusedZoom
                     : AppConfig.defaultZoom,
+                onMapReady: _onMapReady,
                 onTap: (_, point) {
                   FocusScope.of(context).unfocus();
                   if (_showBeaches || ctrl.selectedBeachId != null) {

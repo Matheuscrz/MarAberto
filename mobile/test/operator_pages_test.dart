@@ -14,6 +14,7 @@ class _StubLocationService extends LocationService {
   @override
   Future<LocationReadResult> readCurrentPosition({
     bool requestIfDenied = true,
+    Duration timeout = const Duration(seconds: 8),
   }) async {
     return const LocationReadResult(status: LocationAccessStatus.denied);
   }

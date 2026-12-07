@@ -6,6 +6,10 @@ class AppConfig {
   AppConfig._();
 
   static const String _envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
+  static const String appVersion = String.fromEnvironment(
+    'APP_VERSION',
+    defaultValue: '1.2.0',
+  );
   static const String emergencyNumber = String.fromEnvironment(
     'EMERGENCY_NUMBER',
     defaultValue: '193',

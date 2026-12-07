@@ -7,6 +7,7 @@ import 'package:mobile/core/models/public_models.dart';
 import 'package:mobile/core/services/public_api.dart';
 import 'package:mobile/core/widgets/modern_nav_bar.dart';
 import 'package:mobile/features/about/about_page.dart';
+import 'package:mobile/features/about/system_about_page.dart';
 import 'package:mobile/features/auth/auth_controller.dart';
 import 'package:mobile/features/auth/login_page.dart';
 import 'package:mobile/features/beaches/beaches_page.dart';
@@ -210,6 +211,7 @@ class _RootShellState extends State<_RootShell> {
         onOpenOnMap: widget.onOpenBeachOnMap,
       ),
       LearnPage(api: widget.api),
+      const SystemAboutPage(),
       AboutPage(
         authController: widget.authController,
         occupancySampler: widget.occupancySampler,
@@ -238,6 +240,11 @@ class _RootShellState extends State<_RootShell> {
             icon: Icons.menu_book_outlined,
             selectedIcon: Icons.menu_book_rounded,
             label: 'Aprender',
+          ),
+          ModernNavItem(
+            icon: Icons.info_outline_rounded,
+            selectedIcon: Icons.info_rounded,
+            label: 'Sobre',
           ),
           ModernNavItem(
             icon: Icons.person_outline_rounded,

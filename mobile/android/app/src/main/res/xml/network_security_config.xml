@@ -5,4 +5,16 @@
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+    <!--
+      Certificate Pinning (SPKI) para implantações de produção (Auditoria v1.1.0).
+      Preencha com o domínio real da instalação estadual e o SHA-256 da chave pública
+      (leaf + backup CA) antes de gerar o APK/AAB de produção:
+      <domain-config>
+          <domain includeSubdomains="true">api.maraberto.exemplo.gov.br</domain>
+          <pin-set expiration="2028-01-01">
+              <pin digest="SHA-256">BASE64_SPKI_PRIMARY_PIN=</pin>
+              <pin digest="SHA-256">BASE64_SPKI_BACKUP_PIN=</pin>
+          </pin-set>
+      </domain-config>
+    -->
 </network-security-config>
