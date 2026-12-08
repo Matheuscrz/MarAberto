@@ -25,16 +25,19 @@ public class SosPushDispatcher {
     private final WebPushSender webPushSender;
     private final FcmPushSender fcmPushSender;
     private final ObjectMapper objectMapper;
+    private final RealtimeMetrics realtimeMetrics;
 
     public SosPushDispatcher(
             PushSubscriptionRepository repository,
             WebPushSender webPushSender,
             FcmPushSender fcmPushSender,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            RealtimeMetrics realtimeMetrics) {
         this.repository = repository;
         this.webPushSender = webPushSender;
         this.fcmPushSender = fcmPushSender;
         this.objectMapper = objectMapper;
+        this.realtimeMetrics = realtimeMetrics;
     }
 
     public void dispatch(UUID userId, Object rawPayload) {
@@ -55,6 +58,7 @@ public class SosPushDispatcher {
                 }
             } catch (RuntimeException exception) {
                 lastError = exception;
+                realtimeMetrics.pushFailure(subscription.channel().name().toLowerCase());
                 log.warn("Falha no envio de push ({}) para usuário {}: {}",
                         subscription.channel(), userId, exception.getMessage());
             }

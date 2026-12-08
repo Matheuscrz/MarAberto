@@ -1,5 +1,6 @@
 package com.maraberto.emergency.application;
 
+import com.maraberto.shared.observability.CorrelationContext;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -24,6 +25,9 @@ public class EmergencyOutboxSweeper {
             fixedDelayString = "${maraberto.emergency.outbox.sweep-interval:PT5S}",
             initialDelayString = "${maraberto.emergency.outbox.sweep-initial-delay:PT10S}")
     public void sweep() {
-        publisher.publishPending();
+        try (CorrelationContext.Scope scope =
+                CorrelationContext.jobScope("emergency-outbox-sweep")) {
+            publisher.publishPending();
+        }
     }
 }

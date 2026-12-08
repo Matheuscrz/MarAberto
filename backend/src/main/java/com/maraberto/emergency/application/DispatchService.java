@@ -3,16 +3,20 @@ package com.maraberto.emergency.application;
 import com.maraberto.emergency.api.SosAcknowledged;
 import com.maraberto.emergency.domain.CallAlreadyAcknowledgedException;
 import com.maraberto.emergency.domain.DispatchNotAssignedException;
+import com.maraberto.emergency.domain.EmergencyCall;
 import com.maraberto.emergency.domain.EmergencyCallStatus;
 import com.maraberto.emergency.domain.EmergencyDispatch;
 import com.maraberto.emergency.domain.EmergencyDispatchStatus;
 import com.maraberto.emergency.infra.EmergencyCallRepository;
 import com.maraberto.emergency.infra.EmergencyDispatchRepository;
+import com.maraberto.shared.observability.CorrelationContext;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -31,6 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DispatchService {
 
+    private static final Logger log = LoggerFactory.getLogger(DispatchService.class);
+
     private static final List<EmergencyDispatchStatus> OPEN_DISPATCH_STATUSES =
             List.of(EmergencyDispatchStatus.PENDING, EmergencyDispatchStatus.NOTIFIED);
 
@@ -41,6 +47,7 @@ public class DispatchService {
             FROM emergency_calls c
             JOIN emergency_dispatches d ON d.emergency_call_id = c.id
             WHERE c.status = 'DISPATCHED'
+              AND c.synthetic = FALSE
               AND d.recipient_user_id = :userId
               AND d.status IN ('PENDING', 'NOTIFIED')
             ORDER BY c.created_at DESC, c.id DESC
@@ -72,6 +79,7 @@ public class DispatchService {
             LEFT JOIN shift_sessions sh
                    ON sh.user_id = :userId AND sh.ended_at IS NULL
             WHERE c.status IN ('ACKNOWLEDGED', 'EN_ROUTE', 'ON_SCENE')
+              AND c.synthetic = FALSE
               AND d.recipient_user_id = :userId
               AND d.status = 'ACKNOWLEDGED'
             ORDER BY c.acknowledged_at DESC, c.id DESC
@@ -82,18 +90,21 @@ public class DispatchService {
     private final NamedParameterJdbcTemplate jdbc;
     private final ApplicationEventPublisher eventPublisher;
     private final Duration positionStaleAfter;
+    private final SosMetrics sosMetrics;
 
     public DispatchService(
             EmergencyCallRepository callRepository,
             EmergencyDispatchRepository dispatchRepository,
             NamedParameterJdbcTemplate jdbc,
             ApplicationEventPublisher eventPublisher,
-            @Value("${maraberto.dispatch.position-stale-after:PT30M}") Duration positionStaleAfter) {
+            @Value("${maraberto.dispatch.position-stale-after:PT30M}") Duration positionStaleAfter,
+            SosMetrics sosMetrics) {
         this.callRepository = callRepository;
         this.dispatchRepository = dispatchRepository;
         this.jdbc = jdbc;
         this.eventPublisher = eventPublisher;
         this.positionStaleAfter = positionStaleAfter;
+        this.sosMetrics = sosMetrics;
     }
 
     @Transactional(readOnly = true)
@@ -148,39 +159,70 @@ public class DispatchService {
                 .findFirstByEmergencyCallIdAndRecipientUserIdOrderByCreatedAtDesc(callId, userId)
                 .orElseThrow(DispatchNotAssignedException::new);
 
-        // Recebeu o alerta, mas outro operador assumiu antes: é conflito, não
-        // falta de atribuição. Quem nunca foi despachado segue em 403.
-        if (mine.getStatus() == EmergencyDispatchStatus.CANCELLED) {
-            throw new CallAlreadyAcknowledgedException();
+        EmergencyCall call = callRepository.findById(callId).orElse(null);
+
+        // O ACK é a última etapa do ciclo do SOS: reaplica a correlação do
+        // chamado para que o log feche a operação aberta na criação (ADR-032).
+        try (CorrelationContext.Scope scope = CorrelationContext.scope()
+                .put(CorrelationContext.CORRELATION_ID,
+                        call == null ? null : correlationIdOf(call, callId))
+                .put(CorrelationContext.CALL_ID, callId.toString())
+                .put(CorrelationContext.DISPATCH_ID, mine.getId().toString())
+                .put(CorrelationContext.STAGE, "ack")
+                .put(CorrelationContext.CATEGORY, "sos")) {
+            // Recebeu o alerta, mas outro operador assumiu antes: é conflito, não
+            // falta de atribuição. Quem nunca foi despachado segue em 403.
+            if (mine.getStatus() == EmergencyDispatchStatus.CANCELLED) {
+                throw new CallAlreadyAcknowledgedException();
+            }
+
+            int updated = callRepository.acknowledge(callId, mine.getRecipientPostId(), now);
+            if (updated == 0) {
+                throw new CallAlreadyAcknowledgedException();
+            }
+
+            mine.acknowledge(now);
+            if (call != null && call.getCreatedAt() != null && !call.isSynthetic()) {
+                sosMetrics.timeToAck(Duration.between(call.getCreatedAt(), now));
+            }
+            scope.put(CorrelationContext.OUTCOME, "acknowledged");
+            log.info("SOS {} assumido; despachos concorrentes cancelados", callId);
+
+            List<SosAcknowledged.CancelledRecipient> cancelled = dispatchRepository
+                    .findByEmergencyCallIdAndStatusIn(callId, OPEN_DISPATCH_STATUSES)
+                    .stream()
+                    .filter(dispatch -> !dispatch.getId().equals(mine.getId()))
+                    .map(dispatch -> new SosAcknowledged.CancelledRecipient(
+                            dispatch.getRecipientUserId(),
+                            dispatch.getId(),
+                            dispatch.getRound()))
+                    .filter(recipient -> recipient.userId() != null)
+                    .toList();
+
+            dispatchRepository.cancelOthers(callId, mine.getId(), now);
+            eventPublisher.publishEvent(new SosAcknowledged(
+                    callId,
+                    correlationIdOf(call == null ? null : call, callId),
+                    now,
+                    cancelled));
+
+            return new AckResult(
+                    callId,
+                    EmergencyCallStatus.ACKNOWLEDGED.name(),
+                    mine.getId(),
+                    mine.getRecipientPostId(),
+                    now);
         }
+    }
 
-        int updated = callRepository.acknowledge(callId, mine.getRecipientPostId(), now);
-        if (updated == 0) {
-            throw new CallAlreadyAcknowledgedException();
+    private static String correlationIdOf(EmergencyCall call, UUID callId) {
+        if (call == null) {
+            return callId.toString();
         }
-
-        mine.acknowledge(now);
-
-        List<SosAcknowledged.CancelledRecipient> cancelled = dispatchRepository
-                .findByEmergencyCallIdAndStatusIn(callId, OPEN_DISPATCH_STATUSES)
-                .stream()
-                .filter(dispatch -> !dispatch.getId().equals(mine.getId()))
-                .map(dispatch -> new SosAcknowledged.CancelledRecipient(
-                        dispatch.getRecipientUserId(),
-                        dispatch.getId(),
-                        dispatch.getRound()))
-                .filter(recipient -> recipient.userId() != null)
-                .toList();
-
-        dispatchRepository.cancelOthers(callId, mine.getId(), now);
-        eventPublisher.publishEvent(new SosAcknowledged(callId, now, cancelled));
-
-        return new AckResult(
-                callId,
-                EmergencyCallStatus.ACKNOWLEDGED.name(),
-                mine.getId(),
-                mine.getRecipientPostId(),
-                now);
+        String correlationId = call.getCorrelationId();
+        return correlationId != null && !correlationId.isBlank()
+                ? correlationId
+                : call.getId().toString();
     }
 
     public record OpenCall(

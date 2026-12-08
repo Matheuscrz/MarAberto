@@ -7,6 +7,7 @@ import com.maraberto.emergency.domain.EmergencyOutboxEvent;
 import com.maraberto.emergency.infra.EmergencyDispatchRepository;
 import com.maraberto.emergency.infra.EmergencyOutboxEventRepository;
 import com.maraberto.operations.api.EligibleResponder;
+import com.maraberto.shared.observability.CorrelationContext;
 import com.maraberto.shared.security.crypto.SensitiveDataProtector;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -33,18 +34,21 @@ public class SosDispatchNotifier {
     private final EmergencyOutboxSerializer outboxSerializer;
     private final SensitiveDataProtector sensitiveDataProtector;
     private final ApplicationEventPublisher eventPublisher;
+    private final SosMetrics sosMetrics;
 
     public SosDispatchNotifier(
             EmergencyDispatchRepository dispatchRepository,
             EmergencyOutboxEventRepository outboxRepository,
             EmergencyOutboxSerializer outboxSerializer,
             SensitiveDataProtector sensitiveDataProtector,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            SosMetrics sosMetrics) {
         this.dispatchRepository = dispatchRepository;
         this.outboxRepository = outboxRepository;
         this.outboxSerializer = outboxSerializer;
         this.sensitiveDataProtector = sensitiveDataProtector;
         this.eventPublisher = eventPublisher;
+        this.sosMetrics = sosMetrics;
     }
 
     /**
@@ -56,6 +60,7 @@ public class SosDispatchNotifier {
             int round,
             Instant occurredAt) {
         recipients.forEach(recipient -> notifyOne(callId, recipient, round, occurredAt));
+        sosMetrics.dispatchesNotified(round, recipients.size());
         return recipients.size();
     }
 
@@ -83,6 +88,10 @@ public class SosDispatchNotifier {
 
         EmergencyOutboxEvent outboxEvent = new EmergencyOutboxEvent();
         outboxEvent.setAggregateId(callId);
+        // A correlação da operação acompanha o evento durável: a publicação
+        // imediata roda em outra thread e o sweep pode ocorrer minutos depois.
+        outboxEvent.setCorrelationId(CorrelationContext.safeOrDefault(
+                CorrelationContext.correlationIdOrTrace()));
         outboxEvent.setEventType(EmergencyCallDispatched.class.getName());
         outboxEvent.setPayload(sensitiveDataProtector.encrypt(
                 outboxSerializer.toJson(event), SensitiveDataProtector.AAD_EMERGENCY_OUTBOX));

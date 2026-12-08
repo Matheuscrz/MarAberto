@@ -3,6 +3,7 @@ package com.maraberto.emergency.application;
 import com.maraberto.emergency.api.EmergencyCallNotification;
 import com.maraberto.emergency.api.SosAcknowledged;
 import com.maraberto.realtime.api.SosNotifierPort;
+import com.maraberto.shared.observability.CorrelationContext;
 import jakarta.annotation.PreDestroy;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -57,18 +58,30 @@ public class SosCancellationNotifier {
 
     private void deliverCancellations(SosAcknowledged event) {
         event.cancelledRecipients().forEach(recipient -> {
-            try {
-                sosNotifier.send(
-                        recipient.userId(),
-                        new EmergencyCallNotification(
-                                event.callId(),
-                                recipient.dispatchId(),
-                                recipient.round(),
-                                "CANCELLED",
-                                event.occurredAt()));
-            } catch (RuntimeException exception) {
-                log.warn("Falha best-effort ao notificar cancelamento do despacho {}: {}",
-                        recipient.dispatchId(), exception.getClass().getSimpleName());
+            // AFTER_COMMIT + virtual thread: a correlação vem do evento, não
+            // do MDC da requisição de ack (ADR-032).
+            try (CorrelationContext.Scope scope = CorrelationContext.scope()
+                    .put(CorrelationContext.CORRELATION_ID, event.correlationId())
+                    .put(CorrelationContext.CALL_ID, event.callId().toString())
+                    .put(CorrelationContext.DISPATCH_ID, recipient.dispatchId() == null
+                            ? null
+                            : recipient.dispatchId().toString())
+                    .put(CorrelationContext.STAGE, "cancel")
+                    .put(CorrelationContext.OUTCOME, "cancelled")
+                    .put(CorrelationContext.CATEGORY, "sos")) {
+                try {
+                    sosNotifier.send(
+                            recipient.userId(),
+                            new EmergencyCallNotification(
+                                    event.callId(),
+                                    recipient.dispatchId(),
+                                    recipient.round(),
+                                    "CANCELLED",
+                                    event.occurredAt()));
+                } catch (RuntimeException exception) {
+                    log.warn("Falha best-effort ao notificar cancelamento do despacho {}: {}",
+                            recipient.dispatchId(), exception.getClass().getSimpleName());
+                }
             }
         });
     }

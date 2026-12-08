@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import com.maraberto.shared.observability.CorrelationContext;
 
 /**
  * Abre os anéis de escalonamento vencidos (ADR-018).
@@ -23,21 +24,26 @@ public class SosEscalationJob {
     private static final Logger log = LoggerFactory.getLogger(SosEscalationJob.class);
 
     private final SosEscalationService escalationService;
+    private final SosMetrics sosMetrics;
 
-    public SosEscalationJob(SosEscalationService escalationService) {
+    public SosEscalationJob(SosEscalationService escalationService, SosMetrics sosMetrics) {
         this.escalationService = escalationService;
+        this.sosMetrics = sosMetrics;
     }
 
     @Scheduled(
             fixedDelayString = "${maraberto.dispatch.escalation.sweep-interval:PT10S}",
             initialDelayString = "${maraberto.dispatch.escalation.sweep-initial-delay:PT15S}")
     public void openDueRings() {
-        try {
-            escalationService.escalateDueCalls();
-        } catch (RuntimeException cause) {
-            // O job se repete: um erro de banco não pode matar o agendador.
-            log.warn("Falha ao abrir os anéis de escalonamento do SOS: {}",
-                    cause.getClass().getSimpleName());
+        try (CorrelationContext.Scope scope = CorrelationContext.jobScope("sos-escalation")) {
+            try {
+                escalationService.escalateDueCalls();
+            } catch (RuntimeException cause) {
+                // O job se repete: um erro de banco não pode matar o agendador.
+                sosMetrics.escalationFailure("job_failure");
+                log.warn("Falha ao abrir os anéis de escalonamento do SOS: {}",
+                        cause.getClass().getSimpleName());
+            }
         }
     }
 }

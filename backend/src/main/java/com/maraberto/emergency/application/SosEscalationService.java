@@ -4,6 +4,7 @@ import com.maraberto.emergency.infra.EmergencyDispatchRepository;
 import com.maraberto.identity.api.OperatorDirectory;
 import com.maraberto.operations.api.EligibleResponder;
 import com.maraberto.operations.api.EligibleRespondersPort;
+import com.maraberto.shared.observability.CorrelationContext;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -46,9 +47,10 @@ public class SosEscalationService {
     private static final Logger log = LoggerFactory.getLogger(SosEscalationService.class);
 
     private static final String DUE_CALLS_SQL = """
-            SELECT id, latitude, longitude, escalation_step
+            SELECT id, latitude, longitude, escalation_step, correlation_id
             FROM emergency_calls
             WHERE status = 'DISPATCHED'
+              AND synthetic = FALSE
               AND next_escalation_at IS NOT NULL
               AND next_escalation_at <= NOW()
             ORDER BY next_escalation_at
@@ -74,6 +76,7 @@ public class SosEscalationService {
     private final OperatorDirectory operatorDirectory;
     private final SosDispatchNotifier notifier;
     private final SosEscalationPolicy policy;
+    private final SosMetrics sosMetrics;
     private final int batchSize;
 
     public SosEscalationService(
@@ -83,6 +86,7 @@ public class SosEscalationService {
             OperatorDirectory operatorDirectory,
             SosDispatchNotifier notifier,
             SosEscalationPolicy policy,
+            SosMetrics sosMetrics,
             @Value("${maraberto.dispatch.escalation.batch-size:20}") int batchSize) {
         this.jdbc = jdbc;
         this.eligibleResponders = eligibleResponders;
@@ -90,6 +94,7 @@ public class SosEscalationService {
         this.operatorDirectory = operatorDirectory;
         this.notifier = notifier;
         this.policy = policy;
+        this.sosMetrics = sosMetrics;
         this.batchSize = batchSize;
     }
 
@@ -109,56 +114,69 @@ public class SosEscalationService {
                         resultSet.getObject("id", UUID.class),
                         resultSet.getDouble("latitude"),
                         resultSet.getDouble("longitude"),
-                        resultSet.getInt("escalation_step")));
+                        resultSet.getInt("escalation_step"),
+                        resultSet.getString("correlation_id")));
 
         dueCalls.forEach(this::openNextRing);
     }
 
     private void openNextRing(DueCall call) {
-        List<Integer> rings = policy.ringsMeters();
-        Set<UUID> alreadyNotified =
-                new HashSet<>(dispatchRepository.findNotifiedUserIds(call.callId()));
-        Instant now = Instant.now();
+        // A escalada é uma etapa da mesma operação do SOS: restaura a
+        // correlação gravada no chamado antes de qualquer log ou despacho.
+        try (CorrelationContext.Scope scope = CorrelationContext.scope()
+                .put(CorrelationContext.CORRELATION_ID, correlationIdOf(call))
+                .put(CorrelationContext.CALL_ID, call.callId().toString())
+                .put(CorrelationContext.STAGE, "escalation")
+                .put(CorrelationContext.CATEGORY, "sos")) {
+            List<Integer> rings = policy.ringsMeters();
+            Set<UUID> alreadyNotified =
+                    new HashSet<>(dispatchRepository.findNotifiedUserIds(call.callId()));
+            Instant now = Instant.now();
 
-        for (int index = call.step(); index < rings.size(); index++) {
-            int ringMeters = rings.get(index);
-            List<EligibleResponder> recipients = eligibleResponders.findWithinRing(
-                    call.latitude(), call.longitude(), ringMeters, alreadyNotified);
-            if (recipients.isEmpty()) {
-                // Ninguém novo neste anel: abre o seguinte na mesma passada.
-                continue;
+            for (int index = call.step(); index < rings.size(); index++) {
+                int ringMeters = rings.get(index);
+                List<EligibleResponder> recipients = eligibleResponders.findWithinRing(
+                        call.latitude(), call.longitude(), ringMeters, alreadyNotified);
+                if (recipients.isEmpty()) {
+                    // Ninguém novo neste anel: abre o seguinte na mesma passada.
+                    continue;
+                }
+                int round = index + 2;
+                notifier.notify(call.callId(), recipients, round, now);
+                sosMetrics.escalationOpened(round);
+                jdbc.update(SCHEDULE_NEXT_RING_SQL, new MapSqlParameterSource()
+                        .addValue("callId", call.callId())
+                        .addValue("step", index + 1)
+                        // O driver não infere Instant; OffsetDateTime vira TIMESTAMPTZ.
+                        .addValue("nextAt", OffsetDateTime.ofInstant(
+                                policy.deadlineFrom(now), ZoneOffset.UTC)));
+                scope.put(CorrelationContext.OUTCOME, "opened");
+                log.info("SOS {} ampliado para o anel de {} m (rodada {}), {} destinatário(s)",
+                        call.callId(), ringMeters, round, recipients.size());
+                return;
             }
-            int round = index + 2;
-            notifier.notify(call.callId(), recipients, round, now);
-            jdbc.update(SCHEDULE_NEXT_RING_SQL, new MapSqlParameterSource()
-                    .addValue("callId", call.callId())
-                    .addValue("step", index + 1)
-                    // O driver não infere Instant; OffsetDateTime vira TIMESTAMPTZ.
-                    .addValue("nextAt", OffsetDateTime.ofInstant(
-                            policy.deadlineFrom(now), ZoneOffset.UTC)));
-            log.info("SOS {} ampliado para o anel de {} m (rodada {}), {} destinatário(s)",
-                    call.callId(), ringMeters, round, recipients.size());
-            return;
-        }
 
-        boolean coordinationReached = notifyCoordination(
-                call.callId(), alreadyNotified, rings.size() + 2, now);
-        if (coordinationReached) {
-            jdbc.update(FINISH_ESCALATION_SQL, new MapSqlParameterSource()
-                    .addValue("callId", call.callId())
-                    .addValue("step", rings.size()));
-            log.warn("SOS {} esgotou a escada de escalonamento sem ack; coordenação acionada",
-                    call.callId());
-        } else {
-            // Nenhum coordenador ativo disponível: NÃO encerrar a escalada silenciosamente.
-            // Reagenda para nova tentativa de contingência assim que houver coordenador ativo.
-            jdbc.update(SCHEDULE_NEXT_RING_SQL, new MapSqlParameterSource()
-                    .addValue("callId", call.callId())
-                    .addValue("step", rings.size())
-                    .addValue("nextAt", OffsetDateTime.ofInstant(
-                            policy.deadlineFrom(now), ZoneOffset.UTC)));
-            log.error("ALERTA OPERACIONAL: SOS {} esgotou a escada sem nenhum coordenador ativo; "
-                    + "reagendando nova tentativa de contingência", call.callId());
+            boolean coordinationReached = notifyCoordination(
+                    call.callId(), alreadyNotified, rings.size() + 2, now);
+            if (coordinationReached) {
+                jdbc.update(FINISH_ESCALATION_SQL, new MapSqlParameterSource()
+                        .addValue("callId", call.callId())
+                        .addValue("step", rings.size()));
+                scope.put(CorrelationContext.OUTCOME, "coordination");
+                log.warn("SOS {} esgotou a escada de escalonamento sem ack; coordenação acionada",
+                        call.callId());
+            } else {
+                // Nenhum coordenador ativo disponível: NÃO encerrar a escalada silenciosamente.
+                // Reagenda para nova tentativa de contingência assim que houver coordenador ativo.
+                jdbc.update(SCHEDULE_NEXT_RING_SQL, new MapSqlParameterSource()
+                        .addValue("callId", call.callId())
+                        .addValue("step", rings.size())
+                        .addValue("nextAt", OffsetDateTime.ofInstant(
+                                policy.deadlineFrom(now), ZoneOffset.UTC)));
+                scope.put(CorrelationContext.OUTCOME, "no_coordinator");
+                log.error("ALERTA OPERACIONAL: SOS {} esgotou a escada sem nenhum coordenador ativo; "
+                        + "reagendando nova tentativa de contingência", call.callId());
+            }
         }
     }
 
@@ -169,6 +187,7 @@ public class SosEscalationService {
             Instant now) {
         List<UUID> activeCoordinators = operatorDirectory.activeCoordinationUserIds();
         if (activeCoordinators.isEmpty()) {
+            sosMetrics.escalationFailure("no_coordinator");
             return false;
         }
         List<EligibleResponder> coordination = activeCoordinators.stream()
@@ -177,11 +196,24 @@ public class SosEscalationService {
                 .toList();
         if (!coordination.isEmpty()) {
             notifier.notify(callId, coordination, round, now);
+            sosMetrics.escalationOpened(round);
         }
         // Coordenação ativa existe e já foi notificada (nesta ou em rodada anterior).
         return true;
     }
 
-    private record DueCall(UUID callId, double latitude, double longitude, int step) {
+    private static String correlationIdOf(DueCall call) {
+        String correlationId = call.correlationId();
+        return correlationId != null && !correlationId.isBlank()
+                ? correlationId
+                : call.callId().toString();
+    }
+
+    private record DueCall(
+            UUID callId,
+            double latitude,
+            double longitude,
+            int step,
+            String correlationId) {
     }
 }
