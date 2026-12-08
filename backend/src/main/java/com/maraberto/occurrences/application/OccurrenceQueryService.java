@@ -73,6 +73,27 @@ public class OccurrenceQueryService {
             Instant beforeOccurredAt,
             Long beforeNumber,
             int limit) {
+        return list(
+                userId, allScopes, bypassTerritorialScope, status, emergencyCallId, activeOnly,
+                closedOnly, ciospPending, from, to, null, beforeOccurredAt, beforeNumber, limit);
+    }
+
+    @Transactional(readOnly = true)
+    public OccurrencePage list(
+            UUID userId,
+            boolean allScopes,
+            boolean bypassTerritorialScope,
+            OccurrenceStatus status,
+            UUID emergencyCallId,
+            boolean activeOnly,
+            boolean closedOnly,
+            boolean ciospPending,
+            Instant from,
+            Instant to,
+            String query,
+            Instant beforeOccurredAt,
+            Long beforeNumber,
+            int limit) {
         if ((beforeOccurredAt == null) != (beforeNumber == null)) {
             throw new IllegalArgumentException(
                     "Informe beforeOccurredAt e beforeNumber juntos para paginar.");
@@ -85,7 +106,7 @@ public class OccurrenceQueryService {
         // Uma linha a mais decide `hasMore` sem uma segunda consulta de count.
         List<OccurrenceView> rows = occurrenceRepository.findAll(
                 userId, allScopes, bypassTerritorialScope, status, emergencyCallId, activeOnly,
-                closedOnly, ciospPending, from, to, beforeOccurredAt, beforeNumber, size + 1);
+                closedOnly, ciospPending, from, to, query, beforeOccurredAt, beforeNumber, size + 1);
         boolean hasMore = rows.size() > size;
         List<OccurrenceView> items = hasMore
                 ? List.copyOf(rows.subList(0, size))

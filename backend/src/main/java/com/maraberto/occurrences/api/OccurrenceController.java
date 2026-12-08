@@ -93,6 +93,10 @@ public class OccurrenceController {
             @Parameter(description = "Fim do período do fato (ISO-8601, exclusivo)",
                     example = "2026-12-01T00:00:00Z")
             @RequestParam(required = false) String to,
+            @Parameter(description = "Busca tolerante por número, praia, setor, posto, "
+                    + "atendente, referência ou protocolo (ignora acentos e typos)",
+                    example = "atalaia")
+            @RequestParam(required = false) String q,
             @Parameter(description = "Horário do fato da última ocorrência da página anterior",
                     example = "2026-11-16T12:00:00Z")
             @RequestParam(required = false) String beforeOccurredAt,
@@ -111,6 +115,7 @@ public class OccurrenceController {
                 ciospPending,
                 parseInstant(from, "from"),
                 parseInstant(to, "to"),
+                q,
                 parseInstant(beforeOccurredAt, "beforeOccurredAt"),
                 parseNumber(beforeNumber),
                 limit);

@@ -69,6 +69,32 @@ public class PublicBeachController {
                 .body(queryService.nearby(lat, lon, radiusM));
     }
 
+    @GetMapping("/search")
+    @Operation(
+            summary = "Busca tolerante de praias e setores",
+            description = "Busca áreas de banho e setores ignorando acentos, caixa e erros de "
+                    + "digitação (pg_trgm). Quando latitude e longitude são informadas, ordena "
+                    + "também por proximidade sem armazenar a posição.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Resultados ordenados por relevância"),
+            @ApiResponse(responseCode = "400", description = "Posição inválida (RFC 9457)",
+                    content = @Content(mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ApiProblem.class)))
+    })
+    public ResponseEntity<PublicSearchResponse> search(
+            @Parameter(description = "Termo de busca (praia, setor ou município)", example = "prais dos artitas")
+            @RequestParam(name = "q", required = false, defaultValue = "") String query,
+            @Parameter(description = "Latitude opcional para desempate por proximidade")
+            @RequestParam(required = false) Double lat,
+            @Parameter(description = "Longitude opcional para desempate por proximidade")
+            @RequestParam(required = false) Double lon,
+            @Parameter(description = "Limite de resultados (1 a 20)", example = "8")
+            @RequestParam(defaultValue = "8") int limit) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(new PublicSearchResponse(query, queryService.search(query, lat, lon, limit)));
+    }
+
     @GetMapping("/{beachId}")
     @Operation(
             summary = "Ficha pública da área de banho",
