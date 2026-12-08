@@ -4,11 +4,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.maraberto.audit.api.AuditEvent;
 import com.maraberto.audit.api.AuditTrail;
 import com.maraberto.audit.domain.AuditHashChain;
+import com.maraberto.shared.observability.CorrelationContext;
 import com.maraberto.shared.security.crypto.BlindIndexer;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -30,6 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class JdbcAuditTrail implements AuditTrail {
+
+    private static final Logger log = LoggerFactory.getLogger(JdbcAuditTrail.class);
 
     /** Chave fixa do advisory lock de escrita da cadeia ("AUDI"). */
     private static final long CHAIN_LOCK_KEY = 0x41554449L;
@@ -122,6 +127,14 @@ public class JdbcAuditTrail implements AuditTrail {
                         .addValue("detail", detailJson, Types.VARCHAR)
                         .addValue("prevHash", prevHash, Types.CHAR)
                         .addValue("hash", hash, Types.CHAR));
+
+        try (CorrelationContext.Scope scope = CorrelationContext.scope()
+                .put(CorrelationContext.CATEGORY, "audit")
+                .put(CorrelationContext.STAGE, "audit_record")
+                .put(CorrelationContext.OUTCOME, "recorded")) {
+            log.info("Audit event recorded: action={} entityType={} entityId={} actorRole={}",
+                    event.action(), event.entityType(), event.entityId(), actorRole);
+        }
     }
 
     private String lastHash() {

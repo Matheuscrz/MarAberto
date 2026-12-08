@@ -3,11 +3,14 @@ package com.maraberto.audit.application;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.maraberto.audit.api.AuditIntegrityView;
 import com.maraberto.audit.domain.AuditHashChain;
+import com.maraberto.shared.observability.CorrelationContext;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuditIntegrityService {
 
+    private static final Logger log = LoggerFactory.getLogger(AuditIntegrityService.class);
     private static final int FETCH_SIZE = 500;
 
     private static final String VERIFY_SQL = """
@@ -67,6 +71,7 @@ public class AuditIntegrityService {
                     while (rs.next()) {
                         Row row = map(rs);
                         if (!expectedPrev.equals(row.prevHash())) {
+                            logIntegrityViolation(row.id(), "prev_hash_mismatch");
                             return new AuditIntegrityView(checked, false, row.id());
                         }
                         String canonical = AuditHashChain.canonical(
@@ -81,13 +86,29 @@ public class AuditIntegrityService {
                                 row.detail());
                         String recalculated = AuditHashChain.hash(row.prevHash(), canonical);
                         if (!recalculated.equals(row.hash())) {
+                            logIntegrityViolation(row.id(), "hash_mismatch");
                             return new AuditIntegrityView(checked, false, row.id());
                         }
                         expectedPrev = row.hash();
                         checked += 1;
                     }
+                    try (CorrelationContext.Scope scope = CorrelationContext.scope()
+                            .put(CorrelationContext.CATEGORY, "audit")
+                            .put(CorrelationContext.STAGE, "audit_verify")
+                            .put(CorrelationContext.OUTCOME, "verified")) {
+                        log.info("Audit chain verified: checked={} valid=true", checked);
+                    }
                     return new AuditIntegrityView(checked, true, null);
                 });
+    }
+
+    private static void logIntegrityViolation(long rowId, String reason) {
+        try (CorrelationContext.Scope scope = CorrelationContext.scope()
+                .put(CorrelationContext.CATEGORY, "audit")
+                .put(CorrelationContext.STAGE, "audit_verify")
+                .put(CorrelationContext.OUTCOME, reason)) {
+            log.error("Audit chain integrity violation at row id={} reason={}", rowId, reason);
+        }
     }
 
     private Row map(ResultSet rs) throws SQLException {

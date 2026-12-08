@@ -3,6 +3,7 @@ package com.maraberto.identity.infra.security;
 import com.maraberto.identity.api.IdentityApiExceptionHandler;
 import com.maraberto.identity.domain.Role;
 import com.maraberto.identity.infra.OperationalUserRepository;
+import com.maraberto.shared.observability.CorrelationContext;
 import com.maraberto.shared.security.web.ApiProblemWriter;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
@@ -16,6 +17,8 @@ import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -40,6 +43,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtService jwtService;
@@ -114,6 +118,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 Date issuedAtDate = claims.getIssuedAt();
                 Instant issuedAt = issuedAtDate == null ? null : issuedAtDate.toInstant();
                 if (tokenRevocationService.isRevoked(claims.getId(), userUuid, issuedAt)) {
+                    logSecurity("jwt", "revoked", "Token JWT revogado");
                     SecurityContextHolder.clearContext();
                     return true;
                 }
@@ -121,6 +126,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (userRepository != null) {
                 Optional<Role> activeRole = userRepository.findActiveRoleById(userUuid);
                 if (activeRole.isEmpty() || activeRole.get() != role) {
+                    logSecurity("jwt", "inactive_or_role_mismatch", "Token JWT para conta inativa ou papel alterado");
                     SecurityContextHolder.clearContext();
                     return true;
                 }
@@ -143,8 +149,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             SecurityContextHolder.getContext().setAuthentication(authentication);
             return true;
         } catch (JwtException | IllegalArgumentException exception) {
+            logSecurity("jwt", "invalid", "Token JWT inválido: " + exception.getClass().getSimpleName());
             SecurityContextHolder.clearContext();
             return true;
+        }
+    }
+
+    private static void logSecurity(String stage, String outcome, String message) {
+        try (CorrelationContext.Scope scope = CorrelationContext.scope()
+                .put(CorrelationContext.CATEGORY, "security")
+                .put(CorrelationContext.STAGE, stage)
+                .put(CorrelationContext.OUTCOME, outcome)) {
+            log.warn(message);
         }
     }
 

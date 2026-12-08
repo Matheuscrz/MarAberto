@@ -1,5 +1,6 @@
 package com.maraberto.emergency.application;
 
+import com.maraberto.shared.observability.CorrelationContext;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -12,7 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Expurgo periódico de eventos já publicados na outbox de emergência
+ * Expurgo periódico de eventos já publicados ou falhos na outbox de emergência
  * ({@code emergency_outbox_events}), evitando crescimento indefinido da tabela.
  */
 @Component
@@ -21,13 +22,16 @@ public class EmergencyOutboxCleanupJob {
     private static final Logger log = LoggerFactory.getLogger(EmergencyOutboxCleanupJob.class);
 
     private final JdbcTemplate jdbc;
-    private final Duration retention;
+    private final Duration publishedRetention;
+    private final Duration failedRetention;
 
     public EmergencyOutboxCleanupJob(
             JdbcTemplate jdbc,
-            @Value("${maraberto.emergency.outbox.published-retention:P7D}") Duration retention) {
+            @Value("${maraberto.emergency.outbox.published-retention:P7D}") Duration publishedRetention,
+            @Value("${maraberto.emergency.outbox.failed-retention:P30D}") Duration failedRetention) {
         this.jdbc = jdbc;
-        this.retention = retention;
+        this.publishedRetention = publishedRetention;
+        this.failedRetention = failedRetention;
     }
 
     @Scheduled(
@@ -35,15 +39,26 @@ public class EmergencyOutboxCleanupJob {
             initialDelayString = "${maraberto.emergency.outbox.cleanup-initial-delay:PT20M}")
     @Transactional
     public void purgePublished() {
-        Timestamp cutoff = Timestamp.from(Instant.now().minus(retention));
-        int deleted = jdbc.update("""
-                DELETE FROM emergency_outbox_events
-                 WHERE status = 'PUBLISHED'
-                   AND published_at IS NOT NULL
-                   AND published_at < ?
-                """, cutoff);
-        if (deleted > 0) {
-            log.info("Expurgo da outbox de emergência removeu {} evento(s) publicado(s)", deleted);
+        try (CorrelationContext.Scope scope =
+                CorrelationContext.jobScope("emergency-outbox-cleanup")) {
+            Instant now = Instant.now();
+            Timestamp publishedCutoff = Timestamp.from(now.minus(publishedRetention));
+            int deletedPublished = jdbc.update("""
+                    DELETE FROM emergency_outbox_events
+                     WHERE status = 'PUBLISHED'
+                       AND published_at IS NOT NULL
+                       AND published_at < ?
+                    """, publishedCutoff);
+            Timestamp failedCutoff = Timestamp.from(now.minus(failedRetention));
+            int deletedFailed = jdbc.update("""
+                    DELETE FROM emergency_outbox_events
+                     WHERE status = 'FAILED'
+                       AND occurred_at < ?
+                    """, failedCutoff);
+            if (deletedPublished > 0 || deletedFailed > 0) {
+                log.info("Expurgo da outbox de emergência removeu {} publicado(s) e {} falho(s)",
+                        deletedPublished, deletedFailed);
+            }
         }
     }
 }
