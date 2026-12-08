@@ -164,7 +164,7 @@ openssl rand -base64 48   # -> JWT_SECRET
 | `SECURITY_ALLOWED_ORIGINS` | `http://localhost,http://127.0.0.1` | `https://seu-dominio.gov.br,https://localhost,capacitor://localhost` |
 | `REALTIME_ALLOWED_ORIGINS` | `http://localhost,http://127.0.0.1` | `https://seu-dominio.gov.br` |
 | `ADMIN_BOOTSTRAP_ENABLED` | `true` *(cria `admin` se não houver ADMIN ativo)* | `true` na 1ª subida (pode desligar após trocar a senha) |
-| `ADMIN_BOOTSTRAP_PASSWORD` | `admin` | `admin` ou senha inicial customizada |
+| `ADMIN_BOOTSTRAP_PASSWORD` | `admin` | **Obrigatória** (senha inicial forte; `admin` é recusada no boot em `prod`) |
 
 > 🔒 **Travas automáticas do perfil `prod`:** em produção, utilize `docker-compose.prod.yml` (`docker compose -f docker-compose.prod.yml up -d --build`), que exige todos os segredos via `.env` sem defaults e ativa `SPRING_PROFILES_ACTIVE=prod`. Com `prod` ativo, o backend **recusa subir** se detectar `CRYPTO_MASTER_KEY` padrão, `JWT_SECRET` padrão, `SECURITY_COOKIE_SECURE=false`, origens HTTP sem TLS, `STORAGE_PROVIDER=stub`, credenciais padrão de PostgreSQL/Garage/RabbitMQ/Admin (`maraberto`, `maraberto-secret-key`, `admin`) ou `*_DEV_SEED=true`, e desliga automaticamente o Swagger/OpenAPI.
 
