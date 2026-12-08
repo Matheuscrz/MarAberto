@@ -67,15 +67,18 @@ public class UserBeachScopeService {
         jdbc.update(
                 "DELETE FROM user_beach_scopes WHERE user_id = :userId",
                 new MapSqlParameterSource("userId", userId));
-        for (UUID beachId : distinct) {
-            jdbc.update("""
+        if (!distinct.isEmpty()) {
+            MapSqlParameterSource[] batch = distinct.stream()
+                    .map(beachId -> new MapSqlParameterSource()
+                            .addValue("userId", userId)
+                            .addValue("beachId", beachId))
+                    .toArray(MapSqlParameterSource[]::new);
+            jdbc.batchUpdate("""
                             INSERT INTO user_beach_scopes (user_id, beach_id)
                             VALUES (:userId, :beachId)
                             ON CONFLICT (user_id, beach_id) DO NOTHING
                             """,
-                    new MapSqlParameterSource()
-                            .addValue("userId", userId)
-                            .addValue("beachId", beachId));
+                    batch);
         }
         auditTrail.record(AuditEvent.of(
                 actorId,
