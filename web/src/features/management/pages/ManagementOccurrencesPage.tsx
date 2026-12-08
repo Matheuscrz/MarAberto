@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { CalendarDays, ChevronDown, ClipboardList, RefreshCw } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { CalendarDays, ChevronDown, ClipboardList, RefreshCw, Search } from "lucide-react";
 import { PageHeader } from "@/shared/components/Card";
 import {
   OccurrenceList,
@@ -39,9 +39,18 @@ export function ManagementOccurrencesPage() {
   const [filter, setFilter] = useState<Filter>("ACTIVE");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedOccurrenceId, setSelectedOccurrenceId] = useState<
     string | null
   >(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
   const query = useMemo(
     () => ({
@@ -50,8 +59,9 @@ export function ManagementOccurrencesPage() {
       ciospPending: filter === "CIOSP",
       from: startOfDay(from),
       to: endOfDay(to),
+      q: debouncedSearch || undefined,
     }),
-    [filter, from, to],
+    [filter, from, to, debouncedSearch],
   );
 
   const {
@@ -109,6 +119,21 @@ export function ManagementOccurrencesPage() {
       </dl>
 
       <div className="mb-3 grid gap-2 rounded-xl border border-ocean-200 bg-white p-2 sm:grid-cols-[auto_minmax(0,1fr)]">
+        <label className="relative block sm:col-span-2">
+          <span className="sr-only">Buscar ocorrências</span>
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ocean-500"
+          />
+          <input
+            type="search"
+            value={searchInput}
+            maxLength={80}
+            onChange={(event) => setSearchInput(event.target.value)}
+            placeholder="Buscar por nº, praia, setor, posto, atendente, referência ou protocolo..."
+            className="min-h-9 w-full rounded-xl border border-ocean-200 bg-white pl-9 pr-3 text-xs font-medium text-ocean-950 placeholder:text-ocean-400"
+          />
+        </label>
         <div
           role="tablist"
           aria-label="Filtro das ocorrências"

@@ -4,6 +4,10 @@ export { RiskZonesManagementPage } from "@/features/beaches/pages/RiskZonesManag
 export { BeachSheet } from "@/features/beaches/components/BeachSheet";
 export { RiskZoneSheet } from "@/features/beaches/components/RiskZoneSheet";
 export { useNearbyBeaches } from "@/features/beaches/hooks/use-nearby-beaches";
+export {
+  useBeachSearch,
+  type BeachSearchState,
+} from "@/features/beaches/hooks/use-beach-search";
 export { useOccupancyCollector } from "@/features/beaches/hooks/use-occupancy-collector";
 export type {
   BeachesOutletContext,
@@ -45,6 +49,9 @@ export {
   type BeachSector,
   type BoundsTuple,
   type NearbyBeaches,
+  type PublicSearchHit,
+  type PublicSearchResponse,
+  type SearchResultKind,
   type RiskPersistence,
   type RiskType,
   type RiskZoneBeachOption,

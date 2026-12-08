@@ -27,6 +27,8 @@ export interface OccurrenceQuery {
   readonly to?: string;
   /** Localiza a ficha aberta pelo ack de um chamado do SOS. */
   readonly emergencyCallId?: string;
+  /** Busca tolerante por número, praia, setor, posto, atendente ou protocolo. */
+  readonly q?: string;
   readonly beforeOccurredAt?: string;
   readonly beforeNumber?: number;
 }
@@ -71,6 +73,7 @@ function queryString(query: OccurrenceQuery): string {
   if (query.ciospPending) params.set("ciospPending", "true");
   if (query.from) params.set("from", query.from);
   if (query.to) params.set("to", query.to);
+  if (query.q?.trim()) params.set("q", query.q.trim());
   if (query.emergencyCallId) {
     params.set("emergencyCallId", query.emergencyCallId);
   }

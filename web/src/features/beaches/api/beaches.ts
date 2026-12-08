@@ -11,6 +11,8 @@ import type {
   BeachPosition,
   BeachSector,
   NearbyBeaches,
+  PublicSearchHit,
+  PublicSearchResponse,
 } from "@/features/beaches/types";
 
 /** Raio da lista pública: até 30 km, conforme a regra da tela de praias. */
@@ -132,6 +134,29 @@ export async function fetchBeachMap(beachId: string): Promise<BeachMap> {
     geometry: response.geometry,
     sectors: response.sectors.map(toMapSector),
   };
+}
+
+export async function searchBeaches(
+  query: string,
+  position?: DevicePosition | null,
+  limit = 8,
+  signal?: AbortSignal,
+): Promise<readonly PublicSearchHit[]> {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+  const params = new URLSearchParams({
+    q: trimmed,
+    limit: String(limit),
+  });
+  if (position) {
+    params.set("lat", position.latitude.toFixed(5));
+    params.set("lon", position.longitude.toFixed(5));
+  }
+  const response = await apiRequest<PublicSearchResponse>(
+    `/api/v1/beaches/search?${params.toString()}`,
+    { signal },
+  );
+  return response.results;
 }
 
 export function beachErrorMessage(error: unknown): string {

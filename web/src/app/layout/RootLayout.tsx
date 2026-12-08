@@ -39,11 +39,16 @@ import {
   boundsTuple,
   sectorShapes,
   useBeachMap,
+  useBeachSearch,
   useNearbyBeaches,
   useOccupancyCollector,
   useRiskZones,
 } from "@/features/beaches";
-import type { Beach, BeachesOutletContext } from "@/features/beaches";
+import type {
+  Beach,
+  BeachesOutletContext,
+  PublicSearchHit,
+} from "@/features/beaches";
 import { SignalSheet, UnmappedSignalSheet, useSignals, useUnmappedAlerts } from "@/features/signals";
 import {
   StationSheet,
@@ -85,7 +90,11 @@ export interface HomeOutletContext
   extends BeachesOutletContext,
     StationsOutletContext {
   readonly query: string;
+  readonly searchResults: readonly PublicSearchHit[];
+  readonly searchLoading: boolean;
+  readonly searchFailed: boolean;
   readonly onSelectBeach: (beach: Beach) => void;
+  readonly onSelectSearchHit: (hit: PublicSearchHit) => void;
 }
 
 /** Camadas ligáveis do mapa público, só em memória (nada vai para storage). */
@@ -134,6 +143,7 @@ export function RootLayout() {
   // As praias vêm da importação do mapa após consentimento explícito na UI
   // (nunca por prompt automático no carregamento).
   const nearby = useNearbyBeaches({ autoLocate: false });
+  const beachSearch = useBeachSearch(searchQuery, nearby.lastCoords, isHome);
   useOccupancyCollector({
     enabled: nearby.locationConsent,
     coords: nearby.lastCoords,
@@ -333,6 +343,9 @@ export function RootLayout() {
   const outletContext = useMemo<HomeOutletContext>(
     () => ({
       query: searchQuery,
+      searchResults: beachSearch.results,
+      searchLoading: beachSearch.loading,
+      searchFailed: beachSearch.failed,
       beaches: nearby.beaches,
       status: nearby.status,
       position: nearby.position,
@@ -346,6 +359,20 @@ export function RootLayout() {
         setManualFocus(null);
         setSearchOpen(false);
         setSearchParams({ praia: beach.id }, { replace: true });
+      },
+      onSelectSearchHit: (hit) => {
+        setSelectedMarkerId(null);
+        setSelectedRiskZoneId(null);
+        setManualFocus(null);
+        setSearchOpen(false);
+        if (hit.kind === "SECTOR" && hit.sectorId) {
+          setSearchParams(
+            { praia: hit.beachId, setor: hit.sectorId },
+            { replace: true },
+          );
+        } else {
+          setSearchParams({ praia: hit.beachId }, { replace: true });
+        }
       },
       onSelectStation: (station) => {
         const markerId = `${STATION_PREFIX}${station.id}`;
@@ -373,6 +400,9 @@ export function RootLayout() {
     }),
     [
       searchQuery,
+      beachSearch.results,
+      beachSearch.loading,
+      beachSearch.failed,
       nearby.beaches,
       nearby.status,
       nearby.position,

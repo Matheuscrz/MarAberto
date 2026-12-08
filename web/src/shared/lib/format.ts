@@ -46,3 +46,13 @@ export function formatDistance(meters: number | null | undefined): string {
 export function formatOccupancy(percent: number): string {
   return `${Math.round(percent)}%`;
 }
+
+/** Normalizes text for accent-insensitive local filtering (NFKD/NFD + lowercase). */
+export function normalizeSearchText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replaceAll(/\p{M}+/gu, '')
+    .toLocaleLowerCase('pt-BR')
+    .trim()
+    .replaceAll(/\s+/g, ' ');
+}

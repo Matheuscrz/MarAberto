@@ -211,3 +211,25 @@ export interface RiskZoneBeachOption {
   readonly stateCode: string;
   readonly sectorCount: number;
 }
+
+export type SearchResultKind = "BEACH" | "SECTOR";
+
+export interface PublicSearchHit {
+  readonly kind: SearchResultKind;
+  readonly beachId: string;
+  readonly sectorId: string | null;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly beachKind: BeachKind;
+  readonly municipality: string;
+  readonly state: string;
+  readonly latitude: number;
+  readonly longitude: number;
+  readonly distanceMeters: number | null;
+  readonly score: number;
+}
+
+export interface PublicSearchResponse {
+  readonly query: string;
+  readonly results: readonly PublicSearchHit[];
+}
