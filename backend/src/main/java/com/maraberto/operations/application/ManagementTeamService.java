@@ -47,9 +47,9 @@ public class ManagementTeamService {
                        AS position_stale,
                    (s.last_seen_at >= NOW() - make_interval(secs => :leaseSeconds))
                        AS lease_alive,
-                   counters.occurrences_today,
-                   counters.field_attended_today,
-                   counters.ciosp_pending,
+                   today_counters.occurrences_today,
+                   today_counters.field_attended_today,
+                   ciosp_counter.ciosp_pending,
                    signals.signals_today
               FROM shift_sessions s
               LEFT JOIN lifeguard_posts p ON p.id = s.post_id
@@ -70,7 +70,8 @@ public class ManagementTeamService {
               LEFT JOIN LATERAL (
                   SELECT ab.id
                     FROM beaches ab
-                   WHERE p.beach_id IS NULL
+                   WHERE :unrestricted = FALSE
+                     AND p.beach_id IS NULL
                      AND sector.beach_id IS NULL
                      AND s.last_position IS NOT NULL
                      AND ab.active
@@ -79,17 +80,19 @@ public class ManagementTeamService {
                    LIMIT 1
               ) area ON TRUE
               LEFT JOIN LATERAL (
-                  SELECT COUNT(*) FILTER (
-                             WHERE o.occurred_at >= date_trunc('day', NOW())) AS occurrences_today,
-                         COUNT(*) FILTER (
-                             WHERE o.occurred_at >= date_trunc('day', NOW())
-                               AND o.origin = 'FIELD_ATTENDED') AS field_attended_today,
-                         COUNT(*) FILTER (
-                             WHERE o.ciosp_status = 'PENDING'
-                               AND o.status IN ('OPEN', 'IN_PROGRESS')) AS ciosp_pending
+                  SELECT COUNT(*) AS occurrences_today,
+                         COUNT(*) FILTER (WHERE o.origin = 'FIELD_ATTENDED') AS field_attended_today
                     FROM occurrences o
                    WHERE o.responder_id = s.user_id
-              ) counters ON TRUE
+                     AND o.occurred_at >= date_trunc('day', NOW())
+              ) today_counters ON TRUE
+              LEFT JOIN LATERAL (
+                  SELECT COUNT(*) AS ciosp_pending
+                    FROM occurrences o
+                   WHERE o.responder_id = s.user_id
+                     AND o.ciosp_status = 'PENDING'
+                     AND o.status IN ('OPEN', 'IN_PROGRESS')
+              ) ciosp_counter ON TRUE
               LEFT JOIN LATERAL (
                   SELECT COUNT(*) AS signals_today
                     FROM flag_updates f

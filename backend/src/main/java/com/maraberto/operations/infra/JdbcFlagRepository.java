@@ -127,17 +127,19 @@ public class JdbcFlagRepository {
         if (mediaIds == null || mediaIds.isEmpty()) {
             return;
         }
+        MapSqlParameterSource[] batch = new MapSqlParameterSource[mediaIds.size()];
         for (int index = 0; index < mediaIds.size(); index++) {
-            jdbc.update("""
-                            INSERT INTO flag_media (flag_id, media_id, display_order)
-                            VALUES (:flagId, :mediaId, :displayOrder)
-                            ON CONFLICT (flag_id, media_id) DO NOTHING
-                            """,
-                    new MapSqlParameterSource()
-                            .addValue("flagId", flagId)
-                            .addValue("mediaId", mediaIds.get(index))
-                            .addValue("displayOrder", index));
+            batch[index] = new MapSqlParameterSource()
+                    .addValue("flagId", flagId)
+                    .addValue("mediaId", mediaIds.get(index))
+                    .addValue("displayOrder", index);
         }
+        jdbc.batchUpdate("""
+                        INSERT INTO flag_media (flag_id, media_id, display_order)
+                        VALUES (:flagId, :mediaId, :displayOrder)
+                        ON CONFLICT (flag_id, media_id) DO NOTHING
+                        """,
+                batch);
     }
 
     public Optional<FlagResponse> findById(UUID id) {

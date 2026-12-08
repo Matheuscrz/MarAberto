@@ -52,6 +52,7 @@ class RiskZoneVisibilityIntegrationTests extends PostgisIntegrationTest {
     void clean() {
         jdbcTemplate.update("DELETE FROM critical_zones WHERE beach_id = ?", beachId);
         jdbcTemplate.update("DELETE FROM beaches WHERE id = ?", beachId);
+        jdbcTemplate.execute("REFRESH MATERIALIZED VIEW public_risk_zones_mv");
     }
 
     @Test
@@ -126,5 +127,6 @@ class RiskZoneVisibilityIntegrationTests extends PostgisIntegrationTest {
                         validFrom == null ? "NOW() - INTERVAL '1 day'" : validFrom,
                         validUntil == null ? "NULL" : validUntil),
                 beachId, name, riskType, persistence, POLYGON);
+        jdbcTemplate.execute("REFRESH MATERIALIZED VIEW public_risk_zones_mv");
     }
 }

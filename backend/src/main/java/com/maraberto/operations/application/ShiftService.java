@@ -49,31 +49,18 @@ public class ShiftService {
      * qualquer aviso na tela.
      */
     private static final String TARGETS_SQL = """
-            SELECT p.id,
-                   'POST' AS kind,
-                   p.name,
-                   b.name AS beach_name,
-                   ST_Y(p.location::geometry) AS latitude,
-                   ST_X(p.location::geometry) AS longitude,
-                   p.position_updated_at,
-                   p.position_accuracy_m,
-                   p.coverage_radius_m
-            FROM lifeguard_posts p
-            JOIN beaches b ON b.id = p.beach_id
-            WHERE p.active
-            UNION ALL
-            SELECT m.id,
-                   'MOBILE_BASE' AS kind,
-                   m.name,
-                   NULL AS beach_name,
-                   ST_Y(m.location::geometry) AS latitude,
-                   ST_X(m.location::geometry) AS longitude,
-                   m.position_updated_at,
-                   m.position_accuracy_m,
-                   m.coverage_radius_m
-            FROM mobile_bases m
-            WHERE m.active
-            ORDER BY kind, name
+            SELECT id,
+                   CASE WHEN kind = 'FIXED' THEN 'POST' ELSE 'MOBILE_BASE' END AS kind,
+                   name,
+                   beach_name,
+                   ST_Y(location::geometry) AS latitude,
+                   ST_X(location::geometry) AS longitude,
+                   position_updated_at,
+                   position_accuracy_m,
+                   coverage_radius_m
+              FROM station_catalog
+             WHERE active
+             ORDER BY kind, name
             """;
 
     private final ShiftSessionRepository shiftSessions;
@@ -190,9 +177,11 @@ public class ShiftService {
      */
     @Transactional
     public Instant heartbeat(UUID userId) {
-        ShiftSession shift = requireCurrent(userId);
         Instant now = Instant.now();
-        shift.touch(now);
+        int updated = shiftSessions.touchActiveShift(userId, now, now.minus(idleTimeout));
+        if (updated == 0) {
+            throw new ShiftNotFoundException();
+        }
         return now;
     }
 

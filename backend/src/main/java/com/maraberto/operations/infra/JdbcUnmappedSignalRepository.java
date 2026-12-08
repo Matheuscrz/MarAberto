@@ -113,17 +113,19 @@ public class JdbcUnmappedSignalRepository {
         if (mediaIds == null || mediaIds.isEmpty()) {
             return;
         }
+        MapSqlParameterSource[] batch = new MapSqlParameterSource[mediaIds.size()];
         for (int index = 0; index < mediaIds.size(); index++) {
-            jdbc.update("""
-                            INSERT INTO unmapped_signal_media (signal_id, media_id, display_order)
-                            VALUES (:signalId, :mediaId, :displayOrder)
-                            ON CONFLICT (signal_id, media_id) DO NOTHING
-                            """,
-                    new MapSqlParameterSource()
-                            .addValue("signalId", signalId)
-                            .addValue("mediaId", mediaIds.get(index))
-                            .addValue("displayOrder", index));
+            batch[index] = new MapSqlParameterSource()
+                    .addValue("signalId", signalId)
+                    .addValue("mediaId", mediaIds.get(index))
+                    .addValue("displayOrder", index);
         }
+        jdbc.batchUpdate("""
+                        INSERT INTO unmapped_signal_media (signal_id, media_id, display_order)
+                        VALUES (:signalId, :mediaId, :displayOrder)
+                        ON CONFLICT (signal_id, media_id) DO NOTHING
+                        """,
+                batch);
     }
 
     private static final String SCOPE_SQL = """

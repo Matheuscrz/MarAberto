@@ -594,17 +594,19 @@ public class StationService {
         }
         String table = kind == StationKind.FIXED ? "lifeguard_post_media" : "mobile_base_media";
         String column = kind == StationKind.FIXED ? "post_id" : "base_id";
+        MapSqlParameterSource[] batch = new MapSqlParameterSource[mediaIds.size()];
         for (int index = 0; index < mediaIds.size(); index++) {
-            jdbc.update("""
-                            INSERT INTO %s (%s, media_id, display_order)
-                            VALUES (:stationId, :mediaId, :displayOrder)
-                            ON CONFLICT (%s, media_id) DO NOTHING
-                            """.formatted(table, column, column),
-                    new MapSqlParameterSource()
-                            .addValue("stationId", stationId)
-                            .addValue("mediaId", mediaIds.get(index))
-                            .addValue("displayOrder", index));
+            batch[index] = new MapSqlParameterSource()
+                    .addValue("stationId", stationId)
+                    .addValue("mediaId", mediaIds.get(index))
+                    .addValue("displayOrder", index);
         }
+        jdbc.batchUpdate("""
+                        INSERT INTO %s (%s, media_id, display_order)
+                        VALUES (:stationId, :mediaId, :displayOrder)
+                        ON CONFLICT (%s, media_id) DO NOTHING
+                        """.formatted(table, column, column),
+                batch);
     }
 
     private List<UUID> validatedMediaIds(UUID userId, List<UUID> requested) {
