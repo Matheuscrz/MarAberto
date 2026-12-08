@@ -2,9 +2,16 @@
 # Todas as credenciais e segredos são obrigatórios via `.env` (sem defaults).
 # Uso: docker compose -f docker-compose.prod.yml up -d --build
 name: maraberto-prod
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 
 services:
   backend:
+    logging: *default-logging
     build:
       context: ./backend
       dockerfile: Dockerfile

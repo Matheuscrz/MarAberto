@@ -1,0 +1,74 @@
+// Coleta logs JSON dos containers MarAberto via Docker socket e envia ao Loki.
+// Nunca promove traceId, correlationId ou callId para labels (apenas structured metadata).
+
+discovery.docker "maraberto" {
+  host = "unix:///var/run/docker.sock"
+  refresh_interval = "10s"
+}
+
+discovery.relabel "maraberto_containers" {
+  targets = discovery.docker.maraberto.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/?(maraberto-.*)"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/?(.*)"
+    target_label  = "container"
+  }
+}
+
+loki.source.docker "maraberto_logs" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.maraberto_containers.output
+  forward_to = [loki.process.json_pipeline.receiver]
+}
+
+loki.process "json_pipeline" {
+  stage.json {
+    expressions = {
+      level         = "level",
+      category      = "category",
+      service       = "service",
+      env           = "env",
+      traceId       = "traceId",
+      correlationId = "correlationId",
+      callId        = "callId",
+      dispatchId    = "dispatchId",
+      stage         = "stage",
+      outcome       = "outcome",
+    }
+  }
+
+  stage.labels {
+    values = {
+      level    = "",
+      category = "",
+      service  = "",
+      env      = "",
+    }
+  }
+
+  stage.structured_metadata {
+    values = {
+      traceId       = "",
+      correlationId = "",
+      callId        = "",
+      dispatchId    = "",
+      stage         = "",
+      outcome       = "",
+    }
+  }
+
+  forward_to = [loki.write.local_loki.receiver]
+}
+
+loki.write "local_loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

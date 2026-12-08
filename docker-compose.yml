@@ -1,9 +1,16 @@
 # Stack local de desenvolvimento do MarAberto (perfil de desenvolvimento).
 # CR11: use `cp .env.example .env` para ajustar credenciais sem versionar segredos.
 name: maraberto
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 
 services:
   backend:
+    logging: *default-logging
     build:
       context: ./backend
       dockerfile: Dockerfile

@@ -1,0 +1,29 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - alertmanager:9093
+
+rule_files:
+  - /etc/prometheus/rules/sos-rnf10.yml
+  - /etc/prometheus/rules/platform.yml
+
+scrape_configs:
+  - job_name: maraberto-backend
+    metrics_path: /actuator/prometheus
+    scrape_interval: 15s
+    scrape_timeout: 5s
+    static_configs:
+      - targets:
+          - backend:8080
+        labels:
+          service: maraberto-backend
+
+  - job_name: prometheus
+    static_configs:
+      - targets:
+          - localhost:9090

@@ -1,0 +1,94 @@
+{
+  "uid": "maraberto-sos-rnf10",
+  "title": "MarAberto — SOS RNF01 / RNF10",
+  "tags": ["maraberto", "sos", "rnf10"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "SOS sem ACK agora",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "max(sos_unacked_current)" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Conexões WebSocket ativas",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum(ws_connections_current)" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "SOS abertos (1 h)",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum(increase(sos_opened_total[1h]))" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Último sucesso da sonda (idade s)",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "time() - max(synthetic_sos_probe_last_success_timestamp_seconds)" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Latência de notificação SOS (p50 / p95 / p99)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        { "refId": "A", "legendFormat": "p50", "expr": "histogram_quantile(0.50, sum by (le) (rate(sos_time_to_notify_seconds_bucket[5m])))" },
+        { "refId": "B", "legendFormat": "p95 (meta < 3 s)", "expr": "histogram_quantile(0.95, sum by (le) (rate(sos_time_to_notify_seconds_bucket[5m])))" },
+        { "refId": "C", "legendFormat": "p99", "expr": "histogram_quantile(0.99, sum by (le) (rate(sos_time_to_notify_seconds_bucket[5m])))" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Latência até ACK (p50 / p95 / p99)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        { "refId": "A", "legendFormat": "p50", "expr": "histogram_quantile(0.50, sum by (le) (rate(sos_time_to_ack_seconds_bucket[5m])))" },
+        { "refId": "B", "legendFormat": "p95", "expr": "histogram_quantile(0.95, sum by (le) (rate(sos_time_to_ack_seconds_bucket[5m])))" },
+        { "refId": "C", "legendFormat": "p99", "expr": "histogram_quantile(0.99, sum by (le) (rate(sos_time_to_ack_seconds_bucket[5m])))" }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Despachos por rodada e escalonamentos",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "legendFormat": "despacho round {{round}}", "expr": "sum by (round) (increase(sos_dispatches_by_round_total[5m]))" },
+        { "refId": "B", "legendFormat": "escalonamento round {{round}}", "expr": "sum by (round) (increase(sos_escalation_opened_total[5m]))" }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Falhas (sem destinatário, escalonamento, push, sonda)",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "legendFormat": "sem destinatário", "expr": "sum(increase(sos_dispatch_without_recipient_total[5m]))" },
+        { "refId": "B", "legendFormat": "escalonamento ({{reason}})", "expr": "sum by (reason) (increase(sos_escalation_failures_total[5m]))" },
+        { "refId": "C", "legendFormat": "push ({{channel}})", "expr": "sum by (channel) (increase(push_delivery_failures_total[5m]))" },
+        { "refId": "D", "legendFormat": "sonda ({{reason}})", "expr": "sum by (reason) (increase(synthetic_sos_probe_failures_total[5m]))" }
+      ]
+    }
+  ]
+}
