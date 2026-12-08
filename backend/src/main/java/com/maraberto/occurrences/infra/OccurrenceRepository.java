@@ -83,6 +83,7 @@ public class OccurrenceRepository {
                     LIMIT 1
                 ) area ON TRUE
                 WHERE c.acknowledged_at IS NOT NULL
+                  AND c.synthetic = FALSE
                   AND c.status IN ('ACKNOWLEDGED', 'EN_ROUTE', 'ON_SCENE')
                   AND NOT EXISTS (
                       SELECT 1 FROM occurrences o WHERE o.emergency_call_id = c.id
