@@ -47,6 +47,8 @@ export interface UseOccurrencesOptions {
   readonly from?: string;
   /** Fim do período do fato (ISO-8601, exclusivo). */
   readonly to?: string;
+  /** Busca tolerante por número, praia, setor, posto, atendente ou protocolo. */
+  readonly q?: string;
   /** Tamanho da primeira página e das seguintes; o servidor limita a 100. */
   readonly pageSize?: number;
 }
@@ -67,6 +69,7 @@ export function useOccurrences(
   const ciospPending = options.ciospPending ?? false;
   const from = options.from;
   const to = options.to;
+  const q = options.q;
   const pageSize = options.pageSize ?? PAGE_SIZE;
   const [occurrences, setOccurrences] =
     useState<readonly Occurrence[]>(EMPTY);
@@ -104,6 +107,7 @@ export function useOccurrences(
           ciospPending,
           from,
           to,
+          q,
         });
         if (cancelled) return;
         if (paged.current) {
@@ -148,7 +152,7 @@ export function useOccurrences(
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onVisible);
     };
-  }, [attempt, active, closed, ciospPending, from, pageSize, to]);
+  }, [attempt, active, closed, ciospPending, from, pageSize, q, to]);
 
   const reload = useCallback(() => {
     setStatus("loading");
@@ -168,6 +172,7 @@ export function useOccurrences(
           ciospPending,
           from,
           to,
+          q,
           beforeOccurredAt: cursor.occurredAt,
           beforeNumber: cursor.number,
         });
@@ -189,7 +194,7 @@ export function useOccurrences(
       }
     };
     void run();
-  }, [cursor, loadingMore, active, closed, ciospPending, from, to, pageSize]);
+  }, [cursor, loadingMore, active, closed, ciospPending, from, to, q, pageSize]);
 
   return {
     occurrences,

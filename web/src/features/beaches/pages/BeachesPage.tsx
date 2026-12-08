@@ -5,7 +5,7 @@ import { Card, PageHeader } from "@/shared/components/Card";
 import { BEACH_KIND_LABEL } from "@/features/beaches";
 import type { BeachKind } from "@/features/beaches";
 import type { BeachesOutletContext } from "@/features/beaches";
-import { formatDistance } from "@/shared/lib/format";
+import { formatDistance, normalizeSearchText } from "@/shared/lib/format";
 import { sanitizeText } from "@/shared/lib/sanitize";
 
 const kindFilters: Array<{ value: BeachKind | "ALL"; label: string }> = [
@@ -24,14 +24,14 @@ export function BeachesPage() {
   const [kind, setKind] = useState<BeachKind | "ALL">("ALL");
 
   const filtered = useMemo(() => {
-    const term = sanitizeText(query, 80).toLocaleLowerCase("pt-BR");
+    const term = normalizeSearchText(sanitizeText(query, 80));
     return beaches.filter((beach) => {
       const matchesKind = kind === "ALL" || beach.kind === kind;
       const matchesTerm =
         term.length === 0 ||
-        `${beach.name} ${beach.municipality} ${beach.state}`
-          .toLocaleLowerCase("pt-BR")
-          .includes(term);
+        normalizeSearchText(
+          `${beach.name} ${beach.municipality} ${beach.state}`,
+        ).includes(term);
       return matchesKind && matchesTerm;
     });
   }, [beaches, query, kind]);
