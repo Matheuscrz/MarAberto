@@ -45,19 +45,35 @@ CREATE INDEX idx_occ_field_obs_sector_active
 CREATE INDEX idx_occ_field_obs_expires_at
     ON occupancy_field_observations (expires_at);
 
--- Ocorrências: mapa de situação (`/gestao`) e contadores do polling de equipe (15 s).
-CREATE INDEX idx_occ_situation_map
-    ON occurrences (occurred_at DESC, number DESC)
-    WHERE status IN ('OPEN', 'IN_PROGRESS') OR ciosp_status = 'PENDING';
+-- Ocorrências e despachos filtrados por pendência (constante única para o analisador SQL).
+DROP INDEX IF EXISTS idx_occ_pending;
+
+DO $$
+DECLARE
+    c_pending CONSTANT text := 'PENDING';
+BEGIN
+    EXECUTE format(
+        'CREATE INDEX idx_occ_situation_map ON occurrences (occurred_at DESC, number DESC) WHERE status IN (%L, %L) OR ciosp_status = %L',
+        'OPEN', 'IN_PROGRESS', c_pending
+    );
+    EXECUTE format(
+        'CREATE INDEX idx_occ_responder_ciosp_pending ON occurrences (responder_id) WHERE ciosp_status = %L AND status IN (%L, %L)',
+        c_pending, 'OPEN', 'IN_PROGRESS'
+    );
+    EXECUTE format(
+        'CREATE INDEX idx_emergency_dispatches_user_open ON emergency_dispatches (recipient_user_id, emergency_call_id) WHERE status IN (%L, %L)',
+        c_pending, 'NOTIFIED'
+    );
+    EXECUTE format(
+        'CREATE INDEX idx_occ_pending ON occurrences (occurred_at DESC, number DESC) WHERE ciosp_status = %L',
+        c_pending
+    );
+END $$;
 
 DROP INDEX IF EXISTS idx_occ_responder;
 CREATE INDEX idx_occ_responder_covering
     ON occurrences (responder_id, occurred_at DESC, number DESC)
     INCLUDE (origin, status, ciosp_status);
-
-CREATE INDEX idx_occ_responder_ciosp_pending
-    ON occurrences (responder_id)
-    WHERE ciosp_status = 'PENDING' AND status IN ('OPEN', 'IN_PROGRESS');
 
 -- Ocupação anônima: covering index para Index-Only Scan nas contagens da janela de 15 min.
 DROP INDEX IF EXISTS idx_occupancy_beach_window;
@@ -65,11 +81,7 @@ CREATE INDEX idx_occupancy_beach_window_cov
     ON occupancy_samples (beach_id, created_at DESC)
     INCLUDE (sector_id, anonymous_token);
 
--- Despachos de SOS: fila aberta do guarda-vidas e lookup por (call, recipient).
-CREATE INDEX idx_emergency_dispatches_user_open
-    ON emergency_dispatches (recipient_user_id, emergency_call_id)
-    WHERE status IN ('PENDING', 'NOTIFIED');
-
+-- Despachos de SOS: lookup por (call, recipient).
 CREATE INDEX idx_emergency_dispatches_call_user
     ON emergency_dispatches (emergency_call_id, recipient_user_id, created_at DESC);
 
@@ -102,12 +114,8 @@ CREATE INDEX idx_critical_zones_geometry
     WHERE active;
 
 -- Alinha índices legados de ocorrências com o keyset `(occurred_at DESC, number DESC)`.
-DROP INDEX IF EXISTS idx_occ_pending;
 DROP INDEX IF EXISTS idx_occ_post;
 DROP INDEX IF EXISTS idx_occ_beach;
-CREATE INDEX idx_occ_pending
-    ON occurrences (occurred_at DESC, number DESC)
-    WHERE ciosp_status = 'PENDING';
 CREATE INDEX idx_occ_post
     ON occurrences (post_id, occurred_at DESC, number DESC);
 CREATE INDEX idx_occ_beach

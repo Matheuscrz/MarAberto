@@ -112,7 +112,7 @@ function handleStompFrame(msg, socket, subscribeFrame, token) {
   }
 }
 
-export default function () {
+export default function runSyntheticProbe() {
   const token = login();
   if (!token) {
     sleep(5);
