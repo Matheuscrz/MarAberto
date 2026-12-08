@@ -201,6 +201,7 @@ Aguarde os healthchecks ficarem saudáveis (`docker compose ps`):
 - **Aplicação Web / PWA (Nginx não-root):** `http://localhost` (ou `http://<IP-DO-SERVIDOR>`)
 - **API Backend:** `http://localhost:8080` (exposta pelo proxy do Nginx em `/api` e `/ws`)
 - **Healthcheck:** `http://localhost:8080/actuator/health`
+- **Observabilidade local (opcional):** consulte [`deploy/observability/README.md`](deploy/observability/README.md) para subir Prometheus, Alertmanager, Loki, Alloy e Grafana, e [`deploy/runbooks/observabilidade.md`](deploy/runbooks/observabilidade.md) para triagem por `correlationId`.
 - **Swagger/OpenAPI (desligado por padrão; habilite com `SPRINGDOC_API_DOCS_ENABLED=true SPRINGDOC_SWAGGER_UI_ENABLED=true` ou perfil `dev`/`local`):** `http://localhost:8080/swagger-ui/index.html`
 
 Para parar os containers preservando o banco e as mídias:

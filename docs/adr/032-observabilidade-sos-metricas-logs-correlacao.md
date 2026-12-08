@@ -1,0 +1,22 @@
+# ADR-032: Observabilidade do SOS — métricas, logs estruturados e correlação ponta a ponta
+
+- **Status:** Aceito (2026-12-08). Plano de execução em [`docs/plan/observabilidade-sos-48.md`](../plan/observabilidade-sos-48.md).
+- **Contexto:** O RNF10 exige logs estruturados, métricas, tracing, dashboards e alertas; o RNF01 exige p95 < 3 s do toque ao alerta visual. O código já tem Outbox transacional, RabbitMQ com DLQ, STOMP e push, mas **não expõe métricas de negócio**, não propaga o `traceId` para fora da requisição HTTP e não separa/retém logs. O `/actuator/**` exige `ADMIN`, o que impede o scrape do Prometheus, e o Docker sem rotação de log pode crescer sem limite.
+- **Decisão:**
+  1. **Métricas com Micrometer + Prometheus.** Adicionar `micrometer-registry-prometheus`, expor `/actuator/prometheus` e instrumentar o caminho crítico do SOS (`sos_opened_total`, `sos_time_to_notify_seconds`, `sos_time_to_ack_seconds`, `sos_unacked_current`, `sos_dispatches_by_round_total`, `sos_dispatch_without_recipient_total`, `sos_escalation_*`, `outbox_incomplete_events`, `amqp_dlq_depth`, `ws_connections_current`, `push_delivery_failures_total`).
+  2. **Correlação em dois níveis.** `traceId` identifica cada requisição HTTP ou execução de job (compatível com `audit_log.trace_id`); `correlationId` identifica a operação de negócio. No SOS, o `correlationId` é o `traceId` da abertura, persistido em `emergency_calls` e `emergency_outbox_events`, enviado como propriedade AMQP e reaplicado no MDC do consumidor, do ACK, do encerramento e do escalonamento. `callId`, `dispatchId` e `outboxEventId` também entram no log.
+  3. **Logs JSON com canais separados.** Usar `logstash-logback-encoder 8.1` (Logback 1.5 + Jackson 2.17; o 9.x usa Jackson 3 e não serve ao Boot 3.3), com canais `app`, `audit`, `security` e `sos`, `AsyncAppender` e rotação por tamanho/tempo. O `audit_log` append-only continua sendo a fonte da verdade da auditoria; o arquivo é apoio operacional.
+  4. **Retenção em camadas.** Logs de aplicação e SOS: 14 dias. Logs de auditoria e segurança: 30 dias. O Docker usa `json-file` com `max-size`/`max-file`; o Loki tem retenção configurável e o Prometheus, retenção própria. Nada de `DEBUG` em produção, payloads, PII ou coordenadas em log.
+  5. **Sonda sintética isolada.** Um chamado `synthetic=true` é criado com destinatários de probe explicitamente configurados, sem escalonamento para operadores reais, excluído do console, dos gauges de negócio e da abertura de ocorrências. O cliente de probe (k6) recebe o frame STOMP e faz o ACK; a sonda mede abertura → outbox → RabbitMQ → STOMP/Push → ACK.
+  6. **Exposição simples do Prometheus.** O endpoint fica na porta 8080, liberado sem JWT apenas em `/actuator/prometheus`, com o Nginx proibido de projetar `/actuator` e o backend de produção sem porta publicada. A opção de management port separada (`9090`) fica documentada como endurecimento futuro, mas não é necessária para o perfil atual.
+  7. **Coletor do Loki.** Grafana Alloy (`loki.source.docker` + pipeline JSON), por ser o coletor suportado; Promtail está em fim de vida. Labels apenas de baixa cardinalidade (`service`, `env`, `level`, `category`); `traceId`/`correlationId`/`callId` vão como metadata estruturada, nunca como label.
+- **Consequências:**
+  - **Ganho:** RNF10 auditável, RNF01 medido de ponta a ponta, investigação de um SOS por um único `correlationId`, alertas para outbox parada, escalonamento sem coordenador e sonda falhando.
+  - **Custo:** mais uma dependência de logging, configuração de deploy e disciplina de instrumentação. A cardinalidade de metrics e o volume de logs exigem revisão contínua.
+  - **Limite conhecido:** o `sos_time_to_notify_seconds` mede até a confirmação de publicação no broker/entrega STOMP, não até o pixel na tela. A confirmação visual é responsabilidade do cliente de probe.
+- **Alternativas consideradas:**
+  - **OpenTelemetry completo:** melhor tracing distribuído, mas adiciona agente/coletor e complexidade desproporcional ao perfil mínimo. Fica para quando houver múltiplos serviços.
+  - **Encoder JSON próprio:** evitaria a dependência, mas reimplementaria formatação, MDC e stack trace com risco maior que o ganho.
+  - **Management port 9090:** mais rígido, porém muda `HEALTHCHECK` e probes; a exposição atual já é protegida pela rede e pelo Nginx.
+  - **Promtail:** familiar, mas EOL; Alloy é o caminho suportado.
+- **Referências:** `docs/Requirements.md` (RNF01, RNF10), `docs/Architecture.md` §14, `deploy/observability/`, `perf/k6/synthetic-probe.js`.

@@ -11,7 +11,7 @@
 
 ## Stack e Arquitetura
 
-- **Backend (`backend/`)**: Java 21, Spring Boot 3.3.13, **Spring Modulith 1.2.13** (ADR-011), Virtual Threads, Gradle, PostgreSQL 16 + PostGIS, Flyway (`ddl-auto: validate`, **próxima migration: `V38`**), Redis (opcional no boot, nunca fonte da verdade), RabbitMQ (opcional), S3 (Garage).
+- **Backend (`backend/`)**: Java 21, Spring Boot 3.3.13, **Spring Modulith 1.2.13** (ADR-011), Virtual Threads, Gradle, PostgreSQL 16 + PostGIS, Flyway (`ddl-auto: validate`, **próxima migration: `V39`**), Redis (opcional no boot, nunca fonte da verdade), RabbitMQ (opcional), S3 (Garage).
   - **Módulos (`com.maraberto.*`)**: `identity`, `region`, `beaches`, `operations`, `emergency`, `occurrences`, `safety`, `tides` (inativo), `content`, `occupancy`, `media`, `realtime`, `audit`, `analytics`, `shared`.
   - **Fronteira estrita**: Módulos importam apenas pacotes `api/` públicos de outros módulos (`ModularityTests`).
 - **Frontend (`web/`)**: Vite 8, React 19, TypeScript 6, Tailwind 4, MapLibre GL + PMTiles, STOMP/WebSocket.
@@ -57,6 +57,13 @@
 | **15** | ✅ Containers endurecidos (`nginx-unprivileged`, `HEALTHCHECK`, `limit_req`, HSTS), CI frontend, RNF18, ADR-030 (JWT HS256), testes k6 (`perf/k6/`) e docs (`backend/ARCHITECTURE.md`, `web/ARCHITECTURE.md`) | — |
 | **v1.1.0** | ✅ App Flutter nativo (`mobile/`, ADR-031), descomissionamento do Capacitor, auditoria de segurança/performance pós-v1.1.0 (Boot 3.3.13, `V34`/`V35`, idempotência HTTP) | `V30`–`V35` |
 | **v1.2.0** | 🚧 SOS rápido (<= 3 s) + feedback/refinamento via `clientRequestId` (ADR-001), precisão GPS na seleção, Foreground Service de plantão Android + iOS background, recalibração de ocupação com observação de campo (`V36`), pausa de polling em background e `FLAG_SECURE` | `V36` |
+
+## Observabilidade (plano ativo)
+
+- **Plano:** `docs/plan/observabilidade-sos-48.md`; **decisão:** ADR-032 (`docs/adr/032-observabilidade-sos-metricas-logs-correlacao.md`).
+- `traceId` identifica cada requisição/job; `correlationId` identifica a operação do SOS e é propagado da abertura até o ACK (outbox → RabbitMQ → STOMP/Push).
+- Logs JSON em canais `app`, `audit`, `security` e `sos`; métricas Micrometer/Prometheus. Retenção: **14 dias** para app/SOS e **30 dias** para auditoria/segurança.
+- `/actuator/prometheus` é liberado sem JWT, mas o Nginx nunca projeta `/actuator`; a exposição é apenas pela rede interna. Porta de management separada é endurecimento futuro, não padrão.
 
 ## Onde Consultar Detalhes
 

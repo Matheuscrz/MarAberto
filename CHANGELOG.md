@@ -6,6 +6,14 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ## [Unreleased]
 
+### Adicionado
+- **Observabilidade do SOS (RNF10 / ADR-032):**
+  - Correlação ponta a ponta com `traceId` e `correlationId` (`V38`, `CorrelationContext`, `TraceIdFilter`, outbox, propriedades AMQP, consumidores STOMP/Push, escalonamento e ACK).
+  - Métricas Micrometer/Prometheus (`sos_opened_total`, `sos_time_to_notify_seconds`, `sos_time_to_ack_seconds`, `sos_unacked_current`, `outbox_incomplete_events`, `sos_escalation_failures_total`, `amqp_dlq_depth`, `ws_connections_current`, `push_delivery_failures_total`).
+  - Logs estruturados em JSON (`logstash-logback-encoder:8.1` + `logback-spring.xml`) separados nos canais `app`, `audit`, `security` e `sos`, com rotação, `AsyncAppender` e limites de disco no Docker.
+  - Sonda sintética isolada (`SyntheticSosProbe`, `SyntheticSosProbeCleanupJob`, `perf/k6/synthetic-probe.js`) excluída de ocorrências, escalonamento, console e métricas de negócio.
+  - Stack de exemplo Prometheus, Alertmanager, Loki, Grafana Alloy e Grafana com regras de alerta da RNF10 e dashboards em `deploy/observability/`, além do runbook `deploy/runbooks/observabilidade.md`.
+
 ## [1.1.0] - 2026-12-02
 
 ### Adicionado

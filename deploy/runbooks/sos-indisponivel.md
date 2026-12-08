@@ -9,7 +9,7 @@ Objetivo: diagnosticar e restabelecer o fluxo de SOS (criação, outbox, WebSock
    docker compose -f docker-compose.prod.yml ps
    curl -fsS http://localhost:8080/healthz
    ```
-2. Verifique logs recentes do backend buscando erros de banco, outbox ou broker:
+2. Verifique logs recentes do backend buscando erros de banco, outbox ou broker (ou filtre pelo `correlationId` no Loki conforme `deploy/runbooks/observabilidade.md`):
    ```bash
    docker compose -f docker-compose.prod.yml logs --tail=200 backend
    ```

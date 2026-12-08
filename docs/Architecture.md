@@ -1537,42 +1537,51 @@ Decisão completa em [ADR-012](adr/012-protecao-de-dados-sensiveis-e-sanitizacao
 
 ## 14. Observabilidade
 
-**Stack:** OpenTelemetry (traces e métricas) → Prometheus; logs estruturados (JSON) → Loki; dashboards e alertas no Grafana. No perfil mínimo, versão enxuta (Prometheus + Grafana + logs em arquivo rotacionado).
+> **Plano de implementação:** [`docs/plan/observabilidade-sos-48.md`](plan/observabilidade-sos-48.md) · **Decisão:** [ADR-032](adr/032-observabilidade-sos-metricas-logs-correlacao.md).
+
+**Stack implementada (ADR-032):** Micrometer + Prometheus (`/actuator/prometheus` na rede interna, sem proxy no Nginx); logs estruturados JSON via `logstash-logback-encoder` com canais `app`, `audit`, `security` e `sos` (`AsyncAppender` + rotação e retenção de 14/30 dias) coletados pelo **Grafana Alloy** para o **Loki** com `traceId` e `correlationId` como *structured metadata*; dashboards e alertas RNF10 no **Grafana** e **Alertmanager** (`deploy/observability/`).
 
 ### Métricas de negócio e de SLO
 
 | Métrica                            | Tipo      | Uso                      |
 | ---------------------------------- | --------- | ------------------------ |
-| `sos_created_total`                | counter   | Volume.                  |
+| `sos_opened_total`                 | counter   | Volume de chamados reais. |
 | `sos_time_to_notify_seconds`       | histogram | **RNF01** (p95 < 3 s).   |
 | `sos_time_to_ack_seconds`          | histogram | Eficiência operacional.  |
-| `sos_unacked_current`              | gauge     | Alerta imediato.         |
-| `sos_dispatches_by_round_total`    | counter   | Escalonamento (round 2). |
-| `sos_dispatch_without_recipient_total` | counter | Fallback KNN/coordenação. |
+| `sos_unacked_current`              | gauge     | Alerta imediato (`max()`). |
+| `sos_dispatches_by_round_total`    | counter   | Despachos por rodada.    |
+| `sos_dispatch_without_recipient_total` | counter | Chamado sem destinatário. |
+| `sos_escalation_opened_total`      | counter   | Abertura de anéis de escalonamento. |
+| `sos_escalation_failures_total`    | counter   | Falhas de escalonamento (`reason`). |
 | `amqp_dlq_depth{queue}`            | gauge     | Perfil `rabbit`: mensagem parada. |
-| `outbox_incomplete_events`         | gauge     | Saúde do Outbox.         |
-| `ws_connections_current`           | gauge     | Operacionais conectados. |
-| `push_delivery_failures_total`     | counter   | Canal de push.           |
-| `tide_days_ahead`                  | gauge     | RNF03.                   |
-| `cache_hit_ratio` (Nginx/Redis)    | gauge     | RNF08.                   |
-| `flag_staleness_seconds` por praia | gauge     | RN01.                    |
+| `sos_amqp_retry_total{queue}`      | counter   | Retries AMQP.            |
+| `sos_amqp_dlq_total{queue}`        | counter   | Envios para DLQ AMQP.    |
+| `outbox_incomplete_events`         | gauge     | Saúde da Outbox (`emergency` e `identity`). |
+| `outbox_oldest_pending_age_seconds`| gauge     | Idade do pendente mais antigo. |
+| `ws_connections_current`           | gauge     | Operacionais conectados (`sum()`). |
+| `push_delivery_failures_total`     | counter   | Canal de push (`channel`). |
+| `synthetic_sos_probe_duration_seconds` | histogram | Latência da sonda sintética. |
+| `synthetic_sos_probe_last_success_timestamp_seconds` | gauge | Último sucesso da sonda. |
+| `synthetic_sos_probe_failures_total` | counter | Falhas da sonda (`reason`). |
 
 ### Alertas
 
 | Alerta                            | Condição                                    | Severidade                       |
 | --------------------------------- | ------------------------------------------- | -------------------------------- |
-| SOS sem reconhecimento            | `sos_unacked_current > 0` por > 20 s        | **Crítico** (aciona coordenação) |
-| Outbox travado                    | `outbox_incomplete_events > 0` por > 60 s   | Crítico                          |
-| Sonda sintética falhou            | canário de SOS não chegou ao console em 5 s | Crítico                          |
-| SOS sem destinatário              | `sos_dispatch_without_recipient_total` > 0  | Crítico (verificar plantões)     |
-| DLQ com mensagem (perfil `rabbit`) | `amqp_dlq_depth > 0` por > 5 min            | Alto                             |
-| Maré desatualizada                | `tide_days_ahead < 2`                       | Alto                             |
-| 5xx elevado / latência p95 alta   | limiares por rota                           | Alto                             |
-| Disco, memória, conexões do banco | limiares                                    | Médio                            |
+| `SosUnacked`                      | `max_over_time(sos_unacked_current[20s]) > 0` por 20 s | **Crítico** (aciona coordenação) |
+| `OutboxBacklog`                   | `outbox_incomplete_events{status="pending"} > 0` por 60 s | Crítico                       |
+| `OutboxFailed`                    | `outbox_incomplete_events{status="failed"} > 0` por 5 min | Crítico                       |
+| `SyntheticProbeStale`             | `time() - max(synthetic_sos_probe_last_success_timestamp_seconds) > 300` | Crítico            |
+| `SosWithoutRecipient`             | `sos_dispatch_without_recipient_total > 0`  | Crítico (verificar plantões)     |
+| `SosEscalationFailure`            | `sos_escalation_failures_total > 0`         | Crítico                          |
+| `SosNotifyP95`                    | p95 `sos_time_to_notify_seconds > 3 s` (5 min) | Alto                          |
+| `DlqNotEmpty`                     | `max(amqp_dlq_depth) > 0` por 5 min         | Alto                             |
+| `Http5xxHigh` / `HikariPoolSaturated` | taxa 5xx > 1% ou pool JDBC saturado      | Alto                             |
+| `SosAckP95` / `PushFailures` / `WsNoConnections` | limiares operacionais           | Aviso                            |
 
 ### Sonda sintética (canário)
 
-A cada minuto, um usuário de teste dispara um SOS **simulado** numa praia de teste e um console de teste confirma o recebimento. Isso mede RNF01 de ponta a ponta e detecta quebras silenciosas (ex.: push parado) antes do verão.
+`SyntheticSosProbe` cria periodicamente um chamado isolado (`synthetic = true`, `next_escalation_at = null`, evento próprio `SyntheticProbeDispatched` na outbox) para destinatários de probe configurados (`SYNTHETIC_PROBE_RECIPIENT_IDS`), excluído das consultas do console, do gauge `sos_unacked_current`, do escalonamento e da abertura de ocorrências. O cliente k6 de exemplo (`perf/k6/synthetic-probe.js`) assina `/user/queue/sos` via STOMP e confirma o ACK, e `SyntheticSosProbeCleanupJob` expurga chamados sintéticos antigos.
 
 ---
 
