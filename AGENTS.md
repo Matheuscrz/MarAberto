@@ -20,8 +20,8 @@
 ## Regras de Domínio e Telas (Estado Alvo)
 
 - **Operacional (`/operador`)**:
-  - **SOS**: Listas (fila aberta e em atendimento) ordenadas **do mais recente para o mais antigo** (`created_at DESC` / `acknowledged_at DESC`) no backend e cliente. Permitir **encerrar atendimento na própria tela do SOS** via `SosCallCloser`.
-  - **Plantão e Bases Móveis (ADR-028, substitui a ADR-025)**: O plantão pode ser aberto **sem estrutura** (posição do aparelho obrigatória, raio padrão no SOS) ou vinculado a um posto fixo/base móvel **ativa**. A base móvel é estrutura própria, cadastrada com nome e fotos, aparece no mapa enquanto ativa e **não é desativada ao encerrar o turno**. Lease renovado a cada 60 s (`PT15M` timeout), só com a aba visível.
+  - **SOS**: Listas (fila aberta e em atendimento) ordenadas **do mais recente para o mais antigo** (`created_at DESC` / `acknowledged_at DESC`, empate por `id`) no backend **e reaplicadas no cliente** web/mobile (fila, atendimento e alerta). Permitir **encerrar atendimento no próprio card do SOS** com formulário enxuto (desfecho + relato), usando o mesmo `close` da ocorrência (`SosCallCloser`, ADR-013); a ficha completa continua para CIOSP/vítima.
+  - **Plantão e Bases Móveis (ADR-028, substitui a ADR-025)**: O plantão pode ser aberto **sem estrutura** (posição do aparelho obrigatória, raio padrão no SOS) ou vinculado a um posto fixo/base móvel **ativa**. A base móvel é estrutura própria, cadastrada com nome e fotos, aparece no mapa enquanto ativa e **não é desativada ao encerrar o turno**. Base ativa **sem nenhum plantão aberto** além de `maraberto.operations.mobile-bases.idle-timeout` (padrão `PT24H`) é desativada automaticamente com motivo/auditoria e pode ser reativada (ADR-033). Lease renovado a cada 60 s (`PT15M` timeout), só com a aba visível.
   - **Ocorrências**: Paginação por cursor (`occurred_at DESC, number DESC`) e filtros de situação, CIOSP e período (`from`/`to`) aplicados no servidor; encerramento (`V20`) fecha o SOS na mesma transação.
 - **Coordenação (`/gestao`)**:
   - **Home (Mapa de Situação - ADR-026)**: Mapa de tela cheia com camadas alternáveis **em memória** (`useState`, sem storage): guarda-vidas em plantão, postos/bases ativos, sinalizações vigentes, **áreas não mapeadas** (alertas de sinalização em triagem, ADR-029) e ocorrências ativas/CIOSP pendente. Todo pin e cada item da lista lateral são clicáveis (`flyTo` + ficha `StationSheet`/`SignalSheet`/`UnmappedSignalSheet`/`OccurrenceSheet`). Equipe consultada a cada 15 s; posição do plantão (ponto único, sem histórico) a cada 60 s. Se `beaches` estiver vazia, exibir convite para `/gestao/importar`.
@@ -60,7 +60,7 @@
 
 ## Observabilidade (plano ativo)
 
-- **Plano:** `docs/plan/observabilidade-sos-48.md`; **decisão:** ADR-032 (`docs/adr/032-observabilidade-sos-metricas-logs-correlacao.md`).
+- **Plano:** ai-memory (`notes/plano-observabilidade-sos-48.md`); **decisão:** ADR-032 (`docs/adr/032-observabilidade-sos-metricas-logs-correlacao.md`).
 - `traceId` identifica cada requisição/job; `correlationId` identifica a operação do SOS e é propagado da abertura até o ACK (outbox → RabbitMQ → STOMP/Push).
 - Logs JSON em canais `app`, `audit`, `security` e `sos`; métricas Micrometer/Prometheus. Retenção: **14 dias** para app/SOS e **30 dias** para auditoria/segurança.
 - `/actuator/prometheus` é liberado sem JWT, mas o Nginx nunca projeta `/actuator`; a exposição é apenas pela rede interna. Porta de management separada é endurecimento futuro, não padrão.

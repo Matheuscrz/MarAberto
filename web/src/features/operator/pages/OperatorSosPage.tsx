@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useState, type FormEvent } from "react";
 import {
   AlertTriangle,
   CheckCircle,
@@ -34,9 +34,11 @@ import { SosAlertOverlay } from "@/features/operator/components/SosAlertOverlay"
 import { SosAlertActivation } from "@/features/operator/components/SosAlertActivation";
 import { placeUrl, routeUrl } from "@/features/operator/lib/maps";
 import {
-  OccurrenceSheet,
+  OUTCOME_LABEL,
+  closeOccurrence,
   fetchOccurrenceByEmergencyCall,
   occurrenceErrorMessage,
+  type OccurrenceOutcome,
 } from "@/features/occurrences";
 
 const REALTIME_LABEL: Record<SosRealtimeState, string> = {
@@ -56,6 +58,14 @@ const FEEDBACK_STYLE: Record<ConsoleFeedback["tone"], string> = {
   warning: "border-amber-300 bg-amber-50 text-amber-900",
   error: "border-coral-300 bg-coral-50 text-coral-900",
 };
+
+/** Desfechos aceitos no encerramento rápido do card do SOS. */
+const OUTCOME_OPTIONS: readonly OccurrenceOutcome[] = [
+  "RESOLVED",
+  "REFERRED",
+  "FALSE_ALARM",
+  "CANCELLED",
+];
 
 /**
  * Fila de SOS da mesa do guarda-vidas: dados reais do despacho (ADR-018),
@@ -85,40 +95,35 @@ export function OperatorSosPage() {
       ? null
       : (calls.find((call) => call.callId === sosAlert.alert?.callId) ?? null);
 
-  // Encerrar o atendimento na própria tela: localizamos a ficha pareada ao
-  // chamado e abrimos o mesmo OccurrenceSheet do console de ocorrências.
-  const [closingCallId, setClosingCallId] = useState<string | null>(null);
-  const [closeError, setCloseError] = useState<{
-    readonly callId: string;
-    readonly message: string;
-  } | null>(null);
-  const [sheetOccurrenceId, setSheetOccurrenceId] = useState<string | null>(
-    null,
-  );
-
-  const openCloseSheet = useCallback(async (callId: string) => {
-    setClosingCallId(callId);
-    setCloseError(null);
-    try {
-      const occurrence = await fetchOccurrenceByEmergencyCall(callId);
-      if (!occurrence) {
-        // O listener abre a ficha no ack; se o chamado veio antes dele, a
-        // reconciliação do servidor cria a ficha em instantes. Não travamos a
-        // tela por isso — só avisamos e deixamos tentar de novo.
-        setCloseError({
-          callId,
-          message:
-            "A ficha deste chamado ainda não foi criada pelo servidor. Aguarde alguns segundos e toque em Encerrar atendimento de novo.",
-        });
-        return;
-      }
-      setSheetOccurrenceId(occurrence.id);
-    } catch (error) {
-      setCloseError({ callId, message: occurrenceErrorMessage(error) });
-    } finally {
-      setClosingCallId(null);
+  /**
+   * Encerramento direto no card: o formulário enxuto (desfecho + relato) usa
+   * o mesmo `POST /occurrences/{id}/close` da ficha completa, que fecha a
+   * ocorrência e o chamado do SOS na mesma transação (ADR-013).
+   */
+  const closeAttendance = async (
+    callId: string,
+    outcome: OccurrenceOutcome,
+    summary: string,
+  ) => {
+    const occurrence = await fetchOccurrenceByEmergencyCall(callId).catch(
+      (error: unknown) => {
+        throw new Error(occurrenceErrorMessage(error), { cause: error });
+      },
+    );
+    if (!occurrence) {
+      // O listener abre a ficha no ack; se o chamado veio antes dele, a
+      // reconciliação do servidor cria a ficha em instantes.
+      throw new Error(
+        "A ficha deste chamado ainda não foi criada pelo servidor. Aguarde alguns segundos e tente novamente.",
+      );
     }
-  }, []);
+    try {
+      await closeOccurrence(occurrence.id, { outcome, summary });
+    } catch (error) {
+      throw new Error(occurrenceErrorMessage(error), { cause: error });
+    }
+    refresh();
+  };
 
   const nearest = calls.reduce<number | null>((closest, call) => {
     if (call.distanceMeters === null) return closest;
@@ -252,15 +257,7 @@ export function OperatorSosPage() {
               <li key={call.callId}>
                 <AssignedCard
                   call={call}
-                  closing={closingCallId === call.callId}
-                  error={
-                    closeError?.callId === call.callId
-                      ? closeError.message
-                      : null
-                  }
-                  onCloseAttendance={(callId) => {
-                    void openCloseSheet(callId);
-                  }}
+                  onCloseAttendance={closeAttendance}
                 />
               </li>
             ))}
@@ -297,19 +294,6 @@ export function OperatorSosPage() {
         aparecem em listagens públicas, logs nem na notificação em tempo real.
       </p>
 
-      {sheetOccurrenceId ? (
-        <OccurrenceSheet
-          occurrenceId={sheetOccurrenceId}
-          onClose={() => setSheetOccurrenceId(null)}
-          onChanged={() => {
-            // Encerrou ou editou: fecha a ficha e relê o atendimento em curso
-            // agora; a reconciliação de 10 s cobre o caso de o servidor demorar
-            // a refletir o fim do chamado.
-            setSheetOccurrenceId(null);
-            refresh();
-          }}
-        />
-      ) : null}
     </div>
   );
 }
@@ -434,20 +418,42 @@ function CallCard({ call, acknowledging, onAcknowledge }: CallCardProps) {
  */
 interface AssignedCardProps {
   readonly call: DispatchAssignedCall;
-  /** Localizando a ocorrência pareada para abrir a ficha de encerramento. */
-  readonly closing: boolean;
-  /** Falha ao abrir a ficha; o chamado continua na mesa. */
-  readonly error: string | null;
-  readonly onCloseAttendance: (callId: string) => void;
+  readonly onCloseAttendance: (
+    callId: string,
+    outcome: OccurrenceOutcome,
+    summary: string,
+  ) => Promise<void>;
 }
 
-function AssignedCard({
-  call,
-  closing,
-  error,
-  onCloseAttendance,
-}: AssignedCardProps) {
+function AssignedCard({ call, onCloseAttendance }: AssignedCardProps) {
   const distance = currentDistance(call);
+  const [formOpen, setFormOpen] = useState(false);
+  const [outcome, setOutcome] = useState<OccurrenceOutcome>("RESOLVED");
+  const [summary, setSummary] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submitClose = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (summary.trim().length === 0) {
+      setError("Descreva o que aconteceu e como foi o atendimento.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await onCloseAttendance(call.callId, outcome, summary.trim());
+      setFormOpen(false);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Não foi possível encerrar o atendimento.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <article className="rounded-2xl border border-emerald-300 bg-white p-4 shadow-sm ring-1 ring-emerald-200">
@@ -498,12 +504,19 @@ function AssignedCard({
           </a>
           <button
             type="button"
-            onClick={() => onCloseAttendance(call.callId)}
-            disabled={closing}
+            onClick={() => {
+              setFormOpen((open) => !open);
+              setError(null);
+            }}
+            disabled={busy}
             className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-ocean-900 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-ocean-950 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <CheckCircle aria-hidden="true" className="size-3.5" />
-            {closing ? "Abrindo ficha…" : "Encerrar atendimento"}
+            {busy
+              ? "Encerrando…"
+              : formOpen
+                ? "Cancelar encerramento"
+                : "Encerrar atendimento"}
           </button>
         </div>
       </div>
@@ -516,6 +529,79 @@ function AssignedCard({
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           {error}
         </p>
+      ) : null}
+
+      {formOpen ? (
+        <form
+          onSubmit={submitClose}
+          className="mt-3 rounded-xl border border-ocean-200 bg-ocean-50/70 p-3"
+        >
+          <p className="text-[11px] font-semibold leading-relaxed text-ocean-700">
+            O encerramento fecha o atendimento e o chamado do SOS na mesma
+            transação. O protocolo do CIOSP e os dados da vítima continuam na
+            ficha da ocorrência.
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
+            <label
+              htmlFor={`close-outcome-${call.callId}`}
+              className="grid gap-1 text-[11px] font-bold text-ocean-800"
+            >
+              Desfecho
+              <select
+                id={`close-outcome-${call.callId}`}
+                value={outcome}
+                onChange={(event) =>
+                  setOutcome(event.target.value as OccurrenceOutcome)
+                }
+                disabled={busy}
+                className="min-h-9 rounded-lg border border-ocean-200 bg-white px-2 text-xs font-medium text-ocean-950"
+              >
+                {OUTCOME_OPTIONS.map((option) => (
+                  <option key={option} value={option}>
+                    {OUTCOME_LABEL[option]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label
+              htmlFor={`close-summary-${call.callId}`}
+              className="grid gap-1 text-[11px] font-bold text-ocean-800"
+            >
+              O que aconteceu e como foi o atendimento
+              <textarea
+                id={`close-summary-${call.callId}`}
+                value={summary}
+                onChange={(event) => setSummary(event.target.value)}
+                rows={2}
+                maxLength={2000}
+                required
+                disabled={busy}
+                className="min-h-16 resize-y rounded-lg border border-ocean-200 bg-white px-2 py-1.5 text-xs font-medium text-ocean-950"
+              />
+            </label>
+          </div>
+          <div className="mt-2 flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setFormOpen(false);
+                setError(null);
+              }}
+              disabled={busy}
+              className="inline-flex min-h-8 items-center rounded-lg border border-ocean-200 bg-white px-3 py-1 text-xs font-bold text-ocean-800 transition hover:bg-ocean-50 disabled:opacity-60"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={busy}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1 text-xs font-bold text-white transition hover:bg-emerald-800 disabled:cursor-progress disabled:opacity-60"
+            >
+              <CheckCircle aria-hidden="true" className="size-3.5" />
+              {busy ? "Encerrando…" : "Confirmar encerramento"}
+            </button>
+          </div>
+        </form>
       ) : null}
 
       <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2">

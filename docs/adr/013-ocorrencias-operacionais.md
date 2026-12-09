@@ -1,6 +1,7 @@
 # ADR-013: Ocorrências operacionais como entidade própria
 
-- Status: Aceito (2026-11-09); gatilho e encerramento emendados em 2026-11-13
+- Status: Aceito (2026-11-09); gatilho e encerramento emendados em 2026-11-13;
+  encerramento direto no card do SOS emendado em 2026-12-09
 - Contexto: o SOS é um alerta de segundos (criação, despacho, ack). O trabalho do guarda-vidas, porém, gera uma **ocorrência** que precisa ser registrada no CIOSP, e nem toda ocorrência passa pelo sistema: algumas chegam do 193, por rádio ou presencialmente. Misturar tudo em `emergency_calls` colocaria dados de pessoas e fluxo administrativo no caminho crítico do SOS e não serviria aos registros externos.
 - Decisão: criar o módulo `occurrences` com a tabela `occurrences` (1:1 opcional com `emergency_calls`). Todo SOS gera uma ocorrência **por evento** (`EmergencyCallCreated`, idempotente por `emergency_call_id UNIQUE`), com job de reconciliação; o `emergency` não depende de `occurrences`. Ocorrências externas (`CBM_193`, `EXTERNAL_OTHER`) são registradas manualmente. Cada ocorrência tem `ciosp_status` (`PENDING`/`REGISTERED`/`NOT_REQUIRED`) e uma **ficha de transcrição** para o CIOSP. Dados de pessoas são opcionais, cifrados (ADR-012) e mascarados por padrão.
 - Alternativas: (a) estender `emergency_calls` com origem e campos de ocorrência — rejeitada: acopla o caminho crítico e mistura ciclos de vida; (b) criar a ocorrência na mesma transação do SOS — rejeitada: qualquer falha nela atrasaria ou derrubaria o alerta; (c) integrar direto ao CIOSP — fora do escopo (ADR-007), depende de contrato do órgão.
@@ -27,3 +28,25 @@ A ficha nascia e era lida, mas não acabava: o atendimento ficava `IN_PROGRESS` 
 Alternativas rejeitadas: (a) encerrar pelo console do SOS e a ocorrência apenas espelhar — o desfecho e o relato são do atendimento, e a ocorrência precisa existir sem SOS; (b) manter o escopo por posto/praia — dois guardas do mesmo posto passariam a poder encerrar o atendimento um do outro; (c) reabrir a ocorrência para completar o CIOSP — sujaria o histórico e a contagem de "em atendimento".
 
 Ver `docs/Architecture.md` §7.9/§8.7, `docs/Requirements.md` (RF28/RF32/RF34/RF35, RN11/RN15) e a migração `V20__occurrence_closure_and_victim.sql`.
+
+## Emenda (2026-12-09) — encerramento direto no card do SOS
+
+O `close` continua sendo a operação da ocorrência, mas deixou de exigir a ficha
+completa como porta de entrada. No console web e no app, o card "Em atendimento
+por você" abre um **formulário enxuto no próprio card** (desfecho + relato) e
+chama o mesmo `POST /api/v1/occurrences/{id}/close`, que fecha a ocorrência e o
+chamado da SOS na mesma transação.
+
+- **Por que:** o guarda-vidas encerra o atendimento em campo, muitas vezes com
+  uma mão só e sem sair da tela do alerta. Abrir uma ficha cheia de campos de
+  CIOSP/vítima para registrar "atendido e liberado no local" criava atrito e
+  atrasava a liberação do chamado.
+- **O que não muda:** o formulário enxuto aceita só `outcome` e `summary`; os
+  demais campos (protocolos, observações, vítima) continuam na ficha completa da
+  ocorrência, disponível em `/operador/ocorrencias` para completar depois com
+  `PATCH`. A ficha completa segue sendo a via para CIOSP e dados de vítima.
+- **Falha não some com o chamado:** se a ficha pareada ainda não existir (evento
+  atrasado) ou a transição responder `409`, o card mostra o erro e mantém o
+  atendimento na mesa; a reconciliação de ocorrências cobre a criação atrasada.
+
+Ver `docs/Architecture.md` §7.5/§7.9 e `docs/Requirements.md` (RF15).

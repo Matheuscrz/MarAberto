@@ -3,9 +3,16 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("com.google.gms.google-services")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// O google-services.json é específico de cada instalação e não é versionado.
+// Sem o arquivo não há como o plugin do Google Services gerar os recursos do
+// Firebase; em builds de CI (APK debug) ele é aplicado apenas quando existir,
+// para não quebrar o build por ausência de configuração.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 val keystoreProperties = Properties()

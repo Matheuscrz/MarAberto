@@ -19,12 +19,14 @@ import com.maraberto.operations.domain.StationPositionSource;
 import com.maraberto.operations.infra.PublicOperationsRepository;
 import java.math.BigDecimal;
 import java.sql.Types;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -60,18 +62,22 @@ public class StationService {
     private final NamedParameterJdbcTemplate jdbc;
     private final AuditTrail auditTrail;
     private final ApplicationEventPublisher events;
+    private final Duration mobileBaseIdleTimeout;
 
     public StationService(
             PublicOperationsRepository publicRepository,
             MediaCatalog mediaCatalog,
             NamedParameterJdbcTemplate jdbc,
             AuditTrail auditTrail,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            @Value("${maraberto.operations.mobile-bases.idle-timeout:PT24H}")
+                    Duration mobileBaseIdleTimeout) {
         this.publicRepository = publicRepository;
         this.mediaCatalog = mediaCatalog;
         this.jdbc = jdbc;
         this.auditTrail = auditTrail;
         this.events = events;
+        this.mobileBaseIdleTimeout = mobileBaseIdleTimeout;
     }
 
     @Transactional(readOnly = true)
@@ -538,6 +544,83 @@ public class StationService {
                 Map.of("kind", kind.name(), "active", active)));
         events.publishEvent(new PostChanged(id, kind.name(), active));
         return findAdmin(kind, id).orElseThrow(StationNotFoundException::new);
+    }
+
+    /**
+     * Desativa bases móveis que ficaram ociosas além do prazo configurado.
+     *
+     * <p>A base móvel continua sendo uma estrutura própria e não é desativada
+     * ao encerrar o turno (ADR-028). O que este job corrige é a base esquecida
+     * no mapa: sem nenhum plantão aberto por mais de
+     * {@code maraberto.operations.mobile-bases.idle-timeout} (padrão 24 h), ela
+     * sai do mapa público e da lista de destinos. A idade considera o maior
+     * instante entre a última atualização da estrutura e o fim do último
+     * plantão, então reposicionar, reativar ou usar a base reinicia o prazo.
+     *
+     * <p>É soft delete: {@code active=false}, {@code deactivated_at},
+     * {@code status_note} e auditoria. Plantões e ocorrências antigos continuam
+     * apontando para a mesma linha, e a coordenação/TI pode reativar.
+     *
+     * @return quantidade de bases desativadas nesta passagem
+     */
+    @Transactional
+    public int deactivateIdleMobileBases() {
+        long seconds = Math.max(1, mobileBaseIdleTimeout.toSeconds());
+        String note = "Desativada automaticamente após "
+                + describeDuration(mobileBaseIdleTimeout) + " sem plantão.";
+        List<UUID> deactivated = jdbc.query("""
+                        UPDATE mobile_bases b
+                           SET active = FALSE,
+                               deactivated_at = COALESCE(b.deactivated_at, NOW()),
+                               status_note = :note,
+                               updated_at = NOW()
+                         WHERE b.active
+                           AND NOT EXISTS (
+                               SELECT 1
+                                 FROM shift_sessions s
+                                WHERE s.mobile_base_id = b.id
+                                  AND s.ended_at IS NULL)
+                           AND GREATEST(
+                                   b.updated_at,
+                                   COALESCE((
+                                       SELECT MAX(s.ended_at)
+                                         FROM shift_sessions s
+                                        WHERE s.mobile_base_id = b.id
+                                   ), b.updated_at)
+                               ) < NOW() - make_interval(secs => :seconds)
+                        RETURNING b.id
+                        """,
+                new MapSqlParameterSource()
+                        .addValue("note", note)
+                        .addValue("seconds", seconds),
+                (resultSet, rowNumber) -> resultSet.getObject("id", UUID.class));
+        if (deactivated.isEmpty()) {
+            return 0;
+        }
+        for (UUID id : deactivated) {
+            events.publishEvent(new PostChanged(id, StationKind.MOBILE.name(), false));
+        }
+        auditTrail.record(AuditEvent.system(
+                AuditActions.STATION_DEACTIVATED,
+                AuditEntityTypes.STATION,
+                null,
+                Map.of(
+                        "kind", StationKind.MOBILE.name(),
+                        "count", deactivated.size(),
+                        "reason", "IDLE_TIMEOUT")));
+        return deactivated.size();
+    }
+
+    private static String describeDuration(Duration duration) {
+        long hours = duration.toHours();
+        if (hours >= 1 && duration.toMinutesPart() == 0 && duration.toSecondsPart() == 0) {
+            return hours + " h";
+        }
+        long minutes = duration.toMinutes();
+        if (minutes >= 1 && duration.toSecondsPart() == 0) {
+            return minutes + " min";
+        }
+        return Math.max(1, duration.toSeconds()) + " s";
     }
 
     private java.util.Optional<StationAdminView> findAdmin(StationKind kind, UUID id) {

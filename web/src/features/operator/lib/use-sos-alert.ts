@@ -108,10 +108,13 @@ export function useSosAlert({
     if (alert !== null || calls.length === 0) {
       return;
     }
+    // A fila chega ordenada do servidor e é reaplicada no console (mais
+    // recente primeiro). O alerta segue a mesma ordem, sem escolher por
+    // proximidade: a tela e o popup não podem discordar sobre qual chamado
+    // está na frente.
     const candidate = calls
       .filter((call) => call.status === "DISPATCHED" || call.status === "PENDING")
-      .filter((call) => !alerted.current.has(`${call.callId}:${call.dispatchId}`))
-      .sort(byProximity)[0];
+      .find((call) => !alerted.current.has(`${call.callId}:${call.dispatchId}`));
     if (candidate) {
       raise(candidate.callId, candidate.dispatchId);
     }
@@ -260,14 +263,4 @@ export function useSosAlert({
     dismiss,
     play,
   };
-}
-
-/** Mais próximo primeiro; sem distância vai para o fim. */
-function byProximity(a: DispatchOpenCall, b: DispatchOpenCall): number {
-  const first = a.distanceMeters ?? Number.POSITIVE_INFINITY;
-  const second = b.distanceMeters ?? Number.POSITIVE_INFINITY;
-  if (first !== second) {
-    return first - second;
-  }
-  return a.createdAt.localeCompare(b.createdAt);
 }

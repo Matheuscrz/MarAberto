@@ -9,6 +9,10 @@ import {
   connectSosRealtime,
   type SosRealtimeState,
 } from "@/features/operator/lib/sos-realtime";
+import {
+  sortAssignedCalls,
+  sortOpenCalls,
+} from "@/features/operator/lib/sos-order";
 import type {
   DispatchAssignedCall,
   DispatchOpenCall,
@@ -71,8 +75,10 @@ export function useSosConsole(): SosConsole {
         fetchAssignedCalls(),
       ]);
       if (!mounted.current) return;
-      setCalls(openCalls);
-      setAssigned(assignedCalls);
+      // O servidor já ordena; reaplicar no cliente mantém o contrato mesmo
+      // quando um frame de tempo real antecipa uma atualização parcial.
+      setCalls(sortOpenCalls(openCalls));
+      setAssigned(sortAssignedCalls(assignedCalls));
       setLoadError(null);
     } catch (error) {
       if (!mounted.current) return;

@@ -289,6 +289,13 @@ maraberto:
       # despacho sem o importador de mapeamento. Desligado por padrão e
       # recusado no perfil `prod`.
       enabled: ${OPERATIONS_DEV_SEED:false}
+    mobile-bases:
+      # Base móvel sem nenhum plantão aberto por este prazo é desativada
+      # automaticamente (soft delete, com auditoria). Encerrar um turno sozinho
+      # não desativa a estrutura (ADR-028 emendada pela ADR-033).
+      idle-timeout: ${OPERATIONS_MOBILE_BASE_IDLE_TIMEOUT:PT24H}
+      sweep-interval: ${OPERATIONS_MOBILE_BASE_SWEEP_INTERVAL:PT30M}
+      sweep-initial-delay: ${OPERATIONS_MOBILE_BASE_SWEEP_INITIAL_DELAY:PT5M}
   occupancy:
     # Janela móvel do indicador anônimo (RF10/RN06): abaixo da amostra mínima
     # e sem observação de campo vigente, a API responde "dados insuficientes".
