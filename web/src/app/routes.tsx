@@ -88,6 +88,11 @@ const OperatorStationsPage = lazy(() =>
 const ImportMapPage = lazy(() =>
   import("@/features/management").then((m) => ({ default: m.ImportMapPage })),
 );
+const ManagementAnalyticsPage = lazy(() =>
+  import("@/features/management").then((m) => ({
+    default: m.ManagementAnalyticsPage,
+  })),
+);
 const ManagementSituationPage = lazy(() =>
   import("@/features/management").then((m) => ({
     default: m.ManagementSituationPage,
@@ -215,6 +220,7 @@ export function AppRoutes() {
       >
         {/* A home é o mapa de situação da coordenação (ADR-026). */}
         <Route index element={withFallback(<ManagementSituationPage />)} />
+        <Route path="analytics" element={withFallback(<ManagementAnalyticsPage />)} />
         <Route path="importar" element={withFallback(<ImportMapPage />)} />
         <Route path="equipe" element={withFallback(<ManagementTeamPage />)} />
         <Route path="postos" element={withFallback(<ManagementStationsPage />)} />
