@@ -212,7 +212,7 @@ export function HeatmapMap({
 
       map.on("click", POINT_LAYER_ID, (event) => {
         const feature = event.features?.[0];
-        if (!feature || feature.geometry.type !== "Point") return;
+        if (feature?.geometry.type !== "Point") return;
         const [lon, lat] = feature.geometry.coordinates;
         const count = Number(feature.properties?.count ?? 0);
         const avgResp = feature.properties?.avgResponseSeconds;

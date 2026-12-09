@@ -33,7 +33,7 @@ export interface CoverageGapItem {
   readonly avgSosAckSeconds: number | null;
   readonly occurrencesPer100ShiftHours: number | null;
   readonly pressureIndex: number;
-  readonly priorityLevel: "CRITICAL" | "HIGH" | "MODERATE" | "LOW" | string;
+  readonly priorityLevel: "CRITICAL" | "HIGH" | "MODERATE" | "LOW";
 }
 
 export interface SectorHotspot {

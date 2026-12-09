@@ -512,11 +512,7 @@ function AssignedCard({ call, onCloseAttendance }: AssignedCardProps) {
             className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-ocean-900 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-ocean-950 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <CheckCircle aria-hidden="true" className="size-3.5" />
-            {busy
-              ? "Encerrando…"
-              : formOpen
-                ? "Cancelar encerramento"
-                : "Encerrar atendimento"}
+            {closeButtonLabel(busy, formOpen)}
           </button>
         </div>
       </div>
@@ -546,7 +542,7 @@ function AssignedCard({ call, onCloseAttendance }: AssignedCardProps) {
               htmlFor={`close-outcome-${call.callId}`}
               className="grid gap-1 text-[11px] font-bold text-ocean-800"
             >
-              Desfecho
+              <span>Desfecho</span>
               <select
                 id={`close-outcome-${call.callId}`}
                 value={outcome}
@@ -567,7 +563,7 @@ function AssignedCard({ call, onCloseAttendance }: AssignedCardProps) {
               htmlFor={`close-summary-${call.callId}`}
               className="grid gap-1 text-[11px] font-bold text-ocean-800"
             >
-              O que aconteceu e como foi o atendimento
+              <span>O que aconteceu e como foi o atendimento</span>
               <textarea
                 id={`close-summary-${call.callId}`}
                 value={summary}
@@ -720,6 +716,11 @@ interface SummaryTileProps {
   readonly label: string;
   readonly value: string;
   readonly tone: string;
+}
+
+function closeButtonLabel(busy: boolean, formOpen: boolean): string {
+  if (busy) return "Encerrando…";
+  return formOpen ? "Cancelar encerramento" : "Encerrar atendimento";
 }
 
 function SummaryTile({ label, value, tone }: SummaryTileProps) {

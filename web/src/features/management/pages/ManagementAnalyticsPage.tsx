@@ -184,6 +184,74 @@ function priorityLabel(level: string): string {
   }
 }
 
+function formatRiskZonesHint(activeCount: number, permanentCount: number): string {
+  if (activeCount <= 0) return "";
+  const permLabel = permanentCount > 0 ? ` (${permanentCount} perm.)` : "";
+  return ` · ${activeCount} zona(s) de risco${permLabel}`;
+}
+
+function toneBadgeClasses(tone: "default" | "warn" | "danger"): string {
+  if (tone === "danger") return "text-red-700 bg-red-50";
+  if (tone === "warn") return "text-amber-700 bg-amber-50";
+  return "text-sky-700 bg-sky-50";
+}
+
+function pressureBarColor(pressureIndex: number): string {
+  if (pressureIndex >= 65) return "bg-red-600";
+  if (pressureIndex >= 35) return "bg-orange-500";
+  return "bg-sky-600";
+}
+
+interface TabLoadResult {
+  readonly overview?: AnalyticsOverview;
+  readonly coverage?: CoverageGapsAnalytics;
+  readonly heatmap?: HeatmapAnalytics;
+  readonly sosData?: SosResponseAnalytics;
+  readonly occData?: OccurrencesAnalytics;
+  readonly flagsData?: FlagsHistoryAnalytics;
+  readonly occCurve?: OccupancyCurveAnalytics;
+}
+
+async function fetchTabPayload(
+  activeTab: AnalyticsTab,
+  queryParams: AnalyticsQueryParams,
+  heatmapLayer: HeatmapLayer,
+  heatmapNature: string,
+  cellMeters: number,
+): Promise<TabLoadResult> {
+  switch (activeTab) {
+    case "overview": {
+      const [overview, coverage] = await Promise.all([
+        fetchAnalyticsOverview(queryParams),
+        fetchCoverageGaps(queryParams),
+      ]);
+      return { overview, coverage };
+    }
+    case "heatmap": {
+      const heatmap = await fetchHeatmap(queryParams, {
+        layer: heatmapLayer,
+        nature:
+          heatmapLayer === "OCCURRENCES" && heatmapNature
+            ? heatmapNature
+            : undefined,
+        cellMeters,
+      });
+      return { heatmap };
+    }
+    case "sos":
+      return { sosData: await fetchSosResponse(queryParams) };
+    case "occurrences":
+      return { occData: await fetchOccurrencesAnalytics(queryParams) };
+    case "flags-occupancy": {
+      const [flagsData, occCurve] = await Promise.all([
+        fetchFlagsHistory(queryParams),
+        fetchOccupancyCurve(queryParams),
+      ]);
+      return { flagsData, occCurve };
+    }
+  }
+}
+
 /**
  * Painel de Analytics Operacional e Mapas de Calor da Coordenação (Issue #97 / RF16).
  */
@@ -242,59 +310,29 @@ export function ManagementAnalyticsPage() {
     let cancelled = false;
     const run = async () => {
       try {
-        if (activeTab === "overview") {
-          const [ov, cov] = await Promise.all([
-            fetchAnalyticsOverview(queryParams),
-            fetchCoverageGaps(queryParams),
-          ]);
-          if (!cancelled) {
-            setOverview(ov);
-            setCoverage(cov);
-            setError(null);
-          }
-        } else if (activeTab === "heatmap") {
-          const hm = await fetchHeatmap(queryParams, {
-            layer: heatmapLayer,
-            nature:
-              heatmapLayer === "OCCURRENCES" && heatmapNature
-                ? heatmapNature
-                : undefined,
-            cellMeters,
-          });
-          if (!cancelled) {
-            setHeatmap(hm);
-            setError(null);
-          }
-        } else if (activeTab === "sos") {
-          const sos = await fetchSosResponse(queryParams);
-          if (!cancelled) {
-            setSosData(sos);
-            setError(null);
-          }
-        } else if (activeTab === "occurrences") {
-          const occ = await fetchOccurrencesAnalytics(queryParams);
-          if (!cancelled) {
-            setOccData(occ);
-            setError(null);
-          }
-        } else if (activeTab === "flags-occupancy") {
-          const [fl, oc] = await Promise.all([
-            fetchFlagsHistory(queryParams),
-            fetchOccupancyCurve(queryParams),
-          ]);
-          if (!cancelled) {
-            setFlagsData(fl);
-            setOccCurve(oc);
-            setError(null);
-          }
-        }
+        const result = await fetchTabPayload(
+          activeTab,
+          queryParams,
+          heatmapLayer,
+          heatmapNature,
+          cellMeters,
+        );
+        if (cancelled) return;
+        if (result.overview !== undefined) setOverview(result.overview);
+        if (result.coverage !== undefined) setCoverage(result.coverage);
+        if (result.heatmap !== undefined) setHeatmap(result.heatmap);
+        if (result.sosData !== undefined) setSosData(result.sosData);
+        if (result.occData !== undefined) setOccData(result.occData);
+        if (result.flagsData !== undefined) setFlagsData(result.flagsData);
+        if (result.occCurve !== undefined) setOccCurve(result.occCurve);
+        setError(null);
       } catch (err) {
         if (!cancelled) {
-          const msg =
+          setError(
             err instanceof ApiError
               ? err.message
-              : "Não foi possível carregar os indicadores analíticos.";
-          setError(msg);
+              : "Não foi possível carregar os indicadores analíticos.",
+          );
         }
       } finally {
         if (!cancelled) {
@@ -332,11 +370,8 @@ export function ManagementAnalyticsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5"
-            role="group"
-            aria-label="Período de análise"
-          >
+          <fieldset className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+            <legend className="sr-only">Período de análise</legend>
             {PRESETS.map((preset) => (
               <button
                 key={preset.days}
@@ -351,7 +386,7 @@ export function ManagementAnalyticsPage() {
                 {preset.label}
               </button>
             ))}
-          </div>
+          </fieldset>
 
           <select
             aria-label="Filtrar por área de banho"
@@ -517,12 +552,7 @@ function KpiCard({
   readonly icon: typeof BarChart3;
   readonly tone?: "default" | "warn" | "danger";
 }) {
-  const accent =
-    tone === "danger"
-      ? "text-red-700 bg-red-50"
-      : tone === "warn"
-        ? "text-amber-700 bg-amber-50"
-        : "text-sky-700 bg-sky-50";
+  const accent = toneBadgeClasses(tone);
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -715,9 +745,7 @@ function CoverageTable({ items }: { readonly items: readonly CoverageGapItem[] }
                 <div className="font-medium text-slate-900">{item.beachName}</div>
                 <div className="text-[11px] text-slate-500">
                   {item.municipality} · {item.activePostsCount} posto(s)
-                  {item.activeRiskZonesCount > 0
-                    ? ` · ${item.activeRiskZonesCount} zona(s) de risco${item.permanentRiskZonesCount > 0 ? ` (${item.permanentRiskZonesCount} perm.)` : ""}`
-                    : ""}
+                  {formatRiskZonesHint(item.activeRiskZonesCount, item.permanentRiskZonesCount)}
                 </div>
               </td>
               <td className="px-3 py-2.5">
@@ -731,13 +759,7 @@ function CoverageTable({ items }: { readonly items: readonly CoverageGapItem[] }
                 <div className="inline-flex items-center gap-2">
                   <div className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-200">
                     <div
-                      className={`h-full rounded-full ${
-                        item.pressureIndex >= 65
-                          ? "bg-red-600"
-                          : item.pressureIndex >= 35
-                            ? "bg-orange-500"
-                            : "bg-sky-600"
-                      }`}
+                      className={`h-full rounded-full ${pressureBarColor(item.pressureIndex)}`}
                       style={{ width: `${Math.min(100, item.pressureIndex)}%` }}
                     />
                   </div>
