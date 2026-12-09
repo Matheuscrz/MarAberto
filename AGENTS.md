@@ -45,7 +45,21 @@
   - Access token só em memória; refresh em cookie `HttpOnly; Secure; SameSite=Strict`; errors em RFC 9457 (`application/problem+json`).
 - **Observabilidade**: Logs estruturados com `traceId` (MDC/Micrometer). `/actuator/health` e `/actuator/info` públicos; demais `/actuator/**` exigem `ADMIN`; Swagger desligado em `prod`.
 - **Frontend/MapLibre**: Nunca aplicar `transform`, `scale` ou `transition` no elemento raiz do marcador MapLibre (usar elemento filho). Overlays acessíveis via `useOverlay` (`<dialog open>`, `<output>`).
-- **Git & Qualidade**: Commits em **pt-BR** (Conventional Commits); classes em inglês; **nunca commitar sem aval explícito**. Manter `./gradlew clean check`, `npm run lint` e `npm run build` verdes e zero issues críticas no SonarQube.
+- **Git & Qualidade**: Commits em **pt-BR** (Conventional Commits); classes em inglês; **nunca commitar ou mesclar sem aval explícito**. Manter `./gradlew check`, `npm run lint` e `npm run build` verdes e zero issues críticas no SonarQube.
+
+## Fluxo de Pull Requests (obrigatório)
+
+- Trabalhe sempre em uma branch própria da issue/fatia; nunca direto na `developer` ou `main`.
+- Abra PR da branch da issue para **`developer`** e acompanhe o CI.
+- A PR **`developer` → `main`** é única e permanente: **não mesclar na `main` até o backlog estar concluído**. Sempre que houver entrega nova na `developer`, atualizar o título e a descrição dessa PR com tudo o que entrou (issues, ADRs, migrations, correções) e usar `Closes #<issue>` para as issues que serão fechadas na release.
+- Nunca mesclar uma PR sem aval explícito do usuário.
+
+## Economia de Memória nos Builds
+
+- O desktop tem 16 GB compartilhados com o WSL: **não rodar builds pesados em paralelo**.
+- Preferir validações focadas: `./gradlew compileJava compileTestJava`, `test --tests "Classe"`, `npm run lint`, `npm run build`, `flutter test test/arquivo_test.dart` e `dart analyze arquivo.dart`.
+- No Gradle usar `--no-daemon --max-workers=1` (heap já limitado em `gradle.properties`/`org.gradle.jvmargs`); evitar `clean check` e builds Android completos sem necessidade.
+- Rodar backend, web e mobile em sequência, nunca ao mesmo tempo.
 
 ## Backlog Ativo (Release v1 Concluída)
 
