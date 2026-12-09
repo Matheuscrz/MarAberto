@@ -586,8 +586,9 @@ function OverviewSection({
               Déficit de Cobertura por Área de Banho
             </h2>
             <p className="text-xs text-slate-600">
-              Ordenado pelo índice de pressão operacional (ocorrências graves, gargalos de
-              SOS e horas de plantão no período).
+              A coluna <strong>Pressão (0–100)</strong> combina déficit de horas de plantão,
+              ocorrências graves, gargalos de SOS e tempo de resposta para indicar onde
+              alocar reforço de guarda-vidas.
             </p>
           </div>
           {coverage && (
@@ -599,6 +600,76 @@ function OverviewSection({
 
         <CoverageTable items={coverage?.beaches ?? overview.topPressureBeaches} />
       </section>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <h2 className="text-base font-semibold text-slate-900">
+            Praias e Setores com Mais Ocorrências
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-600">
+            Pontos exatos de maior demanda para priorizar posicionamento de postos e rondas.
+          </p>
+          {overview.topSectorHotspots.length === 0 ? (
+            <p className="mt-4 text-xs text-slate-500">
+              Nenhuma ocorrência registrada no período selecionado.
+            </p>
+          ) : (
+            <ul className="mt-4 divide-y divide-slate-100 text-xs">
+              {overview.topSectorHotspots.map((spot) => (
+                <li
+                  key={`${spot.beachId ?? "none"}-${spot.sectorId ?? spot.sectorName}`}
+                  className="flex items-center justify-between gap-3 py-2.5"
+                >
+                  <div>
+                    <div className="font-semibold text-slate-900">
+                      {spot.beachName} · {spot.sectorName}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {spot.severeCount} grave(s) · {spot.sosOriginCount} via SOS
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-sky-50 px-2.5 py-1 font-bold text-sky-800">
+                    {spot.occurrencesCount} ocorr.
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <h2 className="text-base font-semibold text-slate-900">
+            Praias com Mais Sinalizações de Risco
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-600">
+            Áreas com maior tempo em bandeira Vermelha, Roxa ou Preta e maior volume de trocas.
+          </p>
+          {overview.topFlagHotspots.length === 0 ? (
+            <p className="mt-4 text-xs text-slate-500">
+              Nenhuma sinalização registrada no período selecionado.
+            </p>
+          ) : (
+            <ul className="mt-4 divide-y divide-slate-100 text-xs">
+              {overview.topFlagHotspots.map((spot) => (
+                <li
+                  key={spot.beachId}
+                  className="flex items-center justify-between gap-3 py-2.5"
+                >
+                  <div>
+                    <div className="font-semibold text-slate-900">{spot.beachName}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {spot.updatesCount} lançamento(s) · {spot.totalHours.toFixed(1)} h totais
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-red-50 px-2.5 py-1 font-bold text-red-800">
+                    {spot.highRiskHours.toFixed(1)} h risco
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
@@ -619,7 +690,12 @@ function CoverageTable({ items }: { readonly items: readonly CoverageGapItem[] }
           <tr>
             <th className="px-3 py-2.5 font-semibold">Área de banho</th>
             <th className="px-3 py-2.5 font-semibold">Prioridade</th>
-            <th className="px-3 py-2.5 font-semibold text-right">Pressão</th>
+            <th
+              className="px-3 py-2.5 font-semibold text-right"
+              title="Índice de 0 a 100: déficit de plantão + gravidade das ocorrências + gargalos/lentidão de SOS"
+            >
+              Pressão (0–100)
+            </th>
             <th className="px-3 py-2.5 font-semibold text-right">Horas plantão</th>
             <th className="px-3 py-2.5 font-semibold text-right">Efetivo agora</th>
             <th className="px-3 py-2.5 font-semibold text-right">Ocorrências (graves)</th>

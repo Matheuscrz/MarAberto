@@ -33,6 +33,24 @@ export interface CoverageGapItem {
   readonly priorityLevel: "CRITICAL" | "HIGH" | "MODERATE" | "LOW" | string;
 }
 
+export interface SectorHotspot {
+  readonly beachId: string | null;
+  readonly beachName: string;
+  readonly sectorId: string | null;
+  readonly sectorName: string;
+  readonly occurrencesCount: number;
+  readonly severeCount: number;
+  readonly sosOriginCount: number;
+}
+
+export interface FlagHotspot {
+  readonly beachId: string;
+  readonly beachName: string;
+  readonly updatesCount: number;
+  readonly highRiskHours: number;
+  readonly totalHours: number;
+}
+
 export interface AnalyticsOverview {
   readonly period: AnalyticsPeriod;
   readonly totalSosCalls: number;
@@ -48,6 +66,8 @@ export interface AnalyticsOverview {
   readonly activeLifeguardsNow: number;
   readonly unmappedSignalsCount: number;
   readonly topPressureBeaches: readonly CoverageGapItem[];
+  readonly topSectorHotspots: readonly SectorHotspot[];
+  readonly topFlagHotspots: readonly FlagHotspot[];
 }
 
 export interface SosResponseSummary {

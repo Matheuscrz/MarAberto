@@ -7,6 +7,7 @@ import com.maraberto.analytics.api.AnalyticsViews.CoverageGapItem;
 import com.maraberto.analytics.api.AnalyticsViews.CoverageGapsView;
 import com.maraberto.analytics.api.AnalyticsViews.FlagColorDuration;
 import com.maraberto.analytics.api.AnalyticsViews.FlagDailyPoint;
+import com.maraberto.analytics.api.AnalyticsViews.FlagHotspot;
 import com.maraberto.analytics.api.AnalyticsViews.FlagsHistoryView;
 import com.maraberto.analytics.api.AnalyticsViews.HeatmapCell;
 import com.maraberto.analytics.api.AnalyticsViews.HeatmapView;
@@ -18,6 +19,7 @@ import com.maraberto.analytics.api.AnalyticsViews.OccurrenceSeriesPoint;
 import com.maraberto.analytics.api.AnalyticsViews.OccurrencesAnalyticsView;
 import com.maraberto.analytics.api.AnalyticsViews.OverviewView;
 import com.maraberto.analytics.api.AnalyticsViews.Period;
+import com.maraberto.analytics.api.AnalyticsViews.SectorHotspot;
 import com.maraberto.analytics.api.AnalyticsViews.SosResponseByBeach;
 import com.maraberto.analytics.api.AnalyticsViews.SosResponsePoint;
 import com.maraberto.analytics.api.AnalyticsViews.SosResponseSummary;
@@ -111,6 +113,8 @@ public class AnalyticsService {
                 .filter(g -> g.pressureIndex() > 0.0 || g.occurrencesCount() > 0 || g.sosTotalCount() > 0)
                 .limit(TOP_PRESSURE_LIMIT)
                 .toList();
+        List<SectorHotspot> topSectors = repository.queryTopSectorHotspots(filter, TOP_PRESSURE_LIMIT);
+        List<FlagHotspot> topFlags = repository.queryTopFlagHotspots(filter, TOP_PRESSURE_LIMIT);
 
         return new OverviewView(
                 toPeriod(filter),
@@ -126,7 +130,9 @@ public class AnalyticsService {
                 totalShiftHours,
                 activeNow,
                 unmapped,
-                topPressure);
+                topPressure,
+                topSectors,
+                topFlags);
     }
 
     @Transactional(readOnly = true)

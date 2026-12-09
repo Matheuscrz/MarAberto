@@ -43,7 +43,27 @@ public final class AnalyticsViews {
             double totalShiftHours,
             long activeLifeguardsNow,
             long unmappedSignalsCount,
-            List<CoverageGapItem> topPressureBeaches) {
+            List<CoverageGapItem> topPressureBeaches,
+            List<SectorHotspot> topSectorHotspots,
+            List<FlagHotspot> topFlagHotspots) {
+    }
+
+    public record SectorHotspot(
+            UUID beachId,
+            String beachName,
+            UUID sectorId,
+            String sectorName,
+            long occurrencesCount,
+            long severeCount,
+            long sosOriginCount) {
+    }
+
+    public record FlagHotspot(
+            UUID beachId,
+            String beachName,
+            long updatesCount,
+            double highRiskHours,
+            double totalHours) {
     }
 
     @Schema(description = "Métricas consolidadas de tempo de resposta do SOS")
