@@ -5,7 +5,8 @@ export type HeatmapLayer =
   | "OCCURRENCES"
   | "SOS_CALLS"
   | "SOS_GAPS"
-  | "UNMAPPED_SIGNALS";
+  | "UNMAPPED_SIGNALS"
+  | "RISK_ZONES";
 
 export interface AnalyticsPeriod {
   readonly from: string;
@@ -20,6 +21,8 @@ export interface CoverageGapItem {
   readonly beachName: string;
   readonly municipality: string;
   readonly activePostsCount: number;
+  readonly activeRiskZonesCount: number;
+  readonly permanentRiskZonesCount: number;
   readonly activeLifeguardsNow: number;
   readonly shiftHours: number;
   readonly avgConcurrentLifeguards: number;
@@ -31,6 +34,24 @@ export interface CoverageGapItem {
   readonly occurrencesPer100ShiftHours: number | null;
   readonly pressureIndex: number;
   readonly priorityLevel: "CRITICAL" | "HIGH" | "MODERATE" | "LOW" | string;
+}
+
+export interface SectorHotspot {
+  readonly beachId: string | null;
+  readonly beachName: string;
+  readonly sectorId: string | null;
+  readonly sectorName: string;
+  readonly occurrencesCount: number;
+  readonly severeCount: number;
+  readonly sosOriginCount: number;
+}
+
+export interface FlagHotspot {
+  readonly beachId: string;
+  readonly beachName: string;
+  readonly updatesCount: number;
+  readonly highRiskHours: number;
+  readonly totalHours: number;
 }
 
 export interface AnalyticsOverview {
@@ -47,7 +68,10 @@ export interface AnalyticsOverview {
   readonly totalShiftHours: number;
   readonly activeLifeguardsNow: number;
   readonly unmappedSignalsCount: number;
+  readonly activeRiskZonesCount: number;
   readonly topPressureBeaches: readonly CoverageGapItem[];
+  readonly topSectorHotspots: readonly SectorHotspot[];
+  readonly topFlagHotspots: readonly FlagHotspot[];
 }
 
 export interface SosResponseSummary {

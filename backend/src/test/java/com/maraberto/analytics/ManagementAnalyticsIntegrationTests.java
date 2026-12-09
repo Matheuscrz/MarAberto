@@ -244,19 +244,22 @@ class ManagementAnalyticsIntegrationTests extends PostgisIntegrationTest {
     }
 
     private UUID createSector(UUID beachId, double lat, double lon, String name) {
+        String uid = UUID.randomUUID().toString();
         return jdbcTemplate.queryForObject("""
-                INSERT INTO beach_sectors (beach_id, name, geometry, display_order, active)
+                INSERT INTO beach_sectors (beach_id, external_id, name, geometry, geometry_hash, display_order, active)
                 VALUES (
-                    ?, ?,
+                    ?, ?, ?,
                     ST_Multi(ST_GeomFromText(?, 4326)),
-                    1, TRUE
+                    ?, 1, TRUE
                 )
                 RETURNING id
                 """,
                 UUID.class,
                 beachId,
+                "test-sector-" + uid,
                 name,
-                squareWkt(lat, lon, 0.005));
+                squareWkt(lat, lon, 0.005),
+                uid);
     }
 
     private UUID insertSosCall(

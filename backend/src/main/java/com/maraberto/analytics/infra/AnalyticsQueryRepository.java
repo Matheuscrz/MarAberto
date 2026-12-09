@@ -6,11 +6,13 @@ import com.maraberto.analytics.api.AnalyticsViews.CategoryCount;
 import com.maraberto.analytics.api.AnalyticsViews.CoverageGapItem;
 import com.maraberto.analytics.api.AnalyticsViews.FlagColorDuration;
 import com.maraberto.analytics.api.AnalyticsViews.FlagDailyPoint;
+import com.maraberto.analytics.api.AnalyticsViews.FlagHotspot;
 import com.maraberto.analytics.api.AnalyticsViews.HeatmapCell;
 import com.maraberto.analytics.api.AnalyticsViews.OccupancyHourProfile;
 import com.maraberto.analytics.api.AnalyticsViews.OccupancySeriesPoint;
 import com.maraberto.analytics.api.AnalyticsViews.OccupancyWeekdayProfile;
 import com.maraberto.analytics.api.AnalyticsViews.OccurrenceSeriesPoint;
+import com.maraberto.analytics.api.AnalyticsViews.SectorHotspot;
 import com.maraberto.analytics.api.AnalyticsViews.SosResponseByBeach;
 import com.maraberto.analytics.api.AnalyticsViews.SosResponsePoint;
 import com.maraberto.analytics.api.AnalyticsViews.SosResponseSummary;
@@ -417,11 +419,24 @@ public class AnalyticsQueryRepository {
                      WHERE p.active
                        AND p.beach_id IN (SELECT id FROM allowed_beaches)
                      GROUP BY p.beach_id
+                ),
+                risks_per_beach AS (
+                    SELECT z.beach_id,
+                           COUNT(*)::int AS active_risk_zones,
+                           COUNT(*) FILTER (WHERE z.persistence = 'PERMANENT')::int AS permanent_risk_zones
+                      FROM critical_zones z
+                     WHERE z.active
+                       AND z.beach_id IN (SELECT id FROM allowed_beaches)
+                       AND z.valid_from < :to
+                       AND (z.valid_until IS NULL OR z.valid_until > :from)
+                     GROUP BY z.beach_id
                 )
                 SELECT ab.id AS beach_id,
                        ab.name AS beach_name,
                        ab.municipality,
                        COALESCE(pp.active_posts, 0) AS active_posts,
+                       COALESCE(rp.active_risk_zones, 0) AS active_risk_zones,
+                       COALESCE(rp.permanent_risk_zones, 0) AS permanent_risk_zones,
                        COALESCE(sp.active_now, 0) AS active_now,
                        COALESCE(sp.shift_hours, 0.0) AS shift_hours,
                        COALESCE(op.occurrences_count, 0) AS occurrences_count,
@@ -431,6 +446,7 @@ public class AnalyticsQueryRepository {
                        sos.avg_ack_s
                   FROM allowed_beaches ab
                   LEFT JOIN posts_per_beach pp ON pp.beach_id = ab.id
+                  LEFT JOIN risks_per_beach rp ON rp.beach_id = ab.id
                   LEFT JOIN shift_per_beach sp ON sp.beach_id = ab.id
                   LEFT JOIN occ_per_beach op ON op.beach_id = ab.id
                   LEFT JOIN sos_per_beach sos ON sos.beach_id = ab.id
@@ -442,6 +458,8 @@ public class AnalyticsQueryRepository {
 
         List<CoverageGapItem> items = jdbc.query(sql, params, (rs, rowNum) -> {
             double shiftHours = round2(rs.getDouble("shift_hours"));
+            int activeRisks = rs.getInt("active_risk_zones");
+            int permanentRisks = rs.getInt("permanent_risk_zones");
             long occurrences = rs.getLong("occurrences_count");
             long severe = rs.getLong("severe_count");
             long sosTotal = rs.getLong("sos_total");
@@ -451,13 +469,16 @@ public class AnalyticsQueryRepository {
             Double occPer100h = shiftHours > 0.0
                     ? round2((occurrences * 100.0) / shiftHours)
                     : null;
-            double pressure = computePressureIndex(occurrences, severe, sosGaps, shiftHours, avgAck);
-            String priority = classifyPriority(pressure, occurrences, sosGaps, shiftHours);
+            double pressure = computePressureIndex(
+                    occurrences, severe, sosGaps, shiftHours, avgAck, activeRisks, permanentRisks);
+            String priority = classifyPriority(pressure, occurrences, sosGaps, shiftHours, permanentRisks);
             return new CoverageGapItem(
                     rs.getObject("beach_id", UUID.class),
                     rs.getString("beach_name"),
                     rs.getString("municipality"),
                     rs.getInt("active_posts"),
+                    activeRisks,
+                    permanentRisks,
                     rs.getLong("active_now"),
                     shiftHours,
                     avgConcurrent,
@@ -560,6 +581,23 @@ public class AnalyticsQueryRepository {
                                      SELECT ubs.beach_id FROM user_beach_scopes ubs WHERE ubs.user_id = :requesterId
                                  )
                              )
+                      ) pts
+                     GROUP BY cell
+                     ORDER BY cnt DESC
+                     LIMIT :maxCells
+                    """;
+            case RISK_ZONES -> ALLOWED_BEACHES_CTE + """
+                    SELECT ST_Y(cell) AS lat,
+                           ST_X(cell) AS lon,
+                           COUNT(*) AS cnt,
+                           NULL::double precision AS avg_response_s
+                      FROM (
+                          SELECT ST_SnapToGrid(ST_PointOnSurface(z.geometry), :cellDeg) AS cell
+                            FROM critical_zones z
+                           WHERE z.active
+                             AND z.beach_id IN (SELECT id FROM allowed_beaches)
+                             AND z.valid_from < :to
+                             AND (z.valid_until IS NULL OR z.valid_until > :from)
                       ) pts
                      GROUP BY cell
                      ORDER BY cnt DESC
@@ -840,6 +878,72 @@ public class AnalyticsQueryRepository {
         return count == null ? 0L : count;
     }
 
+    public List<SectorHotspot> queryTopSectorHotspots(AnalyticsFilter filter, int limit) {
+        String sql = SCOPED_OCCURRENCES_CTE + """
+                SELECT o.beach_id,
+                       COALESCE(b.name, 'Área não mapeada') AS beach_name,
+                       o.beach_sector_id AS sector_id,
+                       COALESCE(s.name, 'Geral (sem setor)') AS sector_name,
+                       COUNT(*) AS occurrences_count,
+                       COUNT(*) FILTER (WHERE o.nature IN ('DROWNING', 'RESCUE')) AS severe_count,
+                       COUNT(*) FILTER (WHERE o.origin = 'SOS_CITIZEN') AS sos_origin_count
+                  FROM scoped_occurrences o
+                  LEFT JOIN beaches b ON b.id = o.beach_id
+                  LEFT JOIN beach_sectors s ON s.id = o.beach_sector_id
+                 GROUP BY o.beach_id, b.name, o.beach_sector_id, s.name
+                 ORDER BY occurrences_count DESC, severe_count DESC, beach_name ASC
+                 LIMIT :limit
+                """;
+        MapSqlParameterSource params = baseParams(filter).addValue("limit", limit);
+        return jdbc.query(sql, params, (rs, rowNum) -> new SectorHotspot(
+                rs.getObject("beach_id", UUID.class),
+                rs.getString("beach_name"),
+                rs.getObject("sector_id", UUID.class),
+                rs.getString("sector_name"),
+                rs.getLong("occurrences_count"),
+                rs.getLong("severe_count"),
+                rs.getLong("sos_origin_count")));
+    }
+
+    public List<FlagHotspot> queryTopFlagHotspots(AnalyticsFilter filter, int limit) {
+        String sql = ALLOWED_BEACHES_CTE + """
+                , scoped_flags AS (
+                    SELECT f.beach_id,
+                           f.flag,
+                           GREATEST(
+                               0.0,
+                               EXTRACT(EPOCH FROM (
+                                   LEAST(COALESCE(f.closed_at, f.valid_until), :to)
+                                   - GREATEST(f.created_at, :from)
+                               )) / 3600.0
+                           ) AS hours
+                      FROM flag_updates f
+                     WHERE f.beach_id IN (SELECT id FROM allowed_beaches)
+                       AND (CAST(:sectorId AS uuid) IS NULL OR f.sector_id = CAST(:sectorId AS uuid))
+                       AND f.created_at < :to
+                       AND COALESCE(f.closed_at, f.valid_until) > :from
+                )
+                SELECT ab.id AS beach_id,
+                       ab.name AS beach_name,
+                       COUNT(sf.flag) AS updates_count,
+                       COALESCE(SUM(sf.hours) FILTER (WHERE sf.flag IN ('RED', 'PURPLE', 'BLACK')), 0.0)
+                           AS high_risk_hours,
+                       COALESCE(SUM(sf.hours), 0.0) AS total_hours
+                  FROM allowed_beaches ab
+                  JOIN scoped_flags sf ON sf.beach_id = ab.id AND sf.hours > 0
+                 GROUP BY ab.id, ab.name
+                 ORDER BY high_risk_hours DESC, updates_count DESC, ab.name ASC
+                 LIMIT :limit
+                """;
+        MapSqlParameterSource params = baseParams(filter).addValue("limit", limit);
+        return jdbc.query(sql, params, (rs, rowNum) -> new FlagHotspot(
+                rs.getObject("beach_id", UUID.class),
+                rs.getString("beach_name"),
+                rs.getLong("updates_count"),
+                round2(rs.getDouble("high_risk_hours")),
+                round2(rs.getDouble("total_hours"))));
+    }
+
     private MapSqlParameterSource baseParams(AnalyticsFilter filter) {
         return new MapSqlParameterSource()
                 .addValue("from", filter.from().atOffset(ZoneOffset.UTC))
@@ -854,31 +958,41 @@ public class AnalyticsQueryRepository {
     /**
      * Índice heurístico de pressão operacional (0–100) para ordenar áreas que
      * precisam de reforço de guarda-vidas: combina ocorrências graves, taxa por
-     * hora de plantão, SOS escalonados/sem ACK e tempo médio de resposta.
+     * hora de plantão, SOS escalonados/sem ACK, tempo médio de resposta e zonas
+     * de risco ativas (permanentes ou semipermanentes).
      */
     static double computePressureIndex(
             long occurrences,
             long severe,
             long sosGaps,
             double shiftHours,
-            Double avgAckSeconds) {
-        if (occurrences == 0 && sosGaps == 0) {
+            Double avgAckSeconds,
+            int activeRiskZones,
+            int permanentRiskZones) {
+        if (occurrences == 0 && sosGaps == 0 && activeRiskZones == 0) {
             return 0.0;
         }
         double coveragePenalty = shiftHours <= 0.0
-                ? Math.min(45.0, (occurrences + sosGaps) * 15.0)
+                ? Math.min(45.0, (occurrences + sosGaps) * 15.0 + (activeRiskZones > 0 ? 10.0 : 0.0))
                 : Math.min(40.0, ((occurrences * 100.0) / shiftHours) * 2.0);
         double severityScore = Math.min(25.0, severe * 6.0);
         double sosGapScore = Math.min(25.0, sosGaps * 8.0);
         double ackScore = avgAckSeconds == null ? 0.0 : Math.min(10.0, Math.max(0.0, (avgAckSeconds - 30.0) / 15.0));
-        return round2(Math.min(100.0, coveragePenalty + severityScore + sosGapScore + ackScore));
+        int semiPermanentRisks = Math.max(0, activeRiskZones - permanentRiskZones);
+        double riskZoneScore = Math.min(15.0, permanentRiskZones * 5.0 + semiPermanentRisks * 2.5);
+        return round2(Math.min(100.0, coveragePenalty + severityScore + sosGapScore + ackScore + riskZoneScore));
     }
 
-    static String classifyPriority(double pressureIndex, long occurrences, long sosGaps, double shiftHours) {
+    static String classifyPriority(
+            double pressureIndex,
+            long occurrences,
+            long sosGaps,
+            double shiftHours,
+            int permanentRiskZones) {
         if (pressureIndex >= 65.0 || (shiftHours <= 0.0 && (occurrences >= 3 || sosGaps >= 2))) {
             return "CRITICAL";
         }
-        if (pressureIndex >= 35.0) {
+        if (pressureIndex >= 35.0 || (shiftHours <= 0.0 && permanentRiskZones > 0)) {
             return "HIGH";
         }
         if (pressureIndex > 0.0) {
@@ -909,8 +1023,11 @@ public class AnalyticsQueryRepository {
     }
 
     private static Double roundNullable(ResultSet rs, String column) throws SQLException {
-        Double value = rs.getObject(column, Double.class);
-        return value == null ? null : round2(value);
+        Object raw = rs.getObject(column);
+        if (raw == null) {
+            return null;
+        }
+        return round2(((Number) raw).doubleValue());
     }
 
     private static double percent(long part, long total) {

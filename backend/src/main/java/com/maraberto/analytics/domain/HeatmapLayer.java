@@ -9,5 +9,7 @@ public enum HeatmapLayer {
     /** Chamados SOS sem aceite ou que precisaram de escalonamento (gargalos de cobertura). */
     SOS_GAPS,
     /** Sinalizações lançadas fora de praias mapeadas (demanda de mapeamento/cobertura). */
-    UNMAPPED_SIGNALS
+    UNMAPPED_SIGNALS,
+    /** Zonas de risco críticas ativas (permanentes ou semipermanentes). */
+    RISK_ZONES
 }
