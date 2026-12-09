@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  BarChart3,
   BookOpen,
   ClipboardList,
   Map as MapIcon,
@@ -14,6 +15,7 @@ import { AreaShell, type AreaNavItem } from "@/app/layout/AreaShell";
 const NAV: readonly AreaNavItem[] = [
   // A home é o mapa de situação: a coordenação começa olhando o campo (ADR-026).
   { to: "/gestao", label: "Mapa de situação", icon: MapIcon, end: true },
+  { to: "/gestao/analytics", label: "Analytics", icon: BarChart3 },
   { to: "/gestao/importar", label: "Importar mapa", icon: MapPinned },
   { to: "/gestao/equipe", label: "Equipe", icon: Users },
   { to: "/gestao/postos", label: "Postos", icon: MapPin },
