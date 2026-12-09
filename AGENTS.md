@@ -11,7 +11,7 @@
 
 ## Stack e Arquitetura
 
-- **Backend (`backend/`)**: Java 21, Spring Boot 3.3.13, **Spring Modulith 1.2.13** (ADR-011), Virtual Threads, Gradle, PostgreSQL 16 + PostGIS, Flyway (`ddl-auto: validate`, **próxima migration: `V39`**), Redis (opcional no boot, nunca fonte da verdade), RabbitMQ (opcional), S3 (Garage).
+- **Backend (`backend/`)**: Java 21, Spring Boot 3.3.13, **Spring Modulith 1.2.13** (ADR-011), Virtual Threads, Gradle, PostgreSQL 16 + PostGIS, Flyway (`ddl-auto: validate`, **próxima migration: `V41`**), Redis (opcional no boot, nunca fonte da verdade), RabbitMQ (opcional), S3 (Garage).
   - **Módulos (`com.maraberto.*`)**: `identity`, `region`, `beaches`, `operations`, `emergency`, `occurrences`, `safety`, `tides` (inativo), `content`, `occupancy`, `media`, `realtime`, `audit`, `analytics`, `shared`.
   - **Fronteira estrita**: Módulos importam apenas pacotes `api/` públicos de outros módulos (`ModularityTests`).
 - **Frontend (`web/`)**: Vite 8, React 19, TypeScript 6, Tailwind 4, MapLibre GL + PMTiles, STOMP/WebSocket.
@@ -26,7 +26,7 @@
 - **Coordenação (`/gestao`)**:
   - **Home (Mapa de Situação - ADR-026)**: Mapa de tela cheia com camadas alternáveis **em memória** (`useState`, sem storage): guarda-vidas em plantão, postos/bases ativos, sinalizações vigentes, **áreas não mapeadas** (alertas de sinalização em triagem, ADR-029) e ocorrências ativas/CIOSP pendente. Todo pin e cada item da lista lateral são clicáveis (`flyTo` + ficha `StationSheet`/`SignalSheet`/`UnmappedSignalSheet`/`OccurrenceSheet`). Equipe consultada a cada 15 s; posição do plantão (ponto único, sem histórico) a cada 60 s. Se `beaches` estiver vazia, exibir convite para `/gestao/importar`.
   - **Equipe (`/gestao/equipe`)**: dados reais de `GET /api/v1/management/team` (`COORDINATOR`/`ADMIN`, `Cache-Control: no-store`), com posição/`stale`, lease e contadores do dia. Encerrar o plantão remove o guarda-vidas da lista e do mapa.
-  - **Abas**: Importar mapa (`/gestao/importar`), Equipe, Postos (`/gestao/postos` — leitura e ativação/desativação de estruturas via `/api/v1/operations/stations`, com abas Ativos/Inativos/Todos, tipo, busca e paginação por cursor), CMS Aprender (`/gestao/aprender` — CRUD de vídeos YouTube e materiais de divulgação), Ocorrências e Triagem (`unmapped_signals`, com link para o ponto exato no Google Maps).
+  - **Abas**: Analytics (`/gestao/analytics` — cobertura vs. demanda, mapas de calor em grade RF16, tempo de resposta SOS, ocorrências, histórico de bandeiras e curva de lotação via `/api/v1/management/analytics/**`), Importar mapa (`/gestao/importar`), Equipe, Postos (`/gestao/postos` — leitura e ativação/desativação de estruturas via `/api/v1/operations/stations`, com abas Ativos/Inativos/Todos, tipo, busca e paginação por cursor), CMS Aprender (`/gestao/aprender` — CRUD de vídeos YouTube e materiais de divulgação), Ocorrências e Triagem (`unmapped_signals`, com link para o ponto exato no Google Maps).
 - **Administração (`/admin`)**:
   - **Usuários (ADR-027)**: CRUD sem exclusão física, ativação/desativação e reset gerando **senha temporária** com troca obrigatória (`must_change_password = true`) no primeiro login.
   - **Logs e Auditoria**: Tela pesquisável (`traceId`, ator, ação, período) sobre `audit_log` append-only.
