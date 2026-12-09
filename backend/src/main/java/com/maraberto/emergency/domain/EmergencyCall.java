@@ -37,6 +37,18 @@ public class EmergencyCall {
     @Column(name = "accuracy_meters")
     private Double accuracyMeters;
 
+    /**
+     * Identificador da operação do SOS (ADR-032): o {@code traceId} da abertura,
+     * propagado para a outbox, RabbitMQ, STOMP/Push e ACK. Nulo em chamados
+     * anteriores à V38.
+     */
+    @Column(name = "correlation_id", length = 64)
+    private String correlationId;
+
+    /** Chamado da sonda de observabilidade: não aparece no console nem nos gauges de negócio. */
+    @Column(nullable = false)
+    private boolean synthetic;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private EmergencyCallStatus status;

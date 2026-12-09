@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "test": "rm -rf .tmp-test && tsc --ignoreConfig --outDir .tmp-test --module nodenext --moduleResolution nodenext --target es2022 --types node --strict --rewriteRelativeImportExtensions --skipLibCheck src/features/beaches/lib/occupancy-sampler.test.ts src/features/auth/lib/role-home.test.ts src/features/auth/lib/device-label.test.ts && node --test \".tmp-test/**/*.test.js\" && rm -rf .tmp-test",
+    "test": "rm -rf .tmp-test && tsc --ignoreConfig --outDir .tmp-test --module nodenext --moduleResolution nodenext --target es2022 --types node --strict --rewriteRelativeImportExtensions --skipLibCheck src/features/beaches/lib/occupancy-sampler.test.ts src/features/auth/lib/role-home.test.ts src/features/auth/lib/device-label.test.ts src/features/operator/lib/sos-order.test.ts src/features/occurrences/lib/occurrence-query.test.ts src/features/occurrences/lib/occurrence-pagination.test.ts && node --test \".tmp-test/**/*.test.js\" && rm -rf .tmp-test",
     "preview": "vite preview",
     "icons": "node scripts/generate-brand-assets.mjs"
   },

@@ -6,6 +6,18 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 
 ## [Unreleased]
 
+### Adicionado
+- **Paginação por cursor em Ocorrências (issue #96):** o `useOccurrences` expõe o `OccurrenceCursor` (`nextCursor`) e a serialização da consulta passa a viver em `occurrences/lib/occurrence-query.ts`; a fusão de páginas (polling da primeira página e "Carregar mais") fica em `occurrence-pagination.ts`, ambos cobertos por testes. Trocar filtro zera o cursor e bloqueia o "Carregar mais" até a nova primeira página, e uma resposta atrasada de outra consulta é descartada.
+- **Ciclo do SOS e base móvel (issue #95):**
+  - Encerramento do atendimento **no próprio card do SOS** (web e mobile) com formulário enxuto de desfecho + relato, usando o mesmo `close` transacional da ocorrência (`SosCallCloser`, ADR-013 emendada).
+  - Expiração automática de base móvel ociosa: sem plantão aberto além de `maraberto.operations.mobile-bases.idle-timeout` (padrão `PT24H`), a estrutura é desativada com `deactivated_at`, motivo, auditoria e evento `PostChanged` (ADR-033).
+- **Observabilidade do SOS (RNF10 / ADR-032):**
+  - Correlação ponta a ponta com `traceId` e `correlationId` (`V38`, `CorrelationContext`, `TraceIdFilter`, outbox, propriedades AMQP, consumidores STOMP/Push, escalonamento e ACK).
+  - Métricas Micrometer/Prometheus (`sos_opened_total`, `sos_time_to_notify_seconds`, `sos_time_to_ack_seconds`, `sos_unacked_current`, `outbox_incomplete_events`, `sos_escalation_failures_total`, `amqp_dlq_depth`, `ws_connections_current`, `push_delivery_failures_total`).
+  - Logs estruturados em JSON (`logstash-logback-encoder:8.1` + `logback-spring.xml`) separados nos canais `app`, `audit`, `security` e `sos`, com rotação, `AsyncAppender` e limites de disco no Docker.
+  - Sonda sintética isolada (`SyntheticSosProbe`, `SyntheticSosProbeCleanupJob`, `perf/k6/synthetic-probe.js`) excluída de ocorrências, escalonamento, console e métricas de negócio.
+  - Stack de exemplo Prometheus, Alertmanager, Loki, Grafana Alloy e Grafana com regras de alerta da RNF10 e dashboards em `deploy/observability/`, além do runbook `deploy/runbooks/observabilidade.md`.
+
 ## [1.1.0] - 2026-12-02
 
 ### Adicionado
@@ -25,6 +37,7 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 - **Privacidade:** página pública de Política de Privacidade e link na tela Sobre.
 
 ### Alterado
+- **Ordenação dos alertas do SOS:** fila aberta e atendimento em curso continuam `created_at`/`acknowledged_at DESC` com empate por `id` no backend, e o cliente web/mobile reaplica a mesma ordem (fila, atendimento e alerta) para não depender do transporte (RF15).
 - **Filtro por proximidade (30 km):** carga do mapa público, postos, bandeiras e alertas filtrados por raio de até 30 km do usuário, com ordenação por distância e centralização ao selecionar.
 - **Frontend exclusivamente Web/PWA (`web/`):** remoção completa do Capacitor e suas dependências de empacotamento nativo.
 

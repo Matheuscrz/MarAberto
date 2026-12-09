@@ -141,7 +141,7 @@ export function AreaShell({ title, subtitle, nav, flush = false }: AreaShellProp
         <nav
           aria-label={`Seções de ${title}`}
           className={[
-            "flex gap-1.5 overflow-x-auto pb-1",
+            "flex flex-wrap gap-1.5",
             flush ? "mb-2 shrink-0" : "mb-4",
           ].join(" ")}
         >

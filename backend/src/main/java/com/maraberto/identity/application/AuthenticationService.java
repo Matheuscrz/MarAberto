@@ -219,9 +219,7 @@ public class AuthenticationService {
 
     @Transactional(readOnly = true)
     public AuthenticatedUserResponse currentUser(UUID userId) {
-        return userRepository.findById(userId)
-                .filter(OperationalUser::isActive)
-                .map(AuthenticatedUserResponse::from)
+        return userRepository.findAuthenticatedUserById(userId)
                 .orElseThrow(InvalidRefreshTokenException::new);
     }
 

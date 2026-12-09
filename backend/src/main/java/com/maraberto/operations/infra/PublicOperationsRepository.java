@@ -31,39 +31,18 @@ public class PublicOperationsRepository {
      * aparece como pin de guarda-vidas no mapa de situação (RN17).
      */
     private static final String STATIONS_SQL = """
-            SELECT p.id,
-                   'FIXED' AS kind,
-                   p.name,
-                   b.name AS beach_name,
-                   ST_Y(p.location::geometry) AS latitude,
-                   ST_X(p.location::geometry) AS longitude,
-                   NULL::timestamptz AS position_updated_at,
-                   ARRAY(
-                       SELECT '/api/v1/media/' || pm.media_id
-                         FROM lifeguard_post_media pm
-                        WHERE pm.post_id = p.id
-                        ORDER BY pm.display_order, pm.media_id
-                   ) AS photo_urls
-              FROM lifeguard_posts p
-              JOIN beaches b ON b.id = p.beach_id
-             WHERE p.active
-               AND b.active
-            UNION ALL
-            SELECT m.id,
-                   'MOBILE' AS kind,
-                   m.name,
-                   NULL::text AS beach_name,
-                   ST_Y(m.location::geometry) AS latitude,
-                   ST_X(m.location::geometry) AS longitude,
-                   m.position_updated_at,
-                   ARRAY(
-                       SELECT '/api/v1/media/' || mm.media_id
-                         FROM mobile_base_media mm
-                        WHERE mm.base_id = m.id
-                        ORDER BY mm.display_order, mm.media_id
-                   ) AS photo_urls
-              FROM mobile_bases m
-             WHERE m.active
+            SELECT id,
+                   kind,
+                   name,
+                   beach_name,
+                   ST_Y(location::geometry) AS latitude,
+                   ST_X(location::geometry) AS longitude,
+                   CASE WHEN kind = 'MOBILE' THEN position_updated_at ELSE NULL END
+                       AS position_updated_at,
+                   photo_urls
+              FROM station_catalog
+             WHERE active
+               AND beach_active
              ORDER BY kind, name
             """;
 
@@ -82,18 +61,8 @@ public class PublicOperationsRepository {
                    s.display_order,
                    f.flag,
                    f.notes,
-                   CASE
-                       WHEN f.signal_position IS NOT NULL
-                           THEN ST_Y(f.signal_position::geometry)
-                       WHEN f.sector_id IS NOT NULL THEN ST_Y(ST_Centroid(s.geometry))
-                       ELSE ST_Y(ST_PointOnSurface(b.boundary))
-                   END AS latitude,
-                   CASE
-                       WHEN f.signal_position IS NOT NULL
-                           THEN ST_X(f.signal_position::geometry)
-                       WHEN f.sector_id IS NOT NULL THEN ST_X(ST_Centroid(s.geometry))
-                       ELSE ST_X(ST_PointOnSurface(b.boundary))
-                   END AS longitude,
+                   ST_Y(pin.geom) AS latitude,
+                   ST_X(pin.geom) AS longitude,
                    p.name AS station_name,
                    f.created_at,
                    f.valid_until,
@@ -106,6 +75,16 @@ public class PublicOperationsRepository {
                    ) AS photo_urls
             """;
 
+    private static final String FLAG_PIN_JOIN = """
+              LEFT JOIN LATERAL (
+                  SELECT CASE
+                             WHEN f.signal_position IS NOT NULL THEN f.signal_position::geometry
+                             WHEN f.sector_id IS NOT NULL THEN ST_Centroid(s.geometry)
+                             ELSE ST_PointOnSurface(b.boundary)
+                         END AS geom
+              ) pin ON TRUE
+            """;
+
     /** Bandeira vigente: aberta e dentro da validade. */
     private static final String FLAGS_SQL = """
             SELECT %s
@@ -113,12 +92,13 @@ public class PublicOperationsRepository {
               JOIN beaches b ON b.id = f.beach_id AND b.active
               LEFT JOIN beach_sectors s ON s.id = f.sector_id AND s.active
               LEFT JOIN lifeguard_posts p ON p.id = f.post_id
+              %s
              WHERE f.closed_at IS NULL
                AND f.valid_until > NOW()
                AND (f.sector_id IS NULL OR s.id IS NOT NULL)
                AND (CAST(:beachId AS uuid) IS NULL OR f.beach_id = CAST(:beachId AS uuid))
              ORDER BY f.created_at DESC, f.id
-            """.formatted(FLAG_COLUMNS);
+            """.formatted(FLAG_COLUMNS, FLAG_PIN_JOIN);
 
     /**
      * Último lançamento de cada escopo (praia inteira e cada setor), vigente ou
@@ -133,12 +113,13 @@ public class PublicOperationsRepository {
                       JOIN beaches b ON b.id = f.beach_id AND b.active
                       LEFT JOIN beach_sectors s ON s.id = f.sector_id AND s.active
                       LEFT JOIN lifeguard_posts p ON p.id = f.post_id
+                      %s
                      WHERE f.beach_id = :beachId
                        AND (f.sector_id IS NULL OR s.id IS NOT NULL)
                      ORDER BY f.sector_id NULLS FIRST, f.created_at DESC, f.id DESC
               ) latest
              ORDER BY created_at DESC, sector_id
-            """.formatted(FLAG_COLUMNS);
+            """.formatted(FLAG_COLUMNS, FLAG_PIN_JOIN);
 
     /**
      * Alertas de sinalização fora do mapeamento, para o mapa público.

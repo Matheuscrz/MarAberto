@@ -37,6 +37,8 @@ public class PublicBeachRepository {
         this.objectMapper = objectMapper;
     }
 
+    private static final double DEFAULT_PRECOMPUTED_TOLERANCE = 5e-5;
+
     /**
      * Áreas ativas dentro do raio, da mais próxima para a mais distante.
      *
@@ -50,13 +52,10 @@ public class PublicBeachRepository {
                                f.kind,
                                f.municipality,
                                f.state_code,
-                               ST_Y(ST_Centroid(f.geometry)) AS latitude,
-                               ST_X(ST_Centroid(f.geometry)) AS longitude,
+                               f.centroid_lat AS latitude,
+                               f.centroid_lon AS longitude,
                                ST_Distance(f.geometry::geography, p.location) AS distance_m,
-                               (SELECT count(*)
-                                  FROM beach_sectors s
-                                 WHERE s.beach_id = f.feature_id
-                                   AND s.active) AS sector_count
+                               f.sector_count
                           FROM beach_map_features f
                           CROSS JOIN (
                               SELECT ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography AS location
@@ -117,8 +116,8 @@ public class PublicBeachRepository {
                                kind,
                                municipality,
                                state_code,
-                               ST_Y(ST_Centroid(geometry)) AS latitude,
-                               ST_X(ST_Centroid(geometry)) AS longitude
+                               centroid_lat AS latitude,
+                               centroid_lon AS longitude
                            FROM beach_map_features
                           WHERE feature_kind = 'AREA'
                             AND feature_id = ?
@@ -141,20 +140,38 @@ public class PublicBeachRepository {
      * @param tolerance tolerância em graus de {@code ST_SimplifyPreserveTopology}
      */
     public Optional<BeachMap> findMap(UUID beachId, double tolerance) {
-        return jdbc.query("""
+        boolean usePrecomputed = isDefaultTolerance(tolerance);
+        String sql = usePrecomputed
+                ? """
                         SELECT f.feature_id AS id,
                                f.name,
                                f.kind,
-                               ST_XMin(ST_Envelope(f.geometry)) AS min_lon,
-                               ST_YMin(ST_Envelope(f.geometry)) AS min_lat,
-                               ST_XMax(ST_Envelope(f.geometry)) AS max_lon,
-                               ST_YMax(ST_Envelope(f.geometry)) AS max_lat,
+                               f.min_lon,
+                               f.min_lat,
+                               f.max_lon,
+                               f.max_lat,
+                               f.geojson_default AS geojson
+                          FROM beach_map_features f
+                         WHERE f.feature_kind = 'AREA'
+                           AND f.feature_id = ?
+                        """
+                : """
+                        SELECT f.feature_id AS id,
+                               f.name,
+                               f.kind,
+                               f.min_lon,
+                               f.min_lat,
+                               f.max_lon,
+                               f.max_lat,
                                ST_AsGeoJSON(
                                    ST_SimplifyPreserveTopology(f.geometry, ?), 6) AS geojson
                           FROM beach_map_features f
                          WHERE f.feature_kind = 'AREA'
                            AND f.feature_id = ?
-                        """,
+                        """;
+        Object[] args = usePrecomputed ? new Object[] {beachId} : new Object[] {tolerance, beachId};
+        return jdbc.query(
+                sql,
                 (rs, rowNum) -> new BeachMap(
                         rs.getObject("id", UUID.class),
                         rs.getString("name"),
@@ -162,7 +179,7 @@ public class PublicBeachRepository {
                         bounds(rs),
                         geojson(rs.getString("geojson")),
                         findMapSectors(rs.getObject("id", UUID.class), tolerance)),
-                tolerance, beachId).stream().findFirst();
+                args).stream().findFirst();
     }
 
     /**
@@ -182,39 +199,61 @@ public class PublicBeachRepository {
     }
 
     private List<BeachMapSector> findMapSectors(UUID beachId, double tolerance) {
-        return jdbc.query("""
-                        SELECT id,
+        boolean usePrecomputed = isDefaultTolerance(tolerance);
+        String sql = usePrecomputed
+                ? """
+                        SELECT feature_id AS id,
                                name,
                                display_order,
-                               ST_XMin(ST_Envelope(geometry)) AS min_lon,
-                               ST_YMin(ST_Envelope(geometry)) AS min_lat,
-                               ST_XMax(ST_Envelope(geometry)) AS max_lon,
-                               ST_YMax(ST_Envelope(geometry)) AS max_lat,
-                               ST_AsGeoJSON(
-                                   ST_SimplifyPreserveTopology(geometry, ?), 6) AS geojson
-                          FROM beach_sectors
-                         WHERE beach_id = ?
+                               min_lon,
+                               min_lat,
+                               max_lon,
+                               max_lat,
+                               geojson_default AS geojson
+                          FROM beach_map_features
+                         WHERE feature_kind = 'SECTOR'
+                           AND beach_id = ?
                            AND active
                          ORDER BY display_order, name NULLS LAST
-                        """,
+                        """
+                : """
+                        SELECT feature_id AS id,
+                               name,
+                               display_order,
+                               min_lon,
+                               min_lat,
+                               max_lon,
+                               max_lat,
+                               ST_AsGeoJSON(
+                                   ST_SimplifyPreserveTopology(geometry, ?), 6) AS geojson
+                          FROM beach_map_features
+                         WHERE feature_kind = 'SECTOR'
+                           AND beach_id = ?
+                           AND active
+                         ORDER BY display_order, name NULLS LAST
+                        """;
+        Object[] args = usePrecomputed ? new Object[] {beachId} : new Object[] {tolerance, beachId};
+        return jdbc.query(
+                sql,
                 (rs, rowNum) -> new BeachMapSector(
                         rs.getObject("id", UUID.class),
                         rs.getString("name"),
                         rs.getInt("display_order"),
                         bounds(rs),
                         geojson(rs.getString("geojson"))),
-                tolerance, beachId);
+                args);
     }
 
     private List<BeachSectorSummary> findSectors(UUID beachId) {
         return jdbc.query("""
-                        SELECT id,
+                        SELECT feature_id AS id,
                                name,
                                display_order,
-                               ST_Y(ST_Centroid(geometry)) AS latitude,
-                               ST_X(ST_Centroid(geometry)) AS longitude
-                          FROM beach_sectors
-                         WHERE beach_id = ?
+                               centroid_lat AS latitude,
+                               centroid_lon AS longitude
+                          FROM beach_map_features
+                         WHERE feature_kind = 'SECTOR'
+                           AND beach_id = ?
                            AND active
                          ORDER BY display_order, name NULLS LAST
                         """,
@@ -225,6 +264,10 @@ public class PublicBeachRepository {
                         rs.getDouble("latitude"),
                         rs.getDouble("longitude")),
                 beachId);
+    }
+
+    private static boolean isDefaultTolerance(double tolerance) {
+        return Math.abs(tolerance - DEFAULT_PRECOMPUTED_TOLERANCE) < 1e-12;
     }
 
     private static BeachMapBounds bounds(java.sql.ResultSet rs) throws java.sql.SQLException {

@@ -3,6 +3,11 @@ import {
   fetchOccurrences,
   occurrenceErrorMessage,
 } from "@/features/occurrences/api/occurrences";
+import { cursorParams } from "@/features/occurrences/lib/occurrence-query";
+import {
+  appendOccurrencePage,
+  mergeFirstOccurrencePage,
+} from "@/features/occurrences/lib/occurrence-pagination";
 import type {
   Occurrence,
   OccurrenceCursor,
@@ -16,6 +21,8 @@ export interface OccurrencesState {
   readonly message: string | null;
   /** Há registros mais antigos além da última página carregada. */
   readonly hasMore: boolean;
+  /** Cursor da última página; `null` quando não há próxima. */
+  readonly nextCursor: OccurrenceCursor | null;
   readonly loadingMore: boolean;
   readonly reload: () => void;
   /** Busca a próxima página pelo cursor devolvido pelo servidor. */
@@ -33,6 +40,13 @@ const PAGE_SIZE = 30;
 
 const EMPTY: readonly Occurrence[] = [];
 
+/** Cursor e `hasMore` presos à consulta (`queryKey`) que os produziu. */
+interface PageState {
+  readonly key: string;
+  readonly cursor: OccurrenceCursor | null;
+  readonly hasMore: boolean;
+}
+
 export interface UseOccurrencesOptions {
   /**
    * Só o que ainda pede ação (mapa de situação da coordenação): ficha aberta/em
@@ -47,6 +61,8 @@ export interface UseOccurrencesOptions {
   readonly from?: string;
   /** Fim do período do fato (ISO-8601, exclusivo). */
   readonly to?: string;
+  /** Busca tolerante por número, praia, setor, posto, atendente ou protocolo. */
+  readonly q?: string;
   /** Tamanho da primeira página e das seguintes; o servidor limita a 100. */
   readonly pageSize?: number;
 }
@@ -67,15 +83,37 @@ export function useOccurrences(
   const ciospPending = options.ciospPending ?? false;
   const from = options.from;
   const to = options.to;
+  const q = options.q;
   const pageSize = options.pageSize ?? PAGE_SIZE;
   const [occurrences, setOccurrences] =
     useState<readonly Occurrence[]>(EMPTY);
   const [status, setStatus] = useState<OccurrencesStatus>("loading");
   const [message, setMessage] = useState<string | null>(null);
-  const [cursor, setCursor] = useState<OccurrenceCursor | null>(null);
-  const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  /**
+   * Identidade da consulta: muda com filtro, tamanho de página ou reload. O
+   * cursor só vale para a consulta que o devolveu, então "Carregar mais" nunca
+   * reaproveita o cursor de um filtro anterior.
+   */
+  const queryKey = [
+    attempt,
+    pageSize,
+    active ? "1" : "0",
+    closed ? "1" : "0",
+    ciospPending ? "1" : "0",
+    from ?? "",
+    to ?? "",
+    q ?? "",
+  ].join("|");
+  const [pageState, setPageState] = useState<PageState>({
+    key: queryKey,
+    cursor: null,
+    hasMore: false,
+  });
+  const cursor = pageState.key === queryKey ? pageState.cursor : null;
+  const hasMore = pageState.key === queryKey ? pageState.hasMore : false;
+  const queryKeyRef = useRef(queryKey);
   // O polling recarrega só a primeira página; as antigas já carregadas ficam.
   const paged = useRef(false);
 
@@ -83,6 +121,7 @@ export function useOccurrences(
     let cancelled = false;
     let timer = 0;
     paged.current = false;
+    queryKeyRef.current = queryKey;
 
     const schedule = () => {
       timer = window.setTimeout(() => {
@@ -104,21 +143,19 @@ export function useOccurrences(
           ciospPending,
           from,
           to,
+          q,
         });
         if (cancelled) return;
         if (paged.current) {
           // Mantém as páginas antigas: o cursor do servidor não pode voltar.
-          setOccurrences((current) => {
-            const fresh = new Set(page.items.map((occurrence) => occurrence.id));
-            return [
-              ...page.items,
-              ...current.filter((occurrence) => !fresh.has(occurrence.id)),
-            ];
-          });
+          setOccurrences((current) => mergeFirstOccurrencePage(current, page));
         } else {
           setOccurrences(page.items);
-          setCursor(page.nextCursor);
-          setHasMore(page.hasMore);
+          setPageState({
+            key: queryKey,
+            cursor: page.nextCursor,
+            hasMore: page.hasMore,
+          });
         }
         setStatus("ready");
         setMessage(null);
@@ -148,7 +185,7 @@ export function useOccurrences(
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onVisible);
     };
-  }, [attempt, active, closed, ciospPending, from, pageSize, to]);
+  }, [attempt, active, closed, ciospPending, from, pageSize, q, queryKey, to]);
 
   const reload = useCallback(() => {
     setStatus("loading");
@@ -157,7 +194,8 @@ export function useOccurrences(
   }, []);
 
   const loadMore = useCallback(() => {
-    if (!cursor || loadingMore) return;
+    if (!cursor || !hasMore || loadingMore) return;
+    const requestKey = queryKey;
     setLoadingMore(true);
     const run = async () => {
       try {
@@ -168,18 +206,17 @@ export function useOccurrences(
           ciospPending,
           from,
           to,
-          beforeOccurredAt: cursor.occurredAt,
-          beforeNumber: cursor.number,
+          q,
+          ...cursorParams(cursor),
         });
-        setOccurrences((previous) => {
-          const known = new Set(previous.map((occurrence) => occurrence.id));
-          return [
-            ...previous,
-            ...page.items.filter((occurrence) => !known.has(occurrence.id)),
-          ];
+        // O filtro mudou durante a requisição: a página é de outra consulta.
+        if (queryKeyRef.current !== requestKey) return;
+        setOccurrences((previous) => appendOccurrencePage(previous, page));
+        setPageState({
+          key: requestKey,
+          cursor: page.nextCursor,
+          hasMore: page.hasMore,
         });
-        setCursor(page.nextCursor);
-        setHasMore(page.hasMore);
         paged.current = true;
         setMessage(null);
       } catch (error) {
@@ -189,13 +226,26 @@ export function useOccurrences(
       }
     };
     void run();
-  }, [cursor, loadingMore, active, closed, ciospPending, from, to, pageSize]);
+  }, [
+    cursor,
+    hasMore,
+    loadingMore,
+    active,
+    closed,
+    ciospPending,
+    from,
+    to,
+    q,
+    pageSize,
+    queryKey,
+  ]);
 
   return {
     occurrences,
     status,
     message,
     hasMore,
+    nextCursor: cursor,
     loadingMore,
     reload,
     loadMore,

@@ -1,0 +1,54 @@
+{
+  "uid": "maraberto-logs-sos",
+  "title": "MarAberto — Logs Estruturados SOS",
+  "tags": ["maraberto", "logs", "loki"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "correlationId",
+        "type": "textbox",
+        "label": "correlationId",
+        "query": ""
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Erros e warnings por categoria",
+      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 0 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{category}} ({{level}})",
+          "expr": "sum by (category, level) (count_over_time({service=\"maraberto-backend\", level=~\"ERROR|WARN\"}[5m]))"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "logs",
+      "title": "Timeline do SOS por correlationId (informe a variável acima ou filtre vazio para últimos logs SOS)",
+      "gridPos": { "h": 14, "w": 24, "x": 0, "y": 7 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service=\"maraberto-backend\", category=\"sos\"} | correlationId =~ \".*${correlationId}.*\""
+        }
+      ]
+    }
+  ]
+}

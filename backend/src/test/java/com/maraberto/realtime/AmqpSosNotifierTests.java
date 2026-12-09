@@ -94,8 +94,14 @@ class AmqpSosNotifierTests {
 
         doAnswer(invocation -> {
             CorrelationData cd = invocation.getArgument(4);
+            // O notifier identifica o retorno pelo messageId (dispatchId), não
+            // pelo correlationId da operação, que se repete entre destinatários.
+            MessagePostProcessor postProcessor = invocation.getArgument(3);
+            Message outbound = postProcessor.postProcessMessage(
+                    new Message(new byte[0], new MessageProperties()));
             MessageProperties props = new MessageProperties();
-            props.setCorrelationId(cd.getId());
+            props.setMessageId(outbound.getMessageProperties().getMessageId());
+            props.setCorrelationId(outbound.getMessageProperties().getCorrelationId());
             returnsCaptor.getValue().returnedMessage(new ReturnedMessage(
                     new Message("{}".getBytes(StandardCharsets.UTF_8), props),
                     312,

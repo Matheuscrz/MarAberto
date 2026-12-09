@@ -28,12 +28,15 @@ public class SosAmqpRetryHelper {
 
     private final RabbitTemplate rabbitTemplate;
     private final int maxRetries;
+    private final RealtimeMetrics realtimeMetrics;
 
     public SosAmqpRetryHelper(
             RabbitTemplate rabbitTemplate,
-            @Value("${maraberto.realtime.rabbit.max-retries:3}") int maxRetries) {
+            @Value("${maraberto.realtime.rabbit.max-retries:3}") int maxRetries,
+            RealtimeMetrics realtimeMetrics) {
         this.rabbitTemplate = rabbitTemplate;
         this.maxRetries = maxRetries;
+        this.realtimeMetrics = realtimeMetrics;
     }
 
     public void handleFailure(
@@ -45,11 +48,13 @@ public class SosAmqpRetryHelper {
             Exception cause) throws IOException {
         long retries = countRetries(queueName, rawMessage.getMessageProperties().getHeader("x-death"));
         if (retries < maxRetries) {
+            realtimeMetrics.retry(queueName);
             log.warn("Falha no consumidor {} (tentativa {}/{}), enviando para retry com TTL: {}",
                     queueName, retries + 1, maxRetries, cause.getClass().getSimpleName());
             channel.basicNack(deliveryTag, false, false);
             return;
         }
+        realtimeMetrics.dlq(queueName);
         log.error("Tentativas esgotadas em {} ({}/{}), movendo mensagem {} para DLQ {}",
                 queueName, retries, maxRetries,
                 rawMessage.getMessageProperties().getMessageId(), dlqRoutingKey);

@@ -3,6 +3,7 @@ package com.maraberto.emergency.application;
 import com.maraberto.emergency.api.EmergencyCallDispatched;
 import com.maraberto.emergency.api.EmergencyCallNotification;
 import com.maraberto.realtime.api.SosNotifierPort;
+import com.maraberto.shared.observability.CorrelationContext;
 import com.maraberto.shared.security.crypto.SensitiveDataProtector;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
@@ -60,7 +61,7 @@ public class EmergencyOutboxPublisher {
             SET claimed_at = NOW()
             FROM pending
             WHERE e.id = pending.id
-            RETURNING e.id, e.event_type, e.payload, e.attempts
+            RETURNING e.id, e.event_type, e.payload, e.attempts, e.correlation_id, e.aggregate_id
             """;
 
     private static final String CLAIM_ONE_SQL = """
@@ -76,7 +77,7 @@ public class EmergencyOutboxPublisher {
             SET claimed_at = NOW()
             FROM pending
             WHERE e.id = pending.id
-            RETURNING e.id, e.event_type, e.payload, e.attempts
+            RETURNING e.id, e.event_type, e.payload, e.attempts, e.correlation_id, e.aggregate_id
             """;
 
     private static final String RECORD_SUCCESS_SQL = """
@@ -109,6 +110,7 @@ public class EmergencyOutboxPublisher {
     private final SosNotifierPort sosNotifier;
     private final EmergencyOutboxSerializer serializer;
     private final SensitiveDataProtector sensitiveDataProtector;
+    private final SosMetrics sosMetrics;
     private final TransactionTemplate transactionTemplate;
     private final int batchSize;
     private final int maxAttempts;
@@ -123,6 +125,7 @@ public class EmergencyOutboxPublisher {
             SosNotifierPort sosNotifier,
             EmergencyOutboxSerializer serializer,
             SensitiveDataProtector sensitiveDataProtector,
+            SosMetrics sosMetrics,
             PlatformTransactionManager transactionManager,
             @Value("${maraberto.emergency.outbox.batch-size:50}") int batchSize,
             @Value("${maraberto.emergency.outbox.max-attempts:120}") int maxAttempts,
@@ -132,6 +135,7 @@ public class EmergencyOutboxPublisher {
         this.sosNotifier = sosNotifier;
         this.serializer = serializer;
         this.sensitiveDataProtector = sensitiveDataProtector;
+        this.sosMetrics = sosMetrics;
         // REQUIRES_NEW é obrigatório: o listener AFTER_COMMIT ainda tem os
         // recursos da transação original ligados à thread.
         this.transactionTemplate = new TransactionTemplate(transactionManager);
@@ -214,28 +218,59 @@ public class EmergencyOutboxPublisher {
                 resultSet.getObject("id", UUID.class),
                 resultSet.getString("event_type"),
                 resultSet.getObject("payload", String.class),
-                resultSet.getInt("attempts")));
+                resultSet.getInt("attempts"),
+                resultSet.getString("correlation_id"),
+                resultSet.getObject("aggregate_id", UUID.class)));
     }
 
     private void publishOutsideTransaction(PendingEvent event) {
-        Delivery delivery;
-        try {
-            delivery = toDelivery(event);
-        } catch (RuntimeException exception) {
-            recordFailure(event, null, exception);
-            return;
-        }
+        // Eventos anteriores à V38 não têm correlation_id; o aggregate_id
+        // (callId) é o fallback estável para não trocar de id a cada retry.
+        String correlationId = event.correlationId() != null && !event.correlationId().isBlank()
+                ? event.correlationId()
+                : (event.aggregateId() == null
+                        ? CorrelationContext.newId()
+                        : event.aggregateId().toString());
+        try (CorrelationContext.Scope scope = CorrelationContext.scope()
+                .put(CorrelationContext.CORRELATION_ID, correlationId)
+                .put(CorrelationContext.CALL_ID, event.aggregateId() == null
+                        ? null
+                        : event.aggregateId().toString())
+                .put(CorrelationContext.OUTBOX_EVENT_ID, event.id().toString())
+                .put(CorrelationContext.STAGE, "publish")
+                .put(CorrelationContext.CATEGORY, "sos")) {
+            Delivery delivery;
+            try {
+                delivery = toDelivery(event);
+            } catch (RuntimeException exception) {
+                scope.put(CorrelationContext.OUTCOME, "failed");
+                recordFailure(event, null, exception);
+                return;
+            }
+            scope.put(CorrelationContext.DISPATCH_ID,
+                    delivery.notification().dispatchId() == null
+                            ? null
+                            : delivery.notification().dispatchId().toString());
 
-        try {
-            sosNotifier.send(delivery.recipientUserId(), delivery.notification());
-            transactionTemplate.executeWithoutResult(status -> recordSuccess(delivery));
-        } catch (RuntimeException exception) {
-            recordFailure(event, delivery, exception);
+            try {
+                sosNotifier.send(delivery.recipientUserId(), delivery.notification());
+                transactionTemplate.executeWithoutResult(status -> recordSuccess(delivery));
+                scope.put(CorrelationContext.OUTCOME, "published");
+                log.info("Evento {} do SOS publicado (dispatch {})",
+                        delivery.eventId(), delivery.notification().dispatchId());
+            } catch (RuntimeException exception) {
+                scope.put(CorrelationContext.OUTCOME, "failed");
+                recordFailure(event, delivery, exception);
+            }
         }
     }
 
     private void recordSuccess(Delivery delivery) {
         Instant now = Instant.now();
+        Instant occurredAt = delivery.notification().occurredAt();
+        if (occurredAt != null && !delivery.synthetic()) {
+            sosMetrics.timeToNotify(Duration.between(occurredAt, now));
+        }
         // O driver não infere Instant em parâmetro de JDBC; OffsetDateTime vira
         // TIMESTAMPTZ sem depender do timezone da sessão.
         OffsetDateTime timestamp = OffsetDateTime.ofInstant(now, ZoneOffset.UTC);
@@ -273,28 +308,50 @@ public class EmergencyOutboxPublisher {
     }
 
     private Delivery toDelivery(PendingEvent event) {
-        if (!EmergencyCallDispatched.class.getName().equals(event.eventType())) {
-            throw new IllegalStateException("Tipo de evento não suportado pela outbox do SOS");
+        if (EmergencyCallDispatched.class.getName().equals(event.eventType())) {
+            String json = sensitiveDataProtector.decrypt(
+                    event.payload(), SensitiveDataProtector.AAD_EMERGENCY_OUTBOX);
+            EmergencyCallDispatched dispatched = serializer.fromJson(json, EmergencyCallDispatched.class);
+            EmergencyCallNotification notification = new EmergencyCallNotification(
+                    dispatched.callId(),
+                    dispatched.dispatchId(),
+                    dispatched.round(),
+                    "DISPATCHED",
+                    dispatched.occurredAt());
+            return new Delivery(event.id(), dispatched.recipientUserId(), notification, false);
         }
-        String json = sensitiveDataProtector.decrypt(
-                event.payload(), SensitiveDataProtector.AAD_EMERGENCY_OUTBOX);
-        EmergencyCallDispatched dispatched = serializer.fromJson(json, EmergencyCallDispatched.class);
-        EmergencyCallNotification notification = new EmergencyCallNotification(
-                dispatched.callId(),
-                dispatched.dispatchId(),
-                dispatched.round(),
-                "DISPATCHED",
-                dispatched.occurredAt());
-        return new Delivery(event.id(), dispatched.recipientUserId(), notification);
+        if (SyntheticProbeDispatched.class.getName().equals(event.eventType())) {
+            String json = sensitiveDataProtector.decrypt(
+                    event.payload(), SensitiveDataProtector.AAD_EMERGENCY_OUTBOX);
+            SyntheticProbeDispatched dispatched = serializer.fromJson(json, SyntheticProbeDispatched.class);
+            EmergencyCallNotification notification = new EmergencyCallNotification(
+                    dispatched.callId(),
+                    dispatched.dispatchId(),
+                    dispatched.round(),
+                    "DISPATCHED",
+                    dispatched.occurredAt());
+            return new Delivery(event.id(), dispatched.recipientUserId(), notification, true);
+        }
+        throw new IllegalStateException("Tipo de evento não suportado pela outbox do SOS");
     }
 
     private static String truncate(String value) {
         return value.length() <= MAX_ERROR_LENGTH ? value : value.substring(0, MAX_ERROR_LENGTH);
     }
 
-    private record PendingEvent(UUID id, String eventType, String payload, int attempts) {
+    private record PendingEvent(
+            UUID id,
+            String eventType,
+            String payload,
+            int attempts,
+            String correlationId,
+            UUID aggregateId) {
     }
 
-    private record Delivery(UUID eventId, UUID recipientUserId, EmergencyCallNotification notification) {
+    private record Delivery(
+            UUID eventId,
+            UUID recipientUserId,
+            EmergencyCallNotification notification,
+            boolean synthetic) {
     }
 }

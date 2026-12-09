@@ -1,0 +1,101 @@
+groups:
+  - name: sos-rnf10
+    rules:
+      - alert: SosUnacked
+        expr: max_over_time(sos_unacked_current[20s]) > 0
+        for: 20s
+        labels:
+          severity: critical
+        annotations:
+          summary: "SOS sem reconhecimento há mais de 20 s"
+          description: "Há {{ $value }} chamado(s) real(is) em estado DISPATCHED sem ACK."
+
+      - alert: OutboxBacklog
+        expr: max_over_time(outbox_incomplete_events{status="pending"}[60s]) > 0
+        for: 60s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Outbox com eventos pendentes há mais de 60 s"
+          description: "Outbox {{ $labels.outbox }} acumula {{ $value }} evento(s) PENDING."
+
+      - alert: OutboxFailed
+        expr: max(outbox_incomplete_events{status="failed"}) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Outbox com eventos em estado FAILED"
+          description: "Outbox {{ $labels.outbox }} possui {{ $value }} evento(s) em FAILED."
+
+      - alert: SosNotifyP95
+        expr: histogram_quantile(0.95, sum by (le) (rate(sos_time_to_notify_seconds_bucket[5m]))) > 3
+        for: 5m
+        labels:
+          severity: high
+        annotations:
+          summary: "Latência p95 de notificação do SOS acima de 3 s (RNF01/RNF10)"
+          description: "p95 de sos_time_to_notify_seconds está em {{ $value | printf \"%.2f\" }} s."
+
+      - alert: SosAckP95
+        expr: histogram_quantile(0.95, sum by (le) (rate(sos_time_to_ack_seconds_bucket[10m]))) > 20
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latência p95 de ACK do SOS acima de 20 s"
+          description: "p95 de sos_time_to_ack_seconds está em {{ $value | printf \"%.2f\" }} s."
+
+      - alert: SosWithoutRecipient
+        expr: increase(sos_dispatch_without_recipient_total[5m]) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "SOS aberto sem nenhum destinatário elegível"
+          description: "Houve {{ $value }} chamado(s) sem plantão aberto nem coordenação ativa nos últimos 5 min."
+
+      - alert: SosEscalationFailure
+        expr: increase(sos_escalation_failures_total[5m]) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Falha no escalonamento do SOS ({{ $labels.reason }})"
+          description: "Foram registradas {{ $value }} falha(s) de escalonamento nos últimos 5 min."
+
+      - alert: SyntheticProbeStale
+        expr: time() - max(synthetic_sos_probe_last_success_timestamp_seconds) > 300
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Sonda sintética do SOS sem sucesso há mais de 5 min"
+          description: "A última execução bem-sucedida da sonda ocorreu há {{ $value | printf \"%.0f\" }} s."
+
+      - alert: DlqNotEmpty
+        expr: max(amqp_dlq_depth) > 0
+        for: 5m
+        labels:
+          severity: high
+        annotations:
+          summary: "Fila morta (DLQ) do SOS não está vazia"
+          description: "DLQ {{ $labels.queue }} acumula {{ $value }} mensagem(ns)."
+
+      - alert: PushFailures
+        expr: increase(push_delivery_failures_total[10m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Falhas na entrega de Push ({{ $labels.channel }})"
+          description: "Canal {{ $labels.channel }} teve {{ $value }} falha(s) nos últimos 10 min."
+
+      - alert: WsNoConnections
+        expr: sum(ws_connections_current) == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Nenhuma conexão WebSocket/STOMP ativa"
+          description: "Nenhum console operacional está conectado via STOMP há mais de 10 min."

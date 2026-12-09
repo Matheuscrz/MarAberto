@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.maraberto.audit.api.AuditActions;
 import com.maraberto.audit.api.AuditEvent;
 import com.maraberto.audit.api.AuditTrail;
+import com.maraberto.beaches.api.RiskZoneChanged;
 import com.maraberto.beaches.api.RiskZoneRequest;
 import com.maraberto.beaches.api.RiskZoneView;
 import com.maraberto.beaches.domain.RiskPersistence;
@@ -20,6 +21,7 @@ import org.locationtech.jts.geom.LinearRing;
 import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.PrecisionModel;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,17 +42,26 @@ public class RiskZoneManagementService {
 
     private final RiskZoneManagementRepository repository;
     private final AuditTrail auditTrail;
+    private final ApplicationEventPublisher events;
 
     @Autowired
     public RiskZoneManagementService(
             RiskZoneManagementRepository repository,
-            AuditTrail auditTrail) {
+            AuditTrail auditTrail,
+            ApplicationEventPublisher events) {
         this.repository = repository;
         this.auditTrail = auditTrail;
+        this.events = events;
+    }
+
+    public RiskZoneManagementService(
+            RiskZoneManagementRepository repository,
+            AuditTrail auditTrail) {
+        this(repository, auditTrail, event -> {});
     }
 
     public RiskZoneManagementService(RiskZoneManagementRepository repository) {
-        this(repository, event -> {});
+        this(repository, event -> {}, event -> {});
     }
 
     public record Actor(UUID userId, boolean admin, boolean coordinator) {
@@ -81,6 +92,7 @@ public class RiskZoneManagementService {
         recordAudit(actor, AuditActions.RISK_ZONE_CREATED, id, Map.of(
                 "beachId", request.beachId().toString(),
                 "riskType", request.riskType().name()));
+        events.publishEvent(new RiskZoneChanged(id));
         return repository.findById(id)
                 .orElseThrow(() -> new RiskZoneNotFoundException(id));
     }
@@ -114,6 +126,7 @@ public class RiskZoneManagementService {
         recordAudit(actor, AuditActions.RISK_ZONE_UPDATED, id, Map.of(
                 "beachId", request.beachId().toString(),
                 "riskType", request.riskType().name()));
+        events.publishEvent(new RiskZoneChanged(id));
         return repository.findById(id)
                 .orElseThrow(() -> new RiskZoneNotFoundException(id));
     }
@@ -134,6 +147,7 @@ public class RiskZoneManagementService {
         recordAudit(actor, AuditActions.RISK_ZONE_STATUS_CHANGED, id, Map.of(
                 "beachId", existing.beachId().toString(),
                 "active", active));
+        events.publishEvent(new RiskZoneChanged(id));
         return repository.findById(id)
                 .orElseThrow(() -> new RiskZoneNotFoundException(id));
     }
@@ -153,6 +167,7 @@ public class RiskZoneManagementService {
         }
         recordAudit(actor, AuditActions.RISK_ZONE_CONFIRMED, id, Map.of(
                 "beachId", existing.beachId().toString()));
+        events.publishEvent(new RiskZoneChanged(id));
         return repository.findById(id)
                 .orElseThrow(() -> new RiskZoneNotFoundException(id));
     }
@@ -172,6 +187,7 @@ public class RiskZoneManagementService {
         }
         recordAudit(actor, AuditActions.RISK_ZONE_DELETED, id, Map.of(
                 "beachId", existing.beachId().toString()));
+        events.publishEvent(new RiskZoneChanged(id));
     }
 
     private void authorizeMutation(Actor actor, UUID beachId, boolean coordinatorOrAdminOnly) {

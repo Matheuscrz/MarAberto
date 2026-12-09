@@ -1,4 +1,6 @@
 import { ApiError, apiRequest } from "@/shared/lib/api-client";
+import { buildOccurrenceQuery } from "@/features/occurrences/lib/occurrence-query";
+import type { OccurrenceQuery } from "@/features/occurrences/lib/occurrence-query";
 import type {
   CloseOccurrenceInput,
   CreateOccurrenceInput,
@@ -6,30 +8,11 @@ import type {
   Occurrence,
   OccurrenceDetail,
   OccurrencePage,
-  OccurrenceStatus,
   UpdateOccurrenceInput,
   VictimView,
 } from "@/features/occurrences/types";
 
-export interface OccurrenceQuery {
-  /** Tamanho da página; o servidor usa 20 quando omitido e limita a 100. */
-  readonly limit?: number;
-  readonly status?: OccurrenceStatus;
-  /** Só o que ainda pede ação: atendimento aberto/em curso ou CIOSP pendente. */
-  readonly active?: boolean;
-  /** Só as encerradas (desfecho, cancelamento ou falso alarme). */
-  readonly closed?: boolean;
-  /** Só o que ainda falta transcrever no CIOSP. */
-  readonly ciospPending?: boolean;
-  /** Início do período do fato (ISO-8601, inclusive). */
-  readonly from?: string;
-  /** Fim do período do fato (ISO-8601, exclusivo). */
-  readonly to?: string;
-  /** Localiza a ficha aberta pelo ack de um chamado do SOS. */
-  readonly emergencyCallId?: string;
-  readonly beforeOccurredAt?: string;
-  readonly beforeNumber?: number;
-}
+export type { OccurrenceQuery };
 
 /**
  * Ocorrências visíveis para quem consulta.
@@ -43,7 +26,7 @@ export async function fetchOccurrences(
   query: OccurrenceQuery = {},
 ): Promise<OccurrencePage> {
   return apiRequest<OccurrencePage>(
-    `/api/v1/occurrences?${queryString(query)}`,
+    `/api/v1/occurrences?${buildOccurrenceQuery(query)}`,
     {},
   );
 }
@@ -60,25 +43,6 @@ export async function fetchOccurrenceByEmergencyCall(
 ): Promise<Occurrence | null> {
   const page = await fetchOccurrences({ emergencyCallId, limit: 1 });
   return page.items[0] ?? null;
-}
-
-function queryString(query: OccurrenceQuery): string {
-  const params = new URLSearchParams();
-  params.set("limit", String(query.limit ?? 20));
-  if (query.status) params.set("status", query.status);
-  if (query.active) params.set("active", "true");
-  if (query.closed) params.set("closed", "true");
-  if (query.ciospPending) params.set("ciospPending", "true");
-  if (query.from) params.set("from", query.from);
-  if (query.to) params.set("to", query.to);
-  if (query.emergencyCallId) {
-    params.set("emergencyCallId", query.emergencyCallId);
-  }
-  if (query.beforeOccurredAt && query.beforeNumber !== undefined) {
-    params.set("beforeOccurredAt", query.beforeOccurredAt);
-    params.set("beforeNumber", String(query.beforeNumber));
-  }
-  return params.toString();
 }
 
 export async function fetchOccurrence(

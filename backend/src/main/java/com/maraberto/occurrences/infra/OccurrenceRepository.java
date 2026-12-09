@@ -10,6 +10,7 @@ import com.maraberto.occurrences.domain.OccurrenceOrigin;
 import com.maraberto.occurrences.domain.OccurrenceOutcome;
 import com.maraberto.occurrences.domain.OccurrenceStatus;
 import com.maraberto.shared.security.crypto.SensitiveDataProtector;
+import com.maraberto.shared.text.TextNormalizer;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -83,7 +84,11 @@ public class OccurrenceRepository {
                     LIMIT 1
                 ) area ON TRUE
                 WHERE c.acknowledged_at IS NOT NULL
+                  AND c.synthetic = FALSE
                   AND c.status IN ('ACKNOWLEDGED', 'EN_ROUTE', 'ON_SCENE')
+                  AND NOT EXISTS (
+                      SELECT 1 FROM occurrences o WHERE o.emergency_call_id = c.id
+                  )
                   AND (%s)
                 ON CONFLICT (emergency_call_id) DO NOTHING
                 RETURNING id
@@ -226,6 +231,26 @@ public class OccurrenceRepository {
             Instant beforeOccurredAt,
             Long beforeNumber,
             int limit) {
+        return findAll(
+                userId, allScopes, bypassTerritorialScope, status, emergencyCallId, activeOnly,
+                closedOnly, ciospPending, from, to, null, beforeOccurredAt, beforeNumber, limit);
+    }
+
+    public List<OccurrenceView> findAll(
+            UUID userId,
+            boolean allScopes,
+            boolean bypassTerritorialScope,
+            OccurrenceStatus status,
+            UUID emergencyCallId,
+            boolean activeOnly,
+            boolean closedOnly,
+            boolean ciospPending,
+            Instant from,
+            Instant to,
+            String query,
+            Instant beforeOccurredAt,
+            Long beforeNumber,
+            int limit) {
         MapSqlParameterSource params = scopeParams(userId, allScopes, bypassTerritorialScope)
                 .addValue("status", status == null ? null : status.name(), Types.VARCHAR)
                 .addValue("limit", limit);
@@ -259,6 +284,7 @@ public class OccurrenceRepository {
             sql.append(" AND o.emergency_call_id = :emergencyCallId");
             params.addValue("emergencyCallId", emergencyCallId, Types.OTHER);
         }
+        appendSearchFilter(sql, params, query);
         if (beforeOccurredAt != null) {
             // Keyset sobre (occurred_at, number): o par é único e não muda
             // quando a ocorrência é encerrada, então paginar não repete nem
@@ -270,6 +296,51 @@ public class OccurrenceRepository {
         }
         sql.append(" ORDER BY o.occurred_at DESC, o.number DESC LIMIT :limit");
         return jdbc.query(sql.toString(), params, (rs, rowNum) -> view(rs));
+    }
+
+    private void appendSearchFilter(StringBuilder sql, MapSqlParameterSource params, String rawQuery) {
+        String qNorm = TextNormalizer.normalize(rawQuery);
+        if (qNorm.isEmpty()) {
+            return;
+        }
+        String escaped = qNorm
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+        params.addValue("qNorm", qNorm, Types.VARCHAR);
+        params.addValue("qContains", "%" + escaped + "%", Types.VARCHAR);
+
+        String numCandidate = qNorm.startsWith("#") ? qNorm.substring(1).trim() : qNorm;
+        boolean isNumeric = !numCandidate.isEmpty() && numCandidate.chars().allMatch(Character::isDigit);
+        if (isNumeric) {
+            params.addValue("qNumPrefix", numCandidate + "%", Types.VARCHAR);
+        }
+
+        sql.append(" AND (");
+        if (isNumeric) {
+            sql.append("CAST(o.number AS TEXT) LIKE :qNumPrefix ESCAPE '\\' OR ");
+        }
+        sql.append("maraberto_unaccent(lower(coalesce(b.name, ''))) LIKE :qContains ESCAPE '\\'")
+                .append(" OR maraberto_unaccent(lower(coalesce(s.name, ''))) LIKE :qContains ESCAPE '\\'")
+                .append(" OR maraberto_unaccent(lower(coalesce(p.name, ''))) LIKE :qContains ESCAPE '\\'")
+                .append(" OR maraberto_unaccent(lower(coalesce(ru.name, ''))) LIKE :qContains ESCAPE '\\'")
+                .append(" OR maraberto_unaccent(lower(coalesce(o.reference_text, ''))) LIKE :qContains ESCAPE '\\'")
+                .append(" OR lower(coalesce(o.ciosp_protocol, '')) LIKE :qContains ESCAPE '\\'")
+                .append(" OR lower(coalesce(o.external_protocol, '')) LIKE :qContains ESCAPE '\\'");
+
+        if (qNorm.length() >= 3) {
+            jdbc.getJdbcTemplate().queryForObject(
+                    "SELECT set_config('pg_trgm.word_similarity_threshold', '0.35', true)",
+                    String.class);
+            sql.append(" OR :qNorm <% maraberto_unaccent(lower(coalesce(b.name, '')))")
+                    .append(" OR :qNorm <% maraberto_unaccent(lower(coalesce(s.name, '')))")
+                    .append(" OR :qNorm <% maraberto_unaccent(lower(coalesce(p.name, '')))")
+                    .append(" OR :qNorm <% maraberto_unaccent(lower(coalesce(ru.name, '')))")
+                    .append(" OR :qNorm <% maraberto_unaccent(lower(coalesce(o.reference_text, '')))")
+                    .append(" OR :qNorm <% lower(coalesce(o.ciosp_protocol, ''))")
+                    .append(" OR :qNorm <% lower(coalesce(o.external_protocol, ''))");
+        }
+        sql.append(")");
     }
 
     public Optional<OccurrenceDetail> findDetail(

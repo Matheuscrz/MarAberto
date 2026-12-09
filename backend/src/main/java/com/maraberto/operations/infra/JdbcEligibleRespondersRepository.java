@@ -46,158 +46,62 @@ public class JdbcEligibleRespondersRepository implements EligibleRespondersPort 
             WITH sos AS (
                 SELECT CAST(ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326) AS geography) AS point
             )
-            SELECT s.user_id, s.id AS shift_session_id, s.post_id, s.mobile_base_id,
-                   -- A distância é do plantão: a posição reportada vale mais que a
-                   -- estrutura, que pode estar a centenas de km de onde a pessoa está.
-                   ST_Distance(COALESCE(s.last_position, p.location), sos.point) AS distance_m,
-                   -- Sem posição reportada a distância vem do cadastro do posto, que
-                   -- pode estar longe de onde o guarda-vidas está: isso é sinal, não
-                   -- detalhe. `stale` cobre "nunca reportou" e "reportou há muito".
-                   (s.last_position_at IS NULL OR s.last_position_at < :staleBefore)
+            SELECT sp.user_id,
+                   sp.shift_session_id,
+                   sp.post_id,
+                   sp.mobile_base_id,
+                   ST_Distance(sp.effective_position, sos.point) AS distance_m,
+                   (sp.last_position_at IS NULL OR sp.last_position_at < :staleBefore)
                        AS position_stale
-            FROM lifeguard_posts p
-            JOIN sos ON TRUE
-            JOIN shift_sessions s ON s.post_id = p.id AND s.ended_at IS NULL
-            JOIN operational_users u ON u.id = s.user_id AND u.active
-            WHERE p.active
-              -- Lease do plantão: app fechado à força não recebe chamado.
-              AND s.last_seen_at >= :aliveSince
-              -- O prefiltro do GiST não pode entrar aqui: um posto distante com o
-              -- operador em campo perto do chamado ficaria de fora. O conjunto
-              -- varrido é o de plantões abertos (índice parcial da V8).
-              -- `LEAST` aplica o teto da instalação: um raio cadastrado errado
-              -- (ou muito generoso) não pode chamar quem está longe demais.
-              AND ST_DWithin(COALESCE(s.last_position, p.location), sos.point,
-                             LEAST(COALESCE(p.coverage_radius_m, :defaultRadiusMeters) + :accuracyBufferMeters,
-                                   :maxRadiusMeters))
-            UNION ALL
-            SELECT s.user_id, s.id, s.post_id, s.mobile_base_id,
-                   ST_Distance(COALESCE(s.last_position, b.location), sos.point) AS distance_m,
-                   (s.last_position_at IS NULL OR s.last_position_at < :staleBefore) AS position_stale
-            FROM mobile_bases b
-            JOIN sos ON TRUE
-            JOIN shift_sessions s ON s.mobile_base_id = b.id AND s.ended_at IS NULL
-            JOIN operational_users u ON u.id = s.user_id AND u.active
-            WHERE b.active
-              AND s.last_seen_at >= :aliveSince
-              AND ST_DWithin(COALESCE(s.last_position, b.location), sos.point,
-                             LEAST(COALESCE(b.coverage_radius_m, :defaultRadiusMeters) + :accuracyBufferMeters,
-                                   :maxRadiusMeters))
-            UNION ALL
-            -- Plantão sem posto/base: só a posição do guarda-vidas conta. O
-            -- raio é o padrão da instalação; não há estrutura para herdar.
-            SELECT s.user_id, s.id, s.post_id, s.mobile_base_id,
-                   ST_Distance(s.last_position, sos.point) AS distance_m,
-                   (s.last_position_at IS NULL OR s.last_position_at < :staleBefore)
-                       AS position_stale
-            FROM shift_sessions s
-            JOIN sos ON TRUE
-            JOIN operational_users u ON u.id = s.user_id AND u.active
-            WHERE s.ended_at IS NULL
-              AND s.post_id IS NULL
-              AND s.mobile_base_id IS NULL
-              AND s.last_position IS NOT NULL
-              AND s.last_seen_at >= :aliveSince
-              AND ST_DWithin(s.last_position, sos.point,
-                             LEAST(:defaultRadiusMeters + :accuracyBufferMeters, :maxRadiusMeters))
-            ORDER BY distance_m
-            LIMIT :maxResults
+              FROM open_shift_positions sp
+              JOIN sos ON TRUE
+             WHERE sp.last_seen_at >= :aliveSince
+               AND ST_DWithin(
+                       sp.effective_position,
+                       sos.point,
+                       LEAST(COALESCE(sp.coverage_radius_m, :defaultRadiusMeters) + :accuracyBufferMeters,
+                             :maxRadiusMeters))
+             ORDER BY distance_m
+             LIMIT :maxResults
             """;
 
     private static final String RING_SQL = """
             WITH sos AS (
                 SELECT CAST(ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326) AS geography) AS point
             )
-            SELECT s.user_id, s.id AS shift_session_id, s.post_id, s.mobile_base_id,
-                   ST_Distance(COALESCE(s.last_position, p.location), sos.point) AS distance_m,
-                   (s.last_position_at IS NULL OR s.last_position_at < :staleBefore)
+            SELECT sp.user_id,
+                   sp.shift_session_id,
+                   sp.post_id,
+                   sp.mobile_base_id,
+                   ST_Distance(sp.effective_position, sos.point) AS distance_m,
+                   (sp.last_position_at IS NULL OR sp.last_position_at < :staleBefore)
                        AS position_stale
-            FROM lifeguard_posts p
-            JOIN sos ON TRUE
-            JOIN shift_sessions s ON s.post_id = p.id AND s.ended_at IS NULL
-            JOIN operational_users u ON u.id = s.user_id AND u.active
-            WHERE p.active
-              AND s.last_seen_at >= :aliveSince
-              -- Anel absoluto: o raio cadastrado do posto não entra aqui. Ele já
-              -- foi usado no round 1; a escada existe justamente para ir além.
-              AND ST_DWithin(COALESCE(s.last_position, p.location), sos.point, :ringMeters)
-              AND NOT (s.user_id = ANY (CAST(:excluded AS uuid[])))
-            UNION ALL
-            SELECT s.user_id, s.id AS shift_session_id, s.post_id, s.mobile_base_id,
-                   ST_Distance(COALESCE(s.last_position, b.location), sos.point) AS distance_m,
-                   (s.last_position_at IS NULL OR s.last_position_at < :staleBefore)
-                       AS position_stale
-            FROM mobile_bases b
-            JOIN sos ON TRUE
-            JOIN shift_sessions s ON s.mobile_base_id = b.id AND s.ended_at IS NULL
-            JOIN operational_users u ON u.id = s.user_id AND u.active
-            WHERE b.active
-              AND s.last_seen_at >= :aliveSince
-              AND ST_DWithin(COALESCE(s.last_position, b.location), sos.point, :ringMeters)
-              AND NOT (s.user_id = ANY (CAST(:excluded AS uuid[])))
-            UNION ALL
-            SELECT s.user_id, s.id, s.post_id, s.mobile_base_id,
-                   ST_Distance(s.last_position, sos.point) AS distance_m,
-                   (s.last_position_at IS NULL OR s.last_position_at < :staleBefore)
-                       AS position_stale
-            FROM shift_sessions s
-            JOIN sos ON TRUE
-            JOIN operational_users u ON u.id = s.user_id AND u.active
-            WHERE s.ended_at IS NULL
-              AND s.post_id IS NULL
-              AND s.mobile_base_id IS NULL
-              AND s.last_position IS NOT NULL
-              AND s.last_seen_at >= :aliveSince
-              AND ST_DWithin(s.last_position, sos.point, :ringMeters)
-              AND NOT (s.user_id = ANY (CAST(:excluded AS uuid[])))
-            ORDER BY distance_m
-            LIMIT :maxResults
+              FROM open_shift_positions sp
+              JOIN sos ON TRUE
+             WHERE sp.last_seen_at >= :aliveSince
+               AND ST_DWithin(sp.effective_position, sos.point, :ringMeters)
+               AND NOT (sp.user_id = ANY (CAST(:excluded AS uuid[])))
+             ORDER BY distance_m
+             LIMIT :maxResults
             """;
 
     private static final String NEAREST_SQL = """
             WITH sos AS (
                 SELECT CAST(ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326) AS geography) AS point
             )
-            SELECT s.user_id, s.id AS shift_session_id, s.post_id, s.mobile_base_id,
-                   ST_Distance(COALESCE(s.last_position, p.location), sos.point) AS distance_m,
-                   (s.last_position_at IS NULL OR s.last_position_at < :staleBefore)
+            SELECT sp.user_id,
+                   sp.shift_session_id,
+                   sp.post_id,
+                   sp.mobile_base_id,
+                   ST_Distance(sp.effective_position, sos.point) AS distance_m,
+                   (sp.last_position_at IS NULL OR sp.last_position_at < :staleBefore)
                        AS position_stale
-            FROM shift_sessions s
-            JOIN sos ON TRUE
-            JOIN lifeguard_posts p ON p.id = s.post_id AND p.active
-            JOIN operational_users u ON u.id = s.user_id AND u.active
-            WHERE s.ended_at IS NULL
-              AND s.last_seen_at >= :aliveSince
-              AND s.post_id IS NOT NULL
-              -- Fora do teto não é "vizinho": a coordenação assume o chamado.
-              AND ST_DWithin(COALESCE(s.last_position, p.location), sos.point, :maxRadiusMeters)
-            UNION ALL
-            SELECT s.user_id, s.id, s.post_id, s.mobile_base_id,
-                   ST_Distance(COALESCE(s.last_position, b.location), sos.point) AS distance_m,
-                   (s.last_position_at IS NULL OR s.last_position_at < :staleBefore) AS position_stale
-            FROM shift_sessions s
-            JOIN sos ON TRUE
-            JOIN mobile_bases b ON b.id = s.mobile_base_id AND b.active
-            JOIN operational_users u ON u.id = s.user_id AND u.active
-            WHERE s.ended_at IS NULL
-              AND s.last_seen_at >= :aliveSince
-              AND s.mobile_base_id IS NOT NULL
-              AND ST_DWithin(COALESCE(s.last_position, b.location), sos.point, :maxRadiusMeters)
-            UNION ALL
-            SELECT s.user_id, s.id, s.post_id, s.mobile_base_id,
-                   ST_Distance(s.last_position, sos.point) AS distance_m,
-                   (s.last_position_at IS NULL OR s.last_position_at < :staleBefore) AS position_stale
-            FROM shift_sessions s
-            JOIN sos ON TRUE
-            JOIN operational_users u ON u.id = s.user_id AND u.active
-            WHERE s.ended_at IS NULL
-              AND s.post_id IS NULL
-              AND s.mobile_base_id IS NULL
-              AND s.last_position IS NOT NULL
-              AND s.last_seen_at >= :aliveSince
-              AND ST_DWithin(s.last_position, sos.point, :maxRadiusMeters)
-            ORDER BY distance_m
-            LIMIT :fallbackResults
+              FROM open_shift_positions sp
+              JOIN sos ON TRUE
+             WHERE sp.last_seen_at >= :aliveSince
+               AND ST_DWithin(sp.effective_position, sos.point, :maxRadiusMeters)
+             ORDER BY distance_m
+             LIMIT :fallbackResults
             """;
 
     private final NamedParameterJdbcTemplate jdbc;

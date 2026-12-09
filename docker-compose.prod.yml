@@ -2,9 +2,16 @@
 # Todas as credenciais e segredos são obrigatórios via `.env` (sem defaults).
 # Uso: docker compose -f docker-compose.prod.yml up -d --build
 name: maraberto-prod
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 
 services:
   backend:
+    logging: *default-logging
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -75,6 +82,7 @@ services:
   postgres:
     image: postgis/postgis:16-3.4
     container_name: maraberto-postgres
+    command: ["postgres", "-c", "random_page_cost=1.1"]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-maraberto}
       POSTGRES_USER: ${POSTGRES_USER:?defina POSTGRES_USER no .env}

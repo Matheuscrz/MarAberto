@@ -104,3 +104,12 @@ jobs:
 
       - name: Executar testes unitários e de widget
         run: flutter test
+
+      - name: Configurar JDK 17 para validação do build Android
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Validar build do APK (debug)
+        run: flutter build apk --debug

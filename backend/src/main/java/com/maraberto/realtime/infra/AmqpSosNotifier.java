@@ -3,6 +3,7 @@ package com.maraberto.realtime.infra;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.maraberto.realtime.api.SosNotifierPort;
+import com.maraberto.shared.observability.CorrelationContext;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -48,9 +49,11 @@ public class AmqpSosNotifier implements SosNotifierPort {
         this.confirmTimeoutMs = confirmTimeoutMs;
         this.rabbitTemplate.setMandatory(true);
         this.rabbitTemplate.setReturnsCallback(returned -> {
-            String correlationId = returned.getMessage().getMessageProperties().getCorrelationId();
-            if (correlationId != null) {
-                returnedMessages.put(correlationId, returned);
+            // O correlationId da propriedade é o da operação do SOS e se repete
+            // entre destinatários; o messageId (dispatchId) é único por envio.
+            String messageId = returned.getMessage().getMessageProperties().getMessageId();
+            if (messageId != null) {
+                returnedMessages.put(messageId, returned);
             }
         });
     }
@@ -65,8 +68,13 @@ public class AmqpSosNotifier implements SosNotifierPort {
         String dispatchId = jsonPayload.path("dispatchId").asText("");
         String messageId = dispatchId.isBlank() ? UUID.randomUUID().toString() : dispatchId;
 
-        String correlationId = UUID.randomUUID().toString();
-        CorrelationData correlationData = new CorrelationData(correlationId);
+        // Propriedade AMQP de correlação (ADR-032): o consumidor a reaplica no
+        // MDC para que STOMP e push carreguem o mesmo correlationId da abertura.
+        String sosCorrelationId = CorrelationContext.safeOrDefault(
+                CorrelationContext.correlationIdOrTrace());
+        // O CorrelationData identifica o confirm do publisher e não precisa ser
+        // o mesmo id da operação; usar o dispatchId como chave do returns.
+        CorrelationData correlationData = new CorrelationData(UUID.randomUUID().toString());
         SosAmqpMessage envelope = new SosAmqpMessage(userId, jsonPayload);
 
         try {
@@ -77,14 +85,14 @@ public class AmqpSosNotifier implements SosNotifierPort {
                     message -> {
                         message.getMessageProperties().setDeliveryMode(MessageDeliveryMode.PERSISTENT);
                         message.getMessageProperties().setMessageId(messageId);
-                        message.getMessageProperties().setCorrelationId(correlationId);
+                        message.getMessageProperties().setCorrelationId(sosCorrelationId);
                         return message;
                     },
                     correlationData);
 
             CorrelationData.Confirm confirm = correlationData.getFuture()
                     .get(confirmTimeoutMs, TimeUnit.MILLISECONDS);
-            ReturnedMessage returned = returnedMessages.remove(correlationId);
+            ReturnedMessage returned = returnedMessages.remove(messageId);
             if (returned != null) {
                 throw new IllegalStateException(
                         "Mensagem SOS retornada como não roteável: " + returned.getReplyText());
@@ -95,10 +103,10 @@ public class AmqpSosNotifier implements SosNotifierPort {
             }
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            returnedMessages.remove(correlationId);
+            returnedMessages.remove(messageId);
             throw new IllegalStateException("Thread interrompida aguardando confirm do RabbitMQ", exception);
         } catch (ExecutionException | TimeoutException exception) {
-            returnedMessages.remove(correlationId);
+            returnedMessages.remove(messageId);
             throw new IllegalStateException("Falha aguardando confirm do RabbitMQ", exception);
         }
     }

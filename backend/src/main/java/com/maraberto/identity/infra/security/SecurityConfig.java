@@ -59,7 +59,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
-                        // Métricas (JVM, HTTP, pools) são de operação, não de campo:
+                        // Scrape do Prometheus (ADR-032): sem JWT, mas a exposição
+                        // é restrita à rede interna — o Nginx nunca projeta
+                        // /actuator e a produção não publica a porta do backend.
+                        .requestMatchers(HttpMethod.GET, "/actuator/prometheus").permitAll()
+                        // Demais métricas (JVM, HTTP, pools) são de operação, não de campo:
                         // qualquer sessão autenticada as lia, inclusive LIFEGUARD.
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
                         // Swagger/OpenAPI só é público em perfis explícitos `dev`/`local` (F-03);

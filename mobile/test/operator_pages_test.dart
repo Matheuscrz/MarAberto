@@ -46,6 +46,25 @@ class _FakeOperatorApi extends OperatorApi {
     ackedCallId = callId;
   }
 
+  String? closedOccurrenceId;
+  Map<String, dynamic>? closedPayload;
+
+  @override
+  Future<OccurrenceDetail?> occurrenceByCall(String callId) async {
+    if (callId != 'call-1') return null;
+    return occurrence('occ-1');
+  }
+
+  @override
+  Future<OccurrenceDetail> closeOccurrence(
+    String id,
+    Map<String, dynamic> body,
+  ) async {
+    closedOccurrenceId = id;
+    closedPayload = body;
+    return occurrence(id);
+  }
+
   @override
   Future<List<BeachOption>> riskZoneBeaches() async => const [
         BeachOption(
@@ -261,6 +280,66 @@ void main() {
     await tester.tap(assumeButton);
     await tester.pumpAndSettle();
     expect(api.ackedCallId, 'call-1');
+  });
+
+  testWidgets('SosPage encerra o atendimento direto no card', (tester) async {
+    final api = _FakeOperatorApi()
+      ..assignedList = [
+        const DispatchAssignedCall(
+          callId: 'call-1',
+          status: 'ACKNOWLEDGED',
+          round: 1,
+          latitude: -10.95,
+          longitude: -37.04,
+          accuracyMeters: 10,
+          distanceMeters: 150,
+          positionStale: false,
+          createdAt: '2026-12-02T10:00:00Z',
+          acknowledgedAt: '2026-12-02T10:01:00Z',
+          dispatchId: 'disp-1',
+          currentDistanceMeters: null,
+          currentPositionAt: null,
+          currentPositionStale: false,
+        ),
+      ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SosPage(
+            api: api,
+            locationService: _StubLocationService(),
+            initials: 'AC',
+            onOpenProfile: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final closeButton = find.text('Encerrar atendimento');
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(closeButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Desfecho'), findsOneWidget);
+    await tester.enterText(
+      find.byType(TextField),
+      'Banhista retirado da correnteza e liberado no local.',
+    );
+    final confirm = find.text('Confirmar encerramento');
+    await tester.ensureVisible(confirm);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    expect(api.closedOccurrenceId, 'occ-1');
+    expect(api.closedPayload?['outcome'], 'RESOLVED');
+    expect(
+      api.closedPayload?['summary'],
+      'Banhista retirado da correnteza e liberado no local.',
+    );
   });
 
   testWidgets('OccurrencesPage lista ocorrências e OccurrenceSheet fixa botão de encerrar',

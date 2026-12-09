@@ -5,6 +5,7 @@ import com.maraberto.beaches.api.BeachMap;
 import com.maraberto.beaches.api.BathingAreaMapChanged;
 import com.maraberto.beaches.api.BeachChanged;
 import com.maraberto.beaches.api.NearbyBeaches;
+import com.maraberto.beaches.api.PublicSearchHit;
 import com.maraberto.beaches.infra.PublicBeachRepository;
 import java.time.Duration;
 import java.time.Instant;
@@ -46,6 +47,7 @@ public class BeachMapQueryService {
     private static final int CACHE_MAX_ENTRIES = 512;
 
     private final PublicBeachRepository repository;
+    private final SearchPort searchPort;
     private final ReentrantLock cacheLock = new ReentrantLock();
     /** LRU nativo limitado para evitar cache stampede (zero dependência externa). */
     private final Map<String, CacheEntry> cache = new LinkedHashMap<>(CACHE_MAX_ENTRIES, 0.75f, true) {
@@ -55,8 +57,20 @@ public class BeachMapQueryService {
         }
     };
 
-    public BeachMapQueryService(PublicBeachRepository repository) {
+    public BeachMapQueryService(PublicBeachRepository repository, SearchPort searchPort) {
         this.repository = repository;
+        this.searchPort = searchPort;
+    }
+
+    public java.util.List<PublicSearchHit> search(String query, Double latitude, Double longitude, int limit) {
+        if ((latitude == null) != (longitude == null)) {
+            throw new InvalidLocationException("Informe latitude e longitude juntas para ordenar por distância");
+        }
+        if (latitude != null) {
+            requireLatitude(latitude);
+            requireLongitude(longitude);
+        }
+        return searchPort.searchPublic(query, latitude, longitude, limit);
     }
 
     public NearbyBeaches nearby(Double latitude, Double longitude, Integer radiusMeters) {

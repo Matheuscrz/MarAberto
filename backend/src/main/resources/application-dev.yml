@@ -1,0 +1,9 @@
+# Perfil de desenvolvimento local. Suba com `SPRING_PROFILES_ACTIVE=dev ./gradlew bootRun --no-daemon`.
+#
+# Mantém o Swagger/OpenAPI desligado por padrão em `application.yml` e `application-prod.yml` (F-03),
+# habilitando-o automaticamente apenas quando o perfil `dev` é ativado explicitamente.
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

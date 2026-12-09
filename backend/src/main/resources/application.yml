@@ -204,6 +204,19 @@ maraberto:
       # Publicação imediata pós-commit em Virtual Thread para não adicionar
       # latência de broker à resposta HTTP do SOS quando o RabbitMQ está fora.
       async-dispatch: ${EMERGENCY_OUTBOX_ASYNC_DISPATCH:true}
+  observability:
+    synthetic-probe:
+      # Sonda sintética isolada (ADR-032): cria um chamado synthetic=true para
+      # destinatários de probe, sem escalonamento para operadores reais.
+      enabled: ${SYNTHETIC_PROBE_ENABLED:false}
+      interval: ${SYNTHETIC_PROBE_INTERVAL:PT1M}
+      timeout: ${SYNTHETIC_PROBE_TIMEOUT:PT10S}
+      require-ack: ${SYNTHETIC_PROBE_REQUIRE_ACK:true}
+      # Obrigatório quando enabled=true: sem destinatários de probe o boot falha.
+      recipient-user-ids: ${SYNTHETIC_PROBE_RECIPIENT_IDS:}
+      latitude: ${SYNTHETIC_PROBE_LAT:-10.985}
+      longitude: ${SYNTHETIC_PROBE_LON:-37.048}
+      retention: ${SYNTHETIC_PROBE_RETENTION:P1D}
   security:
     cookie:
       # `true` exige HTTPS e é o único valor aceito no perfil `prod`. Em dev
@@ -276,6 +289,13 @@ maraberto:
       # despacho sem o importador de mapeamento. Desligado por padrão e
       # recusado no perfil `prod`.
       enabled: ${OPERATIONS_DEV_SEED:false}
+    mobile-bases:
+      # Base móvel sem nenhum plantão aberto por este prazo é desativada
+      # automaticamente (soft delete, com auditoria). Encerrar um turno sozinho
+      # não desativa a estrutura (ADR-028 emendada pela ADR-033).
+      idle-timeout: ${OPERATIONS_MOBILE_BASE_IDLE_TIMEOUT:PT24H}
+      sweep-interval: ${OPERATIONS_MOBILE_BASE_SWEEP_INTERVAL:PT30M}
+      sweep-initial-delay: ${OPERATIONS_MOBILE_BASE_SWEEP_INITIAL_DELAY:PT5M}
   occupancy:
     # Janela móvel do indicador anônimo (RF10/RN06): abaixo da amostra mínima
     # e sem observação de campo vigente, a API responde "dados insuficientes".
@@ -296,6 +316,23 @@ maraberto:
     observation-ttl: ${OCCUPANCY_OBSERVATION_TTL:PT60M}
     # Expurgo das amostras na própria escrita: não guardamos trilha.
     retention: ${OCCUPANCY_RETENTION:PT24H}
+  analytics:
+    # Janela padrão e teto máximo das consultas analíticas da coordenação.
+    default-range-days: ${ANALYTICS_DEFAULT_RANGE_DAYS:30}
+    max-range-days: ${ANALYTICS_MAX_RANGE_DAYS:366}
+    default-timezone: ${ANALYTICS_DEFAULT_TIMEZONE:America/Sao_Paulo}
+    heatmap-default-cell-meters: ${ANALYTICS_HEATMAP_DEFAULT_CELL_METERS:150}
+    heatmap-min-cell-meters: ${ANALYTICS_HEATMAP_MIN_CELL_METERS:100}
+    heatmap-max-cell-meters: ${ANALYTICS_HEATMAP_MAX_CELL_METERS:2000}
+    heatmap-max-cells: ${ANALYTICS_HEATMAP_MAX_CELLS:5000}
+    occupancy-rollup-enabled: ${ANALYTICS_OCCUPANCY_ROLLUP_ENABLED:true}
+    occupancy-rollup-delay: ${ANALYTICS_OCCUPANCY_ROLLUP_DELAY:PT15M}
+    occupancy-rollup-initial-delay: ${ANALYTICS_OCCUPANCY_ROLLUP_INITIAL_DELAY:PT2M}
+    occupancy-rollup-lookback-hours: ${ANALYTICS_OCCUPANCY_ROLLUP_LOOKBACK_HOURS:2}
+    occupancy-minimum-sample: ${OCCUPANCY_MINIMUM_SAMPLE:5}
+    occupancy-moderate-threshold: ${OCCUPANCY_MODERATE_THRESHOLD:10}
+    occupancy-high-threshold: ${OCCUPANCY_HIGH_THRESHOLD:25}
+    occupancy-extreme-threshold: ${OCCUPANCY_EXTREME_THRESHOLD:50}
   flags:
     # Validade padrão da sinalização (RN01). O lançamento pode pedir de 0,5 h
     # a 24 h; sem pedido explícito, vale este prazo. Depois dele a bandeira
@@ -344,6 +381,21 @@ server:
     max-swallow-size: 64KB
 
 management:
+  metrics:
+    tags:
+      # Tag comum a todas as métricas: diferencia instalações/forks no Prometheus.
+      application: ${MANAGEMENT_METRICS_APPLICATION:maraberto}
+    distribution:
+      # Histograma do endpoint HTTP para p50/p95/p99 no Grafana e alertas de 5xx.
+      percentiles-histogram:
+        "[http.server.requests]": true
+        # Histogramas de negócio: sem buckets não há histogram_quantile nos alertas.
+        "[sos.time.to.notify]": true
+        "[sos.time.to.ack]": true
+      slo:
+        "[http.server.requests]": 50ms,100ms,250ms,500ms,1s,2s,3s,5s
+        "[sos.time.to.notify]": 500ms,1s,2s,3s,5s
+        "[sos.time.to.ack]": 5s,10s,20s,30s,60s,120s
   health:
     mail:
       # E-mail é opcional por instalação (MAIL_ENABLED=false por padrão): não pode
@@ -360,7 +412,9 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        # `prometheus` liberado sem JWT no SecurityConfig, mas só alcançável
+        # pela rede interna (Nginx não projeta /actuator) — ADR-032.
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       show-details: when-authorized

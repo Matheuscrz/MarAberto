@@ -30,7 +30,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -108,17 +107,32 @@ public class AdminUserService {
                 : base.and((root, criteriaQuery, cb) ->
                         cb.lessThan(root.get("seq"), afterSeq));
 
-        List<OperationalUser> found = users.findAll(
-                        page,
-                        PageRequest.of(0, size + 1, Sort.by(Sort.Direction.DESC, "seq")))
-                .getContent();
+        List<OperationalUserRepository.AdminUserSummary> found = users.findBy(
+                page,
+                q -> q.as(OperationalUserRepository.AdminUserSummary.class)
+                        .sortBy(Sort.by(Sort.Direction.DESC, "seq"))
+                        .limit(size + 1)
+                        .all());
         boolean hasMore = found.size() > size;
-        List<OperationalUser> pageItems = hasMore ? found.subList(0, size) : found;
+        List<OperationalUserRepository.AdminUserSummary> pageItems =
+                hasMore ? found.subList(0, size) : found;
 
         Map<UUID, Instant> lastAccess = lastAccessByUser(
-                pageItems.stream().map(OperationalUser::getId).toList());
+                pageItems.stream().map(OperationalUserRepository.AdminUserSummary::getId).toList());
         List<AdminUserView> items = pageItems.stream()
-                .map(user -> AdminUserView.from(user, lastAccess.get(user.getId())))
+                .map(user -> new AdminUserView(
+                        user.getId(),
+                        user.getName(),
+                        user.getEmail(),
+                        user.getBadgeNumber(),
+                        user.getRole(),
+                        user.isActive(),
+                        user.isMustChangePassword(),
+                        user.isTotpEnabled(),
+                        user.getTemporaryPasswordExpiresAt(),
+                        user.getPasswordChangedAt(),
+                        user.getCreatedAt(),
+                        lastAccess.get(user.getId())))
                 .toList();
 
         String nextCursor = hasMore && !pageItems.isEmpty()

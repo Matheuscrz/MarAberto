@@ -14,7 +14,9 @@ FROM eclipse-temurin:21-jre
 
 WORKDIR /app
 
-RUN useradd --system --create-home --uid 10001 maraberto
+RUN useradd --system --create-home --uid 10001 maraberto \
+    && mkdir -p /app/logs \
+    && chown maraberto:maraberto /app/logs
 COPY --from=build /workspace/build/libs/*.jar app.jar
 RUN chown maraberto:maraberto app.jar
 

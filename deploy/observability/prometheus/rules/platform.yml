@@ -1,0 +1,33 @@
+groups:
+  - name: platform
+    rules:
+      - alert: BackendDown
+        expr: up{job="maraberto-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Backend MarAberto inacessível no scrape Prometheus"
+          description: "Instância {{ $labels.instance }} não responde em /actuator/prometheus."
+
+      - alert: Http5xxHigh
+        expr: >
+          sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(http_server_requests_seconds_count[5m])), 1)
+          > 0.01
+        for: 5m
+        labels:
+          severity: high
+        annotations:
+          summary: "Taxa de erros HTTP 5xx acima de 1%"
+          description: "Proporção atual de 5xx nos últimos 5 min: {{ $value | humanizePercentage }}."
+
+      - alert: HikariPoolSaturated
+        expr: hikaricp_connections_pending > 0
+        for: 2m
+        labels:
+          severity: high
+        annotations:
+          summary: "Pool JDBC HikariCP com threads aguardando conexão"
+          description: "Há {{ $value }} thread(s) aguardando conexão no pool {{ $labels.pool }}."

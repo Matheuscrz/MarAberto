@@ -1,4 +1,5 @@
 export { ImportMapPage } from "@/features/management/pages/ImportMapPage";
+export { ManagementAnalyticsPage } from "@/features/management/pages/ManagementAnalyticsPage";
 export { ManagementSituationPage } from "@/features/management/pages/ManagementSituationPage";
 export { ManagementTeamPage } from "@/features/management/pages/ManagementTeamPage";
 export { ManagementStationsPage } from "@/features/management/pages/ManagementStationsPage";

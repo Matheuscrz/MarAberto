@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useOutletContext } from "react-router-dom";
 import { MapPin, Navigation, RefreshCw } from "lucide-react";
 import { BEACH_KIND_LABEL } from "@/features/beaches";
-import { formatDistance } from "@/shared/lib/format";
+import { formatDistance, normalizeSearchText } from "@/shared/lib/format";
 import { sanitizeText } from "@/shared/lib/sanitize";
 import type { HomeOutletContext } from "@/app/layout/RootLayout";
 
@@ -13,22 +13,38 @@ import type { HomeOutletContext } from "@/app/layout/RootLayout";
 export function HomePage() {
   const {
     query,
+    searchResults,
+    searchLoading,
+    searchFailed,
     beaches,
     status,
     message,
     onRetryLocation,
     onSelectBeach,
+    onSelectSearchHit,
   } = useOutletContext<HomeOutletContext>();
 
+  const hasQuery = sanitizeText(query, 80).length > 0;
+
   const filteredBeaches = useMemo(() => {
-    const term = sanitizeText(query, 80).toLocaleLowerCase("pt-BR");
+    const term = normalizeSearchText(sanitizeText(query, 80));
     if (!term) return beaches;
     return beaches.filter((beach) =>
-      `${beach.name} ${beach.municipality} ${beach.state}`
-        .toLocaleLowerCase("pt-BR")
-        .includes(term),
+      normalizeSearchText(
+        `${beach.name} ${beach.municipality} ${beach.state}`,
+      ).includes(term),
     );
   }, [query, beaches]);
+
+  if (hasQuery && !searchFailed) {
+    return (
+      <SearchResultsPanel
+        searchLoading={searchLoading}
+        searchResults={searchResults}
+        onSelectSearchHit={onSelectSearchHit}
+      />
+    );
+  }
 
   if (status === "idle") {
     return (
@@ -139,5 +155,91 @@ export function HomePage() {
         </ul>
       )}
     </div>
+  );
+}
+
+function SearchResultsPanel({
+  searchLoading,
+  searchResults,
+  onSelectSearchHit,
+}: {
+  readonly searchLoading: boolean;
+  readonly searchResults: HomeOutletContext["searchResults"];
+  readonly onSelectSearchHit: HomeOutletContext["onSelectSearchHit"];
+}) {
+  return (
+    <div>
+      <h2 className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-ocean-500">
+        <span>Resultados da busca</span>
+        <span>{searchLoading ? "..." : searchResults.length}</span>
+      </h2>
+
+      {searchLoading && searchResults.length === 0 ? (
+        <output className="mt-2 block rounded-xl border border-ocean-100 bg-ocean-50/60 p-4 text-center text-xs font-semibold text-ocean-700">
+          Buscando praias e setores...
+        </output>
+      ) : (
+        <SearchResultsList
+          searchResults={searchResults}
+          onSelectSearchHit={onSelectSearchHit}
+        />
+      )}
+    </div>
+  );
+}
+
+function SearchResultsList({
+  searchResults,
+  onSelectSearchHit,
+}: {
+  readonly searchResults: HomeOutletContext["searchResults"];
+  readonly onSelectSearchHit: HomeOutletContext["onSelectSearchHit"];
+}) {
+  if (searchResults.length === 0) {
+    return (
+      <div className="mt-2 rounded-xl border border-dashed border-ocean-200 bg-ocean-50/40 p-4 text-center">
+        <p className="text-xs font-bold text-ocean-900">
+          Nenhuma praia ou setor encontrado
+        </p>
+        <p className="mt-0.5 text-[11px] text-ocean-600">
+          Tente outro nome de praia, setor ou município.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <ul className="mt-2 grid gap-2">
+      {searchResults.map((hit) => (
+        <li key={`${hit.kind}-${hit.beachId}-${hit.sectorId ?? "area"}`}>
+          <button
+            type="button"
+            onClick={() => onSelectSearchHit(hit)}
+            className="w-full rounded-xl border border-ocean-100 bg-white p-3 text-left transition hover:border-ocean-300 hover:bg-ocean-50/40"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <p className="font-bold text-ocean-950">{hit.title}</p>
+                  <span className="rounded-full bg-ocean-50 px-2 py-0.5 text-[10px] font-bold text-ocean-700">
+                    {hit.kind === "SECTOR"
+                      ? "Setor"
+                      : BEACH_KIND_LABEL[hit.beachKind]}
+                  </span>
+                </div>
+                {hit.subtitle ? (
+                  <p className="text-xs text-ocean-600">{hit.subtitle}</p>
+                ) : null}
+              </div>
+              {hit.distanceMeters !== null ? (
+                <span className="shrink-0 rounded-full bg-ocean-50 px-2 py-0.5 text-[11px] font-bold text-ocean-700">
+                  {formatDistance(hit.distanceMeters)}
+                </span>
+              ) : null}
+            </div>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -39,6 +39,12 @@ dependencies {
     // Persistência e monitoramento
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    // Métricas Prometheus (ADR-032). Versão gerenciada pelo BOM do Boot.
+    implementation 'io.micrometer:micrometer-registry-prometheus'
+
+    // Logs estruturados em JSON (ADR-032). O Boot 3.3 não tem logging
+    // estruturado nativo; o encoder 9.x usa Jackson 3 e não serve ao Boot 3.3.
+    implementation 'net.logstash.logback:logstash-logback-encoder:8.1'
 
     // Arquitetura modular
     implementation platform('org.springframework.modulith:spring-modulith-bom:1.2.13')

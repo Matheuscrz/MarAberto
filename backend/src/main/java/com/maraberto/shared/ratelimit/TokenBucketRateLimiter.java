@@ -1,5 +1,6 @@
 package com.maraberto.shared.ratelimit;
 
+import com.maraberto.shared.observability.CorrelationContext;
 import com.maraberto.shared.redis.RedisAvailabilityGuard;
 import java.time.Duration;
 import java.util.List;
@@ -108,9 +109,16 @@ public class TokenBucketRateLimiter {
             if (allowed == null) {
                 return RateLimitResult.permit();
             }
-            return allowed == 1L
-                    ? RateLimitResult.permit()
-                    : RateLimitResult.reject(retryAfterSeconds(windowMs, capacity));
+            if (allowed == 1L) {
+                return RateLimitResult.permit();
+            }
+            try (CorrelationContext.Scope scope = CorrelationContext.scope()
+                    .put(CorrelationContext.CATEGORY, "security")
+                    .put(CorrelationContext.STAGE, "rate_limit")
+                    .put(CorrelationContext.OUTCOME, "rejected")) {
+                log.warn("Rate limit exceeded");
+            }
+            return RateLimitResult.reject(retryAfterSeconds(windowMs, capacity));
         } catch (RuntimeException exception) {
             // Falha aberta: o SOS não pode depender do Redis (ADR-001).
             redisGuard.recordFailure(exception);

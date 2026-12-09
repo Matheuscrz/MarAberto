@@ -1,0 +1,67 @@
+{
+  "uid": "maraberto-outbox-rabbit",
+  "title": "MarAberto — Outbox & RabbitMQ",
+  "tags": ["maraberto", "outbox", "rabbitmq"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Outbox PENDING (emergency)",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "max(outbox_incomplete_events{outbox=\"emergency\",status=\"pending\"})" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Outbox FAILED (emergency)",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "max(outbox_incomplete_events{outbox=\"emergency\",status=\"failed\"})" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Idade do pendente mais antigo (s)",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [{ "refId": "A", "expr": "max by (outbox) (outbox_oldest_pending_age_seconds)" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Profundidade máxima de DLQ",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "max(amqp_dlq_depth)" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Eventos incompletos na Outbox (emergency e identity)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "legendFormat": "{{outbox}} ({{status}})", "expr": "max by (outbox, status) (outbox_incomplete_events)" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Retries e DLQ AMQP por fila",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "legendFormat": "retry {{queue}}", "expr": "sum by (queue) (increase(sos_amqp_retry_total[5m]))" },
+        { "refId": "B", "legendFormat": "dlq {{queue}}", "expr": "sum by (queue) (increase(sos_amqp_dlq_total[5m]))" },
+        { "refId": "C", "legendFormat": "dlq depth {{queue}}", "expr": "max by (queue) (amqp_dlq_depth)" }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 package com.maraberto.realtime.infra;
 
 import com.rabbitmq.client.Channel;
+import com.maraberto.shared.observability.CorrelationContext;
 import java.io.IOException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -36,17 +37,34 @@ public class SosPushAmqpConsumer {
             Message rawMessage,
             Channel channel,
             @Header(AmqpHeaders.DELIVERY_TAG) long deliveryTag) throws IOException {
-        try {
-            pushDispatcher.dispatch(message.userId(), message.payload());
-            channel.basicAck(deliveryTag, false);
-        } catch (Exception exception) {
-            retryHelper.handleFailure(
-                    RabbitSosTopologyConfig.QUEUE_PUSH,
-                    RabbitSosTopologyConfig.QUEUE_PUSH_DLQ,
-                    rawMessage,
-                    channel,
-                    deliveryTag,
-                    exception);
+        try (CorrelationContext.Scope scope = CorrelationContext.scope()
+                .put(CorrelationContext.CORRELATION_ID,
+                        rawMessage.getMessageProperties().getCorrelationId())
+                .put(CorrelationContext.CALL_ID, callId(message))
+                .put(CorrelationContext.DISPATCH_ID,
+                        rawMessage.getMessageProperties().getMessageId())
+                .put(CorrelationContext.STAGE, "amqp_consume")
+                .put(CorrelationContext.CATEGORY, "sos")) {
+            try {
+                pushDispatcher.dispatch(message.userId(), message.payload());
+                channel.basicAck(deliveryTag, false);
+            } catch (Exception exception) {
+                retryHelper.handleFailure(
+                        RabbitSosTopologyConfig.QUEUE_PUSH,
+                        RabbitSosTopologyConfig.QUEUE_PUSH_DLQ,
+                        rawMessage,
+                        channel,
+                        deliveryTag,
+                        exception);
+            }
         }
+    }
+
+    private static String callId(SosAmqpMessage message) {
+        if (message.payload() == null) {
+            return null;
+        }
+        String value = message.payload().path("callId").asText("");
+        return value.isBlank() ? null : value;
     }
 }

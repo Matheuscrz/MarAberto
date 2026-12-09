@@ -27,6 +27,13 @@ public class EmergencyOutboxEvent {
     @Column(name = "aggregate_id", nullable = false)
     private UUID aggregateId;
 
+    /**
+     * Correlação herdada do chamado (ADR-032). Permite reconstruir o ciclo do
+     * SOS nos logs mesmo quando a publicação acontece em outra thread.
+     */
+    @Column(name = "correlation_id", length = 64)
+    private String correlationId;
+
     @Column(name = "event_type", nullable = false, length = 120)
     private String eventType;
 

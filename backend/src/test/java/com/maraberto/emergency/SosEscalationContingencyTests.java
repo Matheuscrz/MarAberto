@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import com.maraberto.emergency.application.SosDispatchNotifier;
 import com.maraberto.emergency.application.SosEscalationPolicy;
 import com.maraberto.emergency.application.SosEscalationService;
+import com.maraberto.emergency.application.SosMetrics;
 import com.maraberto.emergency.infra.EmergencyDispatchRepository;
 import com.maraberto.identity.api.OperatorDirectory;
 import com.maraberto.operations.api.EligibleRespondersPort;
@@ -48,7 +49,8 @@ class SosEscalationContingencyTests {
         when(directory.activeCoordinationUserIds()).thenReturn(List.of());
 
         SosEscalationService service = new SosEscalationService(
-                jdbc, eligible, dispatchRepo, directory, notifier, policy, 20);
+                jdbc, eligible, dispatchRepo, directory, notifier, policy,
+                mock(SosMetrics.class), 20);
         service.escalateDueCalls();
 
         verify(jdbc).update(contains("next_escalation_at = :nextAt"), any(MapSqlParameterSource.class));

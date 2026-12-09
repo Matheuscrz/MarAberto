@@ -11,9 +11,14 @@ import java.util.UUID;
  *
  * <p>É a interface pública do ack: o módulo {@code occurrences} escuta este
  * evento para abrir a ficha do atendimento sem que o SOS espere por ela.
+ *
+ * <p>O {@code correlationId} acompanha o evento porque os listeners
+ * {@code AFTER_COMMIT} rodam em outra thread (às vezes virtual) e não herdam o
+ * MDC da requisição de ack (ADR-032).
  */
 public record SosAcknowledged(
         UUID callId,
+        String correlationId,
         Instant occurredAt,
         List<CancelledRecipient> cancelledRecipients) {
 

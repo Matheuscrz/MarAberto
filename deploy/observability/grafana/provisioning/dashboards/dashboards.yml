@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: MarAberto
+    orgId: 1
+    folder: MarAberto
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

@@ -1,6 +1,7 @@
 package com.maraberto.realtime.infra;
 
 import com.maraberto.realtime.api.SosDestinations;
+import com.maraberto.shared.observability.CorrelationContext;
 import com.rabbitmq.client.Channel;
 import java.io.IOException;
 import org.springframework.amqp.core.Message;
@@ -38,20 +39,39 @@ public class SosRealtimeAmqpConsumer {
             Message rawMessage,
             Channel channel,
             @Header(AmqpHeaders.DELIVERY_TAG) long deliveryTag) throws IOException {
-        try {
-            messagingTemplate.convertAndSendToUser(
-                    message.userId().toString(),
-                    SosDestinations.SOS_QUEUE,
-                    message.payload());
-            channel.basicAck(deliveryTag, false);
-        } catch (Exception exception) {
-            retryHelper.handleFailure(
-                    RabbitSosTopologyConfig.QUEUE_REALTIME,
-                    RabbitSosTopologyConfig.QUEUE_REALTIME_DLQ,
-                    rawMessage,
-                    channel,
-                    deliveryTag,
-                    exception);
+        // A correlação viaja na mensagem; o MDC do publicador não atravessa o
+        // broker nem a thread do listener (ADR-032).
+        try (CorrelationContext.Scope scope = CorrelationContext.scope()
+                .put(CorrelationContext.CORRELATION_ID,
+                        rawMessage.getMessageProperties().getCorrelationId())
+                .put(CorrelationContext.CALL_ID, callId(message))
+                .put(CorrelationContext.DISPATCH_ID,
+                        rawMessage.getMessageProperties().getMessageId())
+                .put(CorrelationContext.STAGE, "amqp_consume")
+                .put(CorrelationContext.CATEGORY, "sos")) {
+            try {
+                messagingTemplate.convertAndSendToUser(
+                        message.userId().toString(),
+                        SosDestinations.SOS_QUEUE,
+                        message.payload());
+                channel.basicAck(deliveryTag, false);
+            } catch (Exception exception) {
+                retryHelper.handleFailure(
+                        RabbitSosTopologyConfig.QUEUE_REALTIME,
+                        RabbitSosTopologyConfig.QUEUE_REALTIME_DLQ,
+                        rawMessage,
+                        channel,
+                        deliveryTag,
+                        exception);
+            }
         }
+    }
+
+    private static String callId(SosAmqpMessage message) {
+        if (message.payload() == null) {
+            return null;
+        }
+        String value = message.payload().path("callId").asText("");
+        return value.isBlank() ? null : value;
     }
 }

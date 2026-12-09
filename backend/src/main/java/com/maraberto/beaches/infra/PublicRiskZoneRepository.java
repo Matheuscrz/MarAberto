@@ -35,13 +35,11 @@ public class PublicRiskZoneRepository {
                    z.persistence,
                    z.valid_until,
                    z.last_confirmed_at,
-                   b.id AS beach_id,
-                   b.name AS beach_name,
-                   ST_AsGeoJSON(z.geometry, 6) AS geojson
-              FROM critical_zones z
-              JOIN beaches b ON b.id = z.beach_id AND b.active
-             WHERE z.active
-               AND z.valid_from <= NOW()
+                   z.beach_id,
+                   z.beach_name,
+                   z.geojson
+              FROM public_risk_zones_mv z
+             WHERE z.valid_from <= NOW()
                AND (z.valid_until IS NULL OR z.valid_until > NOW())
             """;
 
