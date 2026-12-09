@@ -6,11 +6,13 @@ import com.maraberto.analytics.api.AnalyticsViews.CategoryCount;
 import com.maraberto.analytics.api.AnalyticsViews.CoverageGapItem;
 import com.maraberto.analytics.api.AnalyticsViews.FlagColorDuration;
 import com.maraberto.analytics.api.AnalyticsViews.FlagDailyPoint;
+import com.maraberto.analytics.api.AnalyticsViews.FlagHotspot;
 import com.maraberto.analytics.api.AnalyticsViews.HeatmapCell;
 import com.maraberto.analytics.api.AnalyticsViews.OccupancyHourProfile;
 import com.maraberto.analytics.api.AnalyticsViews.OccupancySeriesPoint;
 import com.maraberto.analytics.api.AnalyticsViews.OccupancyWeekdayProfile;
 import com.maraberto.analytics.api.AnalyticsViews.OccurrenceSeriesPoint;
+import com.maraberto.analytics.api.AnalyticsViews.SectorHotspot;
 import com.maraberto.analytics.api.AnalyticsViews.SosResponseByBeach;
 import com.maraberto.analytics.api.AnalyticsViews.SosResponsePoint;
 import com.maraberto.analytics.api.AnalyticsViews.SosResponseSummary;
@@ -840,6 +842,72 @@ public class AnalyticsQueryRepository {
         return count == null ? 0L : count;
     }
 
+    public List<SectorHotspot> queryTopSectorHotspots(AnalyticsFilter filter, int limit) {
+        String sql = SCOPED_OCCURRENCES_CTE + """
+                SELECT o.beach_id,
+                       COALESCE(b.name, 'Área não mapeada') AS beach_name,
+                       o.beach_sector_id AS sector_id,
+                       COALESCE(s.name, 'Geral (sem setor)') AS sector_name,
+                       COUNT(*) AS occurrences_count,
+                       COUNT(*) FILTER (WHERE o.nature IN ('DROWNING', 'RESCUE')) AS severe_count,
+                       COUNT(*) FILTER (WHERE o.origin = 'SOS_CITIZEN') AS sos_origin_count
+                  FROM scoped_occurrences o
+                  LEFT JOIN beaches b ON b.id = o.beach_id
+                  LEFT JOIN beach_sectors s ON s.id = o.beach_sector_id
+                 GROUP BY o.beach_id, b.name, o.beach_sector_id, s.name
+                 ORDER BY occurrences_count DESC, severe_count DESC, beach_name ASC
+                 LIMIT :limit
+                """;
+        MapSqlParameterSource params = baseParams(filter).addValue("limit", limit);
+        return jdbc.query(sql, params, (rs, rowNum) -> new SectorHotspot(
+                rs.getObject("beach_id", UUID.class),
+                rs.getString("beach_name"),
+                rs.getObject("sector_id", UUID.class),
+                rs.getString("sector_name"),
+                rs.getLong("occurrences_count"),
+                rs.getLong("severe_count"),
+                rs.getLong("sos_origin_count")));
+    }
+
+    public List<FlagHotspot> queryTopFlagHotspots(AnalyticsFilter filter, int limit) {
+        String sql = ALLOWED_BEACHES_CTE + """
+                , scoped_flags AS (
+                    SELECT f.beach_id,
+                           f.flag,
+                           GREATEST(
+                               0.0,
+                               EXTRACT(EPOCH FROM (
+                                   LEAST(COALESCE(f.closed_at, f.valid_until), :to)
+                                   - GREATEST(f.created_at, :from)
+                               )) / 3600.0
+                           ) AS hours
+                      FROM flag_updates f
+                     WHERE f.beach_id IN (SELECT id FROM allowed_beaches)
+                       AND (CAST(:sectorId AS uuid) IS NULL OR f.sector_id = CAST(:sectorId AS uuid))
+                       AND f.created_at < :to
+                       AND COALESCE(f.closed_at, f.valid_until) > :from
+                )
+                SELECT ab.id AS beach_id,
+                       ab.name AS beach_name,
+                       COUNT(sf.flag) AS updates_count,
+                       COALESCE(SUM(sf.hours) FILTER (WHERE sf.flag IN ('RED', 'PURPLE', 'BLACK')), 0.0)
+                           AS high_risk_hours,
+                       COALESCE(SUM(sf.hours), 0.0) AS total_hours
+                  FROM allowed_beaches ab
+                  JOIN scoped_flags sf ON sf.beach_id = ab.id AND sf.hours > 0
+                 GROUP BY ab.id, ab.name
+                 ORDER BY high_risk_hours DESC, updates_count DESC, ab.name ASC
+                 LIMIT :limit
+                """;
+        MapSqlParameterSource params = baseParams(filter).addValue("limit", limit);
+        return jdbc.query(sql, params, (rs, rowNum) -> new FlagHotspot(
+                rs.getObject("beach_id", UUID.class),
+                rs.getString("beach_name"),
+                rs.getLong("updates_count"),
+                round2(rs.getDouble("high_risk_hours")),
+                round2(rs.getDouble("total_hours"))));
+    }
+
     private MapSqlParameterSource baseParams(AnalyticsFilter filter) {
         return new MapSqlParameterSource()
                 .addValue("from", filter.from().atOffset(ZoneOffset.UTC))
@@ -909,8 +977,11 @@ public class AnalyticsQueryRepository {
     }
 
     private static Double roundNullable(ResultSet rs, String column) throws SQLException {
-        Double value = rs.getObject(column, Double.class);
-        return value == null ? null : round2(value);
+        Object raw = rs.getObject(column);
+        if (raw == null) {
+            return null;
+        }
+        return round2(((Number) raw).doubleValue());
     }
 
     private static double percent(long part, long total) {
