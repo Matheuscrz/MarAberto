@@ -7,6 +7,7 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 ## [Unreleased]
 
 ### Adicionado
+- **Paginação por cursor em Ocorrências (issue #96):** o `useOccurrences` expõe o `OccurrenceCursor` (`nextCursor`) e a serialização da consulta passa a viver em `occurrences/lib/occurrence-query.ts`; a fusão de páginas (polling da primeira página e "Carregar mais") fica em `occurrence-pagination.ts`, ambos cobertos por testes. Trocar filtro zera o cursor e bloqueia o "Carregar mais" até a nova primeira página, e uma resposta atrasada de outra consulta é descartada.
 - **Ciclo do SOS e base móvel (issue #95):**
   - Encerramento do atendimento **no próprio card do SOS** (web e mobile) com formulário enxuto de desfecho + relato, usando o mesmo `close` transacional da ocorrência (`SosCallCloser`, ADR-013 emendada).
   - Expiração automática de base móvel ociosa: sem plantão aberto além de `maraberto.operations.mobile-bases.idle-timeout` (padrão `PT24H`), a estrutura é desativada com `deactivated_at`, motivo, auditoria e evento `PostChanged` (ADR-033).
