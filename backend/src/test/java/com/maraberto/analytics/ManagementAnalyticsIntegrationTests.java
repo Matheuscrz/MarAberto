@@ -14,6 +14,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,10 +33,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ManagementAnalyticsIntegrationTests extends PostgisIntegrationTest {
 
-    private static final double LAT_A = -12.9020;
-    private static final double LON_A = -38.4320;
-    private static final double LAT_B = -13.0100;
-    private static final double LON_B = -38.5100;
+    private static final double LAT_A = -14.5500;
+    private static final double LON_A = -39.0500;
+    private static final double LAT_B = -14.7000;
+    private static final double LON_B = -39.1500;
 
     @Autowired
     private TestRestTemplate restTemplate;
@@ -62,19 +63,54 @@ class ManagementAnalyticsIntegrationTests extends PostgisIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        cleanTestState();
         coordinator = TestOperatorAuth.registerAndLogin(
                 authenticationService, restTemplate, objectMapper, "COORDINATOR");
         lifeguard = TestOperatorAuth.registerAndLogin(
                 authenticationService, restTemplate, objectMapper, "LIFEGUARD");
 
-        postA = EmergencyTestData.createPost(jdbcTemplate, LAT_A, LON_A, 900);
-        beachA = jdbcTemplate.queryForObject(
-                "SELECT beach_id FROM lifeguard_posts WHERE id = ?", UUID.class, postA);
+        beachA = createBeach(LAT_A, LON_A, "Praia Analytics A");
+        postA = createPost(beachA, LAT_A, LON_A, "Posto Analytics A");
         sectorA = createSector(beachA, LAT_A, LON_A, "Setor Norte");
 
-        postB = EmergencyTestData.createPost(jdbcTemplate, LAT_B, LON_B, 900);
-        beachB = jdbcTemplate.queryForObject(
-                "SELECT beach_id FROM lifeguard_posts WHERE id = ?", UUID.class, postB);
+        beachB = createBeach(LAT_B, LON_B, "Praia Analytics B");
+        postB = createPost(beachB, LAT_B, LON_B, "Posto Analytics B");
+    }
+
+    @AfterEach
+    void tearDown() {
+        cleanTestState();
+    }
+
+    private void cleanTestState() {
+        jdbcTemplate.update("DELETE FROM occupancy_hourly_rollups");
+        jdbcTemplate.update("DELETE FROM occupancy_samples");
+        jdbcTemplate.update("DELETE FROM flag_updates");
+        EmergencyTestData.clearDispatchState(jdbcTemplate);
+        jdbcTemplate.update("DELETE FROM user_beach_scopes");
+        jdbcTemplate.update("DELETE FROM beach_sectors");
+        jdbcTemplate.update("DELETE FROM lifeguard_posts");
+        jdbcTemplate.update("DELETE FROM beaches");
+        jdbcTemplate.update("DELETE FROM auth_sessions");
+        jdbcTemplate.update("DELETE FROM operational_users");
+    }
+
+    private UUID createBeach(double lat, double lon, String name) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO beaches (id, name, state_code, boundary)
+                VALUES (?, ?, 'BA', ST_Multi(ST_GeomFromText(?, 4326)))
+                """, id, name, squareWkt(lat, lon, 0.01));
+        return id;
+    }
+
+    private UUID createPost(UUID beachId, double lat, double lon, String name) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("""
+                INSERT INTO lifeguard_posts (id, beach_id, name, location, active, coverage_radius_m)
+                VALUES (?, ?, ?, CAST(ST_SetSRID(ST_MakePoint(?, ?), 4326) AS geography), TRUE, 900)
+                """, id, beachId, name, lon, lat);
+        return id;
     }
 
     @Test
