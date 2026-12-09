@@ -316,6 +316,23 @@ maraberto:
     observation-ttl: ${OCCUPANCY_OBSERVATION_TTL:PT60M}
     # Expurgo das amostras na própria escrita: não guardamos trilha.
     retention: ${OCCUPANCY_RETENTION:PT24H}
+  analytics:
+    # Janela padrão e teto máximo das consultas analíticas da coordenação.
+    default-range-days: ${ANALYTICS_DEFAULT_RANGE_DAYS:30}
+    max-range-days: ${ANALYTICS_MAX_RANGE_DAYS:366}
+    default-timezone: ${ANALYTICS_DEFAULT_TIMEZONE:America/Sao_Paulo}
+    heatmap-default-cell-meters: ${ANALYTICS_HEATMAP_DEFAULT_CELL_METERS:150}
+    heatmap-min-cell-meters: ${ANALYTICS_HEATMAP_MIN_CELL_METERS:100}
+    heatmap-max-cell-meters: ${ANALYTICS_HEATMAP_MAX_CELL_METERS:2000}
+    heatmap-max-cells: ${ANALYTICS_HEATMAP_MAX_CELLS:5000}
+    occupancy-rollup-enabled: ${ANALYTICS_OCCUPANCY_ROLLUP_ENABLED:true}
+    occupancy-rollup-delay: ${ANALYTICS_OCCUPANCY_ROLLUP_DELAY:PT15M}
+    occupancy-rollup-initial-delay: ${ANALYTICS_OCCUPANCY_ROLLUP_INITIAL_DELAY:PT2M}
+    occupancy-rollup-lookback-hours: ${ANALYTICS_OCCUPANCY_ROLLUP_LOOKBACK_HOURS:2}
+    occupancy-minimum-sample: ${OCCUPANCY_MINIMUM_SAMPLE:5}
+    occupancy-moderate-threshold: ${OCCUPANCY_MODERATE_THRESHOLD:10}
+    occupancy-high-threshold: ${OCCUPANCY_HIGH_THRESHOLD:25}
+    occupancy-extreme-threshold: ${OCCUPANCY_EXTREME_THRESHOLD:50}
   flags:
     # Validade padrão da sinalização (RN01). O lançamento pode pedir de 0,5 h
     # a 24 h; sem pedido explícito, vale este prazo. Depois dele a bandeira
