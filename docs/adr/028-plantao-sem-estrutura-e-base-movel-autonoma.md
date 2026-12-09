@@ -1,10 +1,12 @@
 # ADR-028: Plantão sem estrutura e base móvel autônoma
 
-- Status: **Aceito (2026-11-20)** — implementado com `V23`.
+- Status: **Aceito (2026-11-20)** — implementado com `V23`. Emendado pela
+  ADR-033 (expiração automática de base móvel ociosa, 2026-12-09).
 - Substitui: ADR-025 (ciclo de vida da base móvel) na parte que amarrava a base
   ao turno e exigia posto/base para abrir plantão.
 - Relacionadas: ADR-017 (geoindexação do SOS), ADR-018 (seleção de
-  destinatários), ADR-024 (estrutura em campo), ADR-026 (mapa de situação).
+  destinatários), ADR-024 (estrutura em campo), ADR-026 (mapa de situação),
+  ADR-033 (base móvel ociosa).
 - Requisitos: RF11, RF39, RF40; RN17.
 
 ## Contexto
@@ -45,8 +47,9 @@ já que não há `coverage_radius_m` de estrutura para herdar.
   cadastrada**, com ou sem plantão aberto. A posição do turno é do guarda-vidas e
   aparece separada, como pin de plantão.
 - Encerrar o turno (manual, logout ou inatividade) **não desativa** a base.
-  Desativar é decisão explícita do guarda-vidas na estrutura ou da
-  coordenação/TI.
+  Desativar em campo é decisão explícita do guarda-vidas; a estrutura ociosa é
+  desativada automaticamente após o prazo sem plantão (ADR-033), com
+  `deactivated_at`, motivo e auditoria, e a coordenação/TI pode reativar.
 - Duas pessoas podem usar a mesma base; nada muda na linha por causa disso.
 - `POST /api/v1/dispatch/shifts/targets` continua listando bases ativas, agora
   como estruturas reutilizáveis.
@@ -82,7 +85,9 @@ continua satisfeita.
   guarda-vidas de estrutura; a base mantém nome, fotos e histórico; menos
   cadastros descartáveis.
 - **Negativas:** plantão livre depende de GPS e usa um raio único; a base pode
-  ficar ativa no mapa até alguém desativá-la (mitigado pela lista de ativos e
-  pelo botão de desativar em campo).- **Testes:** abertura livre com e sem posição, recusa de dois destinos, base
+  ficar ativa no mapa até alguém desativá-la, mitigado pela lista de ativos, pelo
+  botão de desativar em campo e pela expiração automática de base ociosa
+  (ADR-033).
+- **Testes:** abertura livre com e sem posição, recusa de dois destinos, base
   ativa sem plantão, encerramento/inatividade sem desativar, elegibilidade do
   plantão livre dentro e fora do raio.

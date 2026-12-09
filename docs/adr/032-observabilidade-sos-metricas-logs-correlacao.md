@@ -1,6 +1,6 @@
 # ADR-032: Observabilidade do SOS — métricas, logs estruturados e correlação ponta a ponta
 
-- **Status:** Aceito (2026-12-08). Plano de execução em [`docs/plan/observabilidade-sos-48.md`](../plan/observabilidade-sos-48.md).
+- **Status:** Aceito (2026-12-08). Plano de execução registrado no ai-memory (`notes/plano-observabilidade-sos-48.md`).
 - **Contexto:** O RNF10 exige logs estruturados, métricas, tracing, dashboards e alertas; o RNF01 exige p95 < 3 s do toque ao alerta visual. O código já tem Outbox transacional, RabbitMQ com DLQ, STOMP e push, mas **não expõe métricas de negócio**, não propaga o `traceId` para fora da requisição HTTP e não separa/retém logs. O `/actuator/**` exige `ADMIN`, o que impede o scrape do Prometheus, e o Docker sem rotação de log pode crescer sem limite.
 - **Decisão:**
   1. **Métricas com Micrometer + Prometheus.** Adicionar `micrometer-registry-prometheus`, expor `/actuator/prometheus` e instrumentar o caminho crítico do SOS (`sos_opened_total`, `sos_time_to_notify_seconds`, `sos_time_to_ack_seconds`, `sos_unacked_current`, `sos_dispatches_by_round_total`, `sos_dispatch_without_recipient_total`, `sos_escalation_*`, `outbox_incomplete_events`, `amqp_dlq_depth`, `ws_connections_current`, `push_delivery_failures_total`).

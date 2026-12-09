@@ -73,7 +73,9 @@ class BeachesSpatialMappingTests extends PostgisIntegrationTest {
                         "idx_shift_open_last_position",
                         // KNN em geography na triagem e projeção materializada de zonas críticas (V37).
                         "idx_beaches_boundary_geog",
-                        "idx_public_risk_zones_mv_geom");
+                        "idx_public_risk_zones_mv_geom",
+                        // Busca tolerante por proximidade (V39).
+                        "idx_search_docs_location");
 
         assertThat(jdbcTemplate.queryForList("""
                 SELECT conname

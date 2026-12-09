@@ -9,9 +9,9 @@ import 'package:mobile/core/network/api_client.dart';
 import 'package:mobile/core/notifications/push_service.dart';
 import 'package:mobile/core/notifications/sos_alarm.dart';
 import 'package:mobile/core/services/operator_api.dart';
-import 'package:mobile/features/operator/occurrence_sheet.dart';
 import 'package:mobile/features/operator/shift_panel.dart';
 import 'package:mobile/features/operator/sos_alert_tracker.dart';
+import 'package:mobile/features/operator/sos_order.dart';
 import 'package:mobile/features/operator/widgets/operator_widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -105,8 +105,10 @@ class _SosPageState extends State<SosPage> with WidgetsBindingObserver {
       ]);
       if (!mounted) return;
       setState(() {
-        _open = results[0] as List<DispatchOpenCall>;
-        _assigned = results[1] as List<DispatchAssignedCall>;
+        // O servidor já ordena; reaplicar no cliente mantém o contrato mesmo
+        // quando o push ou um polling parcial adianta a resposta.
+        _open = sortOpenCalls(results[0] as List<DispatchOpenCall>);
+        _assigned = sortAssignedCalls(results[1] as List<DispatchAssignedCall>);
         _shift = results[2] as ShiftSnapshot?;
         _loading = false;
         _refreshing = false;
@@ -205,35 +207,30 @@ class _SosPageState extends State<SosPage> with WidgetsBindingObserver {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
-  Future<void> _closeAssigned(DispatchAssignedCall call) async {
-    setState(() {
-      _busyCallId = call.callId;
-      _error = null;
-    });
-    try {
-      final detail = await widget.api.occurrenceByCall(call.callId);
-      if (!mounted) return;
-      setState(() => _busyCallId = null);
-      if (detail == null) {
-        setState(() => _error =
-            'Não encontrei a ficha de ocorrência vinculada a este chamado.');
-        return;
-      }
-      final changed = await showOccurrenceSheet(
-        context,
-        api: widget.api,
-        occurrenceId: detail.occurrence.id,
-        initialDetail: detail,
+  /// Encerramento direto no card: usa o mesmo `POST /occurrences/{id}/close`
+  /// da ficha completa, que fecha a ocorrência e o chamado do SOS na mesma
+  /// transação (ADR-013). A ficha segue disponível para CIOSP/vítima na tela
+  /// de ocorrências.
+  Future<void> _closeAssigned(
+    DispatchAssignedCall call,
+    OccurrenceOutcome outcome,
+    String summary,
+  ) async {
+    final detail = await widget.api.occurrenceByCall(call.callId);
+    if (detail == null) {
+      throw Exception(
+        'A ficha deste chamado ainda não foi criada pelo servidor. '
+        'Aguarde alguns segundos e tente novamente.',
       );
-      if (changed == true) await _load();
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _busyCallId = null;
-          _error = error.toString();
-        });
-      }
     }
+    await widget.api.closeOccurrence(detail.occurrence.id, {
+      'outcome': outcome.apiValue,
+      'summary': summary,
+    });
+    if (!mounted) return;
+    setState(() => _notice =
+        'Atendimento encerrado. A ocorrência foi atualizada com o desfecho.');
+    await _load();
   }
 
   @override
@@ -326,9 +323,9 @@ class _SosPageState extends State<SosPage> with WidgetsBindingObserver {
                     for (final call in _assigned) ...[
                       _AssignedCallCard(
                         call: call,
-                        busy: _busyCallId == call.callId,
                         onRoute: () => _openRoute(call),
-                        onClose: () => _closeAssigned(call),
+                        onClose: (outcome, summary) =>
+                            _closeAssigned(call, outcome, summary),
                       ),
                       const SizedBox(height: 10),
                     ],
@@ -464,18 +461,38 @@ class _OpenCallCard extends StatelessWidget {
   }
 }
 
-class _AssignedCallCard extends StatelessWidget {
+typedef _CloseAttendance = Future<void> Function(
+  OccurrenceOutcome outcome,
+  String summary,
+);
+
+class _AssignedCallCard extends StatefulWidget {
   const _AssignedCallCard({
     required this.call,
-    required this.busy,
     required this.onRoute,
     required this.onClose,
   });
 
   final DispatchAssignedCall call;
-  final bool busy;
   final VoidCallback onRoute;
-  final VoidCallback onClose;
+  final _CloseAttendance onClose;
+
+  @override
+  State<_AssignedCallCard> createState() => _AssignedCallCardState();
+}
+
+class _AssignedCallCardState extends State<_AssignedCallCard> {
+  final TextEditingController _summaryCtrl = TextEditingController();
+  bool _formOpen = false;
+  bool _busy = false;
+  OccurrenceOutcome _outcome = OccurrenceOutcome.resolved;
+  String? _error;
+
+  @override
+  void dispose() {
+    _summaryCtrl.dispose();
+    super.dispose();
+  }
 
   static String _statusLabel(String raw) => switch (raw.toUpperCase()) {
         'ACKNOWLEDGED' => 'Assumido',
@@ -485,8 +502,37 @@ class _AssignedCallCard extends StatelessWidget {
         _ => raw,
       };
 
+  Future<void> _submit() async {
+    final summary = _summaryCtrl.text.trim();
+    if (summary.isEmpty) {
+      setState(() =>
+          _error = 'Descreva o que aconteceu e como foi o atendimento.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.onClose(_outcome, summary);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _formOpen = false;
+        _summaryCtrl.clear();
+      });
+    } catch (cause) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = _closeErrorMessage(cause);
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final call = widget.call;
     return Panel(
       title: 'Em atendimento',
       trailing: StatusChip(
@@ -533,7 +579,7 @@ class _AssignedCallCard extends StatelessWidget {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: onRoute,
+                  onPressed: widget.onRoute,
                   icon: const Icon(Icons.directions_rounded, size: 17),
                   label: const Text('Abrir rota'),
                 ),
@@ -541,8 +587,13 @@ class _AssignedCallCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: busy ? null : onClose,
-                  icon: busy
+                  onPressed: _busy
+                      ? null
+                      : () => setState(() {
+                            _formOpen = !_formOpen;
+                            _error = null;
+                          }),
+                  icon: _busy
                       ? const SizedBox(
                           width: 15,
                           height: 15,
@@ -552,15 +603,150 @@ class _AssignedCallCard extends StatelessWidget {
                           ),
                         )
                       : const Icon(Icons.check_circle_outline_rounded, size: 17),
-                  label: const Text('Encerrar'),
+                  label: Text(
+                    _busy
+                        ? 'Encerrando…'
+                        : _formOpen
+                            ? 'Cancelar'
+                            : 'Encerrar atendimento',
+                  ),
                 ),
               ),
             ],
           ),
+          if (_formOpen) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.ocean50,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.ocean200),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'O encerramento fecha o atendimento e o chamado do SOS na '
+                    'mesma transação. Protocolo do CIOSP e dados da vítima '
+                    'continuam na ficha da ocorrência.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.35,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ocean700,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<OccurrenceOutcome>(
+                    initialValue: _outcome,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Desfecho',
+                    ),
+                    items: OccurrenceOutcome.values
+                        .map(
+                          (outcome) => DropdownMenuItem(
+                            value: outcome,
+                            child: Text(
+                              outcome.label,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: _busy
+                        ? null
+                        : (value) {
+                            if (value != null) {
+                              setState(() => _outcome = value);
+                            }
+                          },
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _summaryCtrl,
+                    enabled: !_busy,
+                    maxLength: 2000,
+                    minLines: 2,
+                    maxLines: 4,
+                    decoration: const InputDecoration(
+                      labelText: 'O que aconteceu e como foi o atendimento *',
+                      alignLabelWithHint: true,
+                    ),
+                  ),
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        _error!,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.coral700,
+                        ),
+                      ),
+                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _busy
+                              ? null
+                              : () => setState(() {
+                                    _formOpen = false;
+                                    _error = null;
+                                  }),
+                          child: const Text('Cancelar'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _busy ? null : _submit,
+                          icon: _busy
+                              ? const SizedBox(
+                                  width: 15,
+                                  height: 15,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.check_circle_rounded, size: 17),
+                          label: Text(
+                            _busy ? 'Encerrando…' : 'Confirmar encerramento',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
+}
+
+String _closeErrorMessage(Object cause) {
+  if (cause is ApiException) {
+    if (cause.statusCode == 409) {
+      return 'A ocorrência mudou no servidor. Atualize e tente de novo.';
+    }
+    if (cause.statusCode == 403) {
+      return 'Seu perfil não tem acesso para encerrar esta ocorrência.';
+    }
+    if (cause.statusCode == 404) {
+      return 'Ocorrência não encontrada ou fora do seu escopo.';
+    }
+    return cause.message;
+  }
+  final text = cause.toString();
+  const prefix = 'Exception: ';
+  return text.startsWith(prefix) ? text.substring(prefix.length) : text;
 }
 
 /// Alerta em tela cheia enquanto um chamado novo aguarda alguém assumir.
