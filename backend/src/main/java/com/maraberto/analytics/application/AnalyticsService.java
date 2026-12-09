@@ -109,6 +109,7 @@ public class AnalyticsService {
 
         double totalShiftHours = round2(gaps.stream().mapToDouble(CoverageGapItem::shiftHours).sum());
         long activeNow = gaps.stream().mapToLong(CoverageGapItem::activeLifeguardsNow).sum();
+        long activeRiskZones = gaps.stream().mapToLong(CoverageGapItem::activeRiskZonesCount).sum();
         List<CoverageGapItem> topPressure = gaps.stream()
                 .filter(g -> g.pressureIndex() > 0.0 || g.occurrencesCount() > 0 || g.sosTotalCount() > 0)
                 .limit(TOP_PRESSURE_LIMIT)
@@ -130,6 +131,7 @@ public class AnalyticsService {
                 totalShiftHours,
                 activeNow,
                 unmapped,
+                activeRiskZones,
                 topPressure,
                 topSectors,
                 topFlags);

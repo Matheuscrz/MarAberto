@@ -88,6 +88,11 @@ const HEATMAP_LAYERS: readonly {
     label: "Áreas não mapeadas",
     description: "Sinalizações fora do KML que demandam mapeamento ou posto.",
   },
+  {
+    id: "RISK_ZONES",
+    label: "Zonas de risco",
+    description: "Zonas críticas ativas (permanentes ou sazonais) cadastradas.",
+  },
 ];
 
 const NATURE_LABELS: Record<string, string> = {
@@ -574,7 +579,7 @@ function OverviewSection({
         <KpiCard
           label="Cobertura de guarda-vidas"
           value={`${overview.totalShiftHours.toFixed(1)} h`}
-          hint={`${overview.activeLifeguardsNow} em plantão agora · ${overview.unmappedSignalsCount} áreas não mapeadas`}
+          hint={`${overview.activeLifeguardsNow} em plantão agora · ${overview.activeRiskZonesCount} zona(s) de risco · ${overview.unmappedSignalsCount} não mapeadas`}
           icon={Users}
         />
       </div>
@@ -587,8 +592,8 @@ function OverviewSection({
             </h2>
             <p className="text-xs text-slate-600">
               A coluna <strong>Pressão (0–100)</strong> combina déficit de horas de plantão,
-              ocorrências graves, gargalos de SOS e tempo de resposta para indicar onde
-              alocar reforço de guarda-vidas.
+              ocorrências graves, gargalos de SOS, lentidão no ACK e zonas de risco ativas
+              (permanentes/semipermanentes) para indicar onde alocar reforço.
             </p>
           </div>
           {coverage && (
@@ -710,6 +715,9 @@ function CoverageTable({ items }: { readonly items: readonly CoverageGapItem[] }
                 <div className="font-medium text-slate-900">{item.beachName}</div>
                 <div className="text-[11px] text-slate-500">
                   {item.municipality} · {item.activePostsCount} posto(s)
+                  {item.activeRiskZonesCount > 0
+                    ? ` · ${item.activeRiskZonesCount} zona(s) de risco${item.permanentRiskZonesCount > 0 ? ` (${item.permanentRiskZonesCount} perm.)` : ""}`
+                    : ""}
                 </div>
               </td>
               <td className="px-3 py-2.5">
