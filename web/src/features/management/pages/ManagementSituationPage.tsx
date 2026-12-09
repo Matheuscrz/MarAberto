@@ -6,6 +6,8 @@ import {
   MapPin,
   MapPinOff,
   MapPinned,
+  PanelRightClose,
+  PanelRightOpen,
   Siren,
   Users,
   X,
@@ -96,6 +98,7 @@ export function ManagementSituationPage() {
   const [layers, setLayers] = useState<Record<LayerId, boolean>>(ALL_LAYERS);
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
   const [selectedRiskZoneId, setSelectedRiskZoneId] = useState<string | null>(null);
+  const [teamOpen, setTeamOpen] = useState(true);
   const [selectedShiftId, setSelectedShiftId] = useState<string | null>(null);
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const initialFit = useRef(false);
@@ -309,156 +312,187 @@ export function ManagementSituationPage() {
 
   const showImportInvite = areas.status === "ready" && areas.isEmpty;
 
-  return (
-    <div className="relative h-full min-h-[32rem] overflow-hidden rounded-2xl border border-ocean-900/10 bg-ocean-100">
-      <div className="absolute inset-0">
-        <MapView
-          markers={markers}
-          selectedMarkerId={selectedMarkerId}
-          onSelectMarker={selectMarker}
-          onSelectRiskZone={(zoneId) => {
-            if (zoneId) {
-              setSelectedRiskZoneId(zoneId);
-              setSelectedMarkerId(null);
-              setSelectedShiftId(null);
-            } else {
-              setSelectedRiskZoneId(null);
-            }
-          }}
-          riskZones={riskZones}
-          showRisks={layers.risks}
-          showMarkers
-          showGraticule={false}
-          beachArea={null}
-          beachSectors={null}
-          focus={focus}
-        />
-      </div>
+  const layerCounts: Record<LayerId, number> = {
+    lifeguards: team.team?.members.length ?? 0,
+    stations: stations.length,
+    signals: signals.length,
+    unmapped: unmappedAlerts.length,
+    occurrences: occurrences.occurrences.filter(
+      (o) =>
+        o.latitude !== null &&
+        o.longitude !== null &&
+        (o.status === "OPEN" ||
+          o.status === "IN_PROGRESS" ||
+          o.ciospStatus === "PENDING"),
+    ).length,
+    risks: riskZones.features.length,
+  };
 
-      {/* Camadas: estado só em memória (nada vai para storage). */}
+  return (
+    <div className="flex h-full min-h-[34rem] flex-col gap-2">
+      {/* Camadas: barra compacta em memória (nada vai para storage). */}
       <section
         aria-label="Camadas do mapa de situação"
-        className="pointer-events-auto absolute left-3 top-3 z-20 w-60 rounded-2xl border border-ocean-900/10 bg-white/95 p-2.5 shadow-xl backdrop-blur"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-ocean-900/10 bg-white px-3 py-2 shadow-xs"
       >
-        <h2 className="px-1 text-[10px] font-bold uppercase tracking-wider text-ocean-500">
-          Camadas
-        </h2>
-        <ul className="mt-1 grid gap-0.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+            Camadas
+          </span>
           {LAYERS.map((layer) => {
             const Icon = layer.icon;
+            const active = layers[layer.id];
             return (
-              <li key={layer.id}>
-                <button
-                  type="button"
-                  aria-pressed={layers[layer.id]}
-                  onClick={() => toggleLayer(layer.id)}
+              <button
+                key={layer.id}
+                type="button"
+                title={layer.hint}
+                aria-pressed={active}
+                onClick={() => toggleLayer(layer.id)}
+                className={[
+                  "inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-bold transition",
+                  active
+                    ? "border-ocean-950 bg-ocean-950 text-white shadow-xs"
+                    : "border-ocean-900/10 bg-ocean-50/60 text-ocean-700 hover:bg-ocean-100",
+                ].join(" ")}
+              >
+                <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+                <span>{layer.label}</span>
+                <span
                   className={[
-                    "flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left transition",
-                    layers[layer.id]
-                      ? "bg-ocean-950 text-white"
-                      : "text-ocean-700 hover:bg-ocean-50",
+                    "rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none",
+                    active
+                      ? "bg-white/20 text-white"
+                      : "bg-ocean-900/10 text-ocean-700",
                   ].join(" ")}
                 >
-                  <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-                  <span className="min-w-0">
-                    <span className="block truncate text-[11px] font-bold">
-                      {layer.label}
-                    </span>
-                    <span
-                      className={[
-                        "block truncate text-[10px]",
-                        layers[layer.id] ? "text-ocean-200" : "text-ocean-500",
-                      ].join(" ")}
-                    >
-                      {layer.hint}
-                    </span>
-                  </span>
-                </button>
-              </li>
+                  {layerCounts[layer.id]}
+                </span>
+              </button>
             );
           })}
-        </ul>
-        <p className="mt-1.5 px-1 text-[10px] leading-snug text-ocean-500">
-          A posição do plantão é a última conhecida (RN17) e pode ter até 60 s
-          de atraso.
-        </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setTeamOpen((open) => !open)}
+          aria-expanded={teamOpen}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-ocean-900/15 bg-white px-2.5 py-1 text-xs font-bold text-ocean-800 transition hover:bg-ocean-50"
+        >
+          {teamOpen ? (
+            <PanelRightClose aria-hidden="true" className="size-3.5" />
+          ) : (
+            <PanelRightOpen aria-hidden="true" className="size-3.5" />
+          )}
+          <span>Equipe ({layerCounts.lifeguards})</span>
+        </button>
       </section>
 
-      <TeamPanel
-        members={team.team?.members ?? []}
-        generatedAt={team.team?.generatedAt ?? null}
-        message={team.message}
-        selectedShiftId={selectedShiftId}
-        selectedMember={selectedMember}
-        onSelect={selectMember}
-        onCloseMember={() => {
-          setSelectedShiftId(null);
-          setSelectedMarkerId(null);
-        }}
-      />
-
-      {showImportInvite ? (
-        <div className="pointer-events-auto absolute inset-0 z-30 grid place-items-center p-4">
-          <div className="max-w-sm rounded-2xl border border-ocean-900/10 bg-white/95 p-5 text-center shadow-2xl backdrop-blur">
-            <MapPinned
-              aria-hidden="true"
-              className="mx-auto size-8 text-ocean-600"
+      <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row">
+        <div className="relative min-h-[22rem] flex-1 overflow-hidden rounded-2xl border border-ocean-900/10 bg-ocean-100">
+          <div className="absolute inset-0">
+            <MapView
+              markers={markers}
+              selectedMarkerId={selectedMarkerId}
+              onSelectMarker={selectMarker}
+              onSelectRiskZone={(zoneId) => {
+                if (zoneId) {
+                  setSelectedRiskZoneId(zoneId);
+                  setSelectedMarkerId(null);
+                  setSelectedShiftId(null);
+                } else {
+                  setSelectedRiskZoneId(null);
+                }
+              }}
+              riskZones={riskZones}
+              showRisks={layers.risks}
+              showMarkers
+              showGraticule={false}
+              beachArea={null}
+              beachSectors={null}
+              focus={focus}
             />
-            <h2 className="mt-2 text-lg font-black text-ocean-950">
-              Nenhuma área de banho mapeada
-            </h2>
-            <p className="mt-1 text-sm text-ocean-700">
-              O mapa de situação precisa do mapeamento importado para mostrar
-              postos, sinalizações e ocorrências no lugar certo.
-            </p>
-            <Link
-              to="/gestao/importar"
-              className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-ocean-950 px-4 text-sm font-bold text-white transition hover:bg-ocean-900"
-            >
-              Importar mapa
-            </Link>
+          </div>
+
+          {showImportInvite ? (
+            <div className="pointer-events-auto absolute inset-0 z-30 grid place-items-center p-4">
+              <div className="max-w-sm rounded-2xl border border-ocean-900/10 bg-white/95 p-5 text-center shadow-2xl backdrop-blur">
+                <MapPinned
+                  aria-hidden="true"
+                  className="mx-auto size-8 text-ocean-600"
+                />
+                <h2 className="mt-2 text-lg font-black text-ocean-950">
+                  Nenhuma área de banho mapeada
+                </h2>
+                <p className="mt-1 text-sm text-ocean-700">
+                  O mapa de situação precisa do mapeamento importado para mostrar
+                  postos, sinalizações e ocorrências no lugar certo.
+                </p>
+                <Link
+                  to="/gestao/importar"
+                  className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-ocean-950 px-4 text-sm font-bold text-white transition hover:bg-ocean-900"
+                >
+                  Importar mapa
+                </Link>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="pointer-events-none absolute inset-0 z-40">
+            {selectedStation ? (
+              <StationSheet
+                station={selectedStation}
+                onClose={() => setSelectedMarkerId(null)}
+              />
+            ) : null}
+
+            {selectedSignal ? (
+              <SignalSheet
+                signal={selectedSignal}
+                onClose={() => setSelectedMarkerId(null)}
+              />
+            ) : null}
+
+            {selectedUnmapped ? (
+              <UnmappedSignalSheet
+                alert={selectedUnmapped}
+                onClose={() => setSelectedMarkerId(null)}
+                triageHref="/gestao/areas-nao-identificadas"
+              />
+            ) : null}
+
+            {selectedOccurrenceId ? (
+              <OccurrenceSheet
+                occurrenceId={selectedOccurrenceId}
+                onClose={() => setSelectedMarkerId(null)}
+                onChanged={() => {
+                  occurrences.reload();
+                  team.reload();
+                }}
+              />
+            ) : null}
+
+            {selectedRiskZone ? (
+              <RiskZoneSheet
+                zone={selectedRiskZone}
+                onClose={() => setSelectedRiskZoneId(null)}
+              />
+            ) : null}
           </div>
         </div>
-      ) : null}
 
-      <div className="pointer-events-none absolute inset-0 z-40">
-        {selectedStation ? (
-          <StationSheet
-            station={selectedStation}
-            onClose={() => setSelectedMarkerId(null)}
-          />
-        ) : null}
-
-        {selectedSignal ? (
-          <SignalSheet
-            signal={selectedSignal}
-            onClose={() => setSelectedMarkerId(null)}
-          />
-        ) : null}
-
-        {selectedUnmapped ? (
-          <UnmappedSignalSheet
-            alert={selectedUnmapped}
-            onClose={() => setSelectedMarkerId(null)}
-            triageHref="/gestao/areas-nao-identificadas"
-          />
-        ) : null}
-
-        {selectedOccurrenceId ? (
-          <OccurrenceSheet
-            occurrenceId={selectedOccurrenceId}
-            onClose={() => setSelectedMarkerId(null)}
-            onChanged={() => {
-              occurrences.reload();
-              team.reload();
+        {teamOpen ? (
+          <TeamPanel
+            members={team.team?.members ?? []}
+            generatedAt={team.team?.generatedAt ?? null}
+            message={team.message}
+            selectedShiftId={selectedShiftId}
+            selectedMember={selectedMember}
+            onSelect={selectMember}
+            onCloseMember={() => {
+              setSelectedShiftId(null);
+              setSelectedMarkerId(null);
             }}
-          />
-        ) : null}
-
-        {selectedRiskZone ? (
-          <RiskZoneSheet
-            zone={selectedRiskZone}
-            onClose={() => setSelectedRiskZoneId(null)}
           />
         ) : null}
       </div>
@@ -493,7 +527,7 @@ function TeamPanel({
   return (
     <section
       aria-label="Equipe em plantão"
-      className="pointer-events-auto absolute inset-x-2 bottom-2 z-20 flex max-h-[42dvh] flex-col rounded-2xl border border-ocean-900/10 bg-white/95 shadow-xl backdrop-blur md:bottom-auto md:inset-x-auto md:right-3 md:top-3 md:max-h-[calc(100%-1.5rem)] md:w-84"
+      className="flex max-h-[38dvh] flex-col rounded-2xl border border-ocean-900/10 bg-white shadow-xs lg:max-h-full lg:w-84 lg:shrink-0"
     >
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-ocean-100 px-3 py-2">
         <div>
@@ -585,6 +619,10 @@ function TeamPanel({
           </ul>
         )}
       </div>
+
+      <footer className="shrink-0 border-t border-ocean-100 px-3 py-1.5 text-[10px] leading-snug text-ocean-500">
+        Posição do plantão (RN17) com até 60 s de atraso.
+      </footer>
     </section>
   );
 }
