@@ -137,11 +137,11 @@ interface StatCardProps {
 function StatCard({ icon: Icon, label, value, hint }: StatCardProps) {
   return (
     <div className="rounded-2xl border border-ocean-900/10 bg-white p-3.5 shadow-sm">
-      <dt className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ocean-500">
+      <dt className="flex items-center gap-1.5 text-[11px] font-bold text-ocean-500">
         <Icon aria-hidden="true" className="size-3.5" />
         {label}
       </dt>
-      <dd className="mt-1 text-2xl font-black text-ocean-950">{value}</dd>
+      <dd className="mt-1 text-2xl font-semibold text-ocean-950">{value}</dd>
       <dd className="text-[11px] text-ocean-500">{hint}</dd>
     </div>
   );

@@ -114,12 +114,12 @@ export function OccurrenceSheet({
       aria-labelledby="occurrence-sheet-title"
       className="pointer-events-auto fixed inset-0 z-50 m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-ocean-950/50 p-0 backdrop-blur-sm sm:flex sm:justify-center sm:p-6"
     >
-      <div className="mx-auto min-h-dvh w-full bg-ocean-50 text-ocean-950 shadow-2xl sm:min-h-0 sm:max-w-2xl sm:rounded-2xl sm:border sm:border-ocean-900/10">
+      <div className="mx-auto min-h-dvh w-full bg-ocean-50 text-ocean-950 shadow-lg sm:min-h-0 sm:max-w-2xl sm:rounded-2xl sm:border sm:border-ocean-900/10">
         <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-ocean-900/10 bg-ocean-50/95 px-4 py-3 backdrop-blur">
           <div>
             <h2
               id="occurrence-sheet-title"
-              className="text-base font-black text-ocean-950"
+              className="text-base font-semibold text-ocean-950"
             >
               {occurrence ? `Ocorrência #${occurrence.number}` : "Ocorrência"}
             </h2>
@@ -179,14 +179,14 @@ export function OccurrenceSheet({
             <>
               <section aria-label="Dados do atendimento" className="grid gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-full border border-ocean-200 bg-white px-2 py-0.5 text-[10px] font-bold text-ocean-700">
+                  <span className="rounded-full border border-ocean-200 bg-white px-2 py-0.5 text-[11px] font-bold text-ocean-700">
                     {STATUS_LABEL[occurrence.status]}
                   </span>
-                  <span className="rounded-full border border-ocean-200 bg-white px-2 py-0.5 text-[10px] font-bold text-ocean-700">
+                  <span className="rounded-full border border-ocean-200 bg-white px-2 py-0.5 text-[11px] font-bold text-ocean-700">
                     {CIOSP_LABEL[occurrence.ciospStatus]}
                   </span>
                   {occurrence.outcome ? (
-                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
                       {OUTCOME_LABEL[occurrence.outcome]}
                     </span>
                   ) : null}
@@ -256,7 +256,7 @@ export function OccurrenceSheet({
 
               {detail.summary ? (
                 <section className="rounded-xl border border-ocean-900/10 bg-white p-3">
-                  <h3 className="text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+                  <h3 className="text-[11px] font-bold text-ocean-500">
                     Relato do atendimento
                   </h3>
                   <p className="mt-1 whitespace-pre-line text-ocean-800">
@@ -302,7 +302,7 @@ export function OccurrenceSheet({
 function Info({ label, value }: { readonly label: string; readonly value: string }) {
   return (
     <div>
-      <dt className="text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+      <dt className="text-[11px] font-bold text-ocean-500">
         {label}
       </dt>
       <dd className="font-semibold text-ocean-900">{value}</dd>
@@ -370,7 +370,7 @@ function CloseForm({ detail, onSaved }: FormProps) {
       className="grid gap-3 rounded-xl border border-amber-300 bg-amber-50/40 p-3"
     >
       <div>
-        <h3 className="text-xs font-black uppercase tracking-wider text-amber-900">
+        <h3 className="text-xs font-semibold text-amber-900">
           Encerrar atendimento
         </h3>
         <p className="mt-0.5 text-[11px] text-ocean-600">
@@ -469,7 +469,7 @@ function CloseForm({ detail, onSaved }: FormProps) {
       </label>
 
       <fieldset className="rounded-xl border border-ocean-200 bg-white p-3">
-        <legend className="px-1 text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+        <legend className="px-1 text-[11px] font-bold text-ocean-500">
           Dados da vítima (opcionais, cifrados)
         </legend>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -514,7 +514,7 @@ function CloseForm({ detail, onSaved }: FormProps) {
             />
           </label>
         </div>
-        <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-ocean-500">
+        <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-ocean-500">
           <ShieldCheck aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           Dados de vítima ficam cifrados e mascarados; ver exige motivo e gera
           auditoria.
@@ -591,7 +591,7 @@ function EditForm({ detail, onSaved }: FormProps) {
       className="grid gap-3 rounded-xl border border-ocean-900/10 bg-white p-3"
     >
       <div>
-        <h3 className="text-xs font-black uppercase tracking-wider text-ocean-700">
+        <h3 className="text-xs font-semibold text-ocean-700">
           Completar ou corrigir a ficha
         </h3>
         <p className="mt-0.5 text-[11px] text-ocean-600">
@@ -679,10 +679,10 @@ function EditForm({ detail, onSaved }: FormProps) {
       </label>
 
       <fieldset className="rounded-xl border border-ocean-200 bg-ocean-50/60 p-3">
-        <legend className="px-1 text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+        <legend className="px-1 text-[11px] font-bold text-ocean-500">
           Acrescentar dados de vítima
         </legend>
-        <p className="mb-2 text-[10px] text-ocean-600">
+        <p className="mb-2 text-[11px] text-ocean-600">
           Os dados já gravados não são exibidos aqui. Preencha somente o que
           precisa ser incluído ou corrigido.
         </p>
@@ -788,12 +788,12 @@ function VictimPanel({
   return (
     <section className="rounded-xl border border-ocean-200 bg-white p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+        <h3 className="flex items-center gap-1.5 text-[11px] font-bold text-ocean-500">
           <ShieldCheck aria-hidden="true" className="size-3.5" />
           Dados da vítima
         </h3>
         {victim.revealed ? (
-          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
             Revelado e auditado
           </span>
         ) : null}

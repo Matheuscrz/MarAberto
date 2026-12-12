@@ -47,7 +47,7 @@ export function TideTable({ days }: { days: readonly TideDay[] }) {
                   {formatDay(day.date)}
                 </span>
                 {day.syzygy ? (
-                  <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-900">
+                  <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-bold text-violet-900">
                     <Sparkles aria-hidden="true" className="size-3" />
                     Sizígia
                   </span>

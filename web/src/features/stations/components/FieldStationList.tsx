@@ -63,7 +63,7 @@ export function FieldStationList({
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 className="flex items-center gap-1.5 text-sm font-black text-ocean-950">
+            <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ocean-950">
               <MapPin aria-hidden="true" className="size-4 text-ocean-600" />
               Estruturas cadastradas
             </h2>
@@ -154,7 +154,7 @@ export function FieldStationList({
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black uppercase tracking-wider ${
+                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
                           station.kind === "MOBILE"
                             ? "border-amber-200 bg-amber-100 text-amber-900"
                             : "border-ocean-200 bg-ocean-100 text-ocean-900"
@@ -167,7 +167,7 @@ export function FieldStationList({
                         )}
                         {STATION_KIND_LABEL[station.kind]}
                       </span>
-                      <h3 className="mt-1 text-sm font-black text-ocean-950">
+                      <h3 className="mt-1 text-sm font-semibold text-ocean-950">
                         {sanitizeText(station.name, 120)}
                       </h3>
                       {station.beachName ? (
@@ -177,7 +177,7 @@ export function FieldStationList({
                       ) : null}
                     </div>
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${badge.className}`}
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badge.className}`}
                     >
                       {badge.label}
                     </span>

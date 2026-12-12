@@ -210,7 +210,7 @@ export function StationAdminTable({
               <Card className="grid gap-2">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="text-sm font-black text-ocean-950">
+                    <p className="text-sm font-semibold text-ocean-950">
                       {sanitizeText(station.name, 120)}
                     </p>
                     <p className="text-[11px] text-ocean-600">
@@ -244,10 +244,10 @@ export function StationAdminTable({
                   </div>
 
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
                       station.active
                         ? "bg-emerald-100 text-emerald-800"
-                        : "bg-slate-100 text-slate-700"
+                        : "bg-ocean-100 text-ocean-800"
                     }`}
                     title={
                       station.kind === "MOBILE" && station.active

@@ -9,10 +9,10 @@ import { Card } from "@/shared/components/Card";
 export function NotFoundCard() {
   return (
     <Card>
-      <p className="text-xs font-bold uppercase tracking-wide text-ocean-500">
+      <p className="text-xs font-bold text-ocean-500">
         Erro 404
       </p>
-      <h1 className="mt-1 text-lg font-black text-ocean-950">
+      <h1 className="mt-1 text-lg font-semibold text-ocean-950">
         Item não encontrado
       </h1>
       <p className="mt-1.5 text-xs text-ocean-700">

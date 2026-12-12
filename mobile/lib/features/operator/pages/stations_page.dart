@@ -142,7 +142,7 @@ class _StationsPageState extends State<StationsPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: const Text(
           'Desativar estrutura',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -388,7 +388,7 @@ class _FilterChip extends StatelessWidget {
       onSelected: (_) => onTap(),
       labelStyle: TextStyle(
         fontSize: 12,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         color: selected ? Colors.white : AppColors.ocean800,
       ),
       selectedColor: AppColors.ocean950,
@@ -450,7 +450,7 @@ class _StationCard extends StatelessWidget {
                       station.name,
                       style: const TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppColors.ocean950,
                       ),
                     ),
@@ -649,7 +649,7 @@ class _NewStationSheetState extends State<_NewStationSheet> {
                     'Nova estrutura',
                     style: TextStyle(
                       fontSize: 20,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: AppColors.ocean950,
                     ),
                   ),

@@ -149,7 +149,7 @@ export function BeachesPage() {
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <h2 className="text-base font-black text-ocean-950">
+                        <h2 className="text-base font-semibold text-ocean-950">
                           {beach.name}
                         </h2>
                         <p className="flex items-center gap-1 text-xs text-ocean-600">

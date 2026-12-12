@@ -49,9 +49,8 @@ class _BeachesPageState extends State<BeachesPage> {
                         'Áreas de banho',
                         style: TextStyle(
                           fontSize: 26,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: AppColors.ocean950,
-                          letterSpacing: -0.6,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -114,7 +113,7 @@ class _BeachesPageState extends State<BeachesPage> {
                                     'Ative a localização',
                                     style: TextStyle(
                                       fontSize: 17,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                       color: AppColors.ocean950,
                                     ),
                                   ),
@@ -234,7 +233,7 @@ class _BeachCard extends StatelessWidget {
                         beach.name,
                         style: const TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: AppColors.ocean950,
                         ),
                       ),
@@ -266,7 +265,7 @@ class _BeachCard extends StatelessWidget {
                         '$km km',
                         style: const TextStyle(
                           fontSize: 12,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: AppColors.ocean800,
                         ),
                       ),
@@ -284,8 +283,8 @@ class _BeachCard extends StatelessWidget {
                         Text(
                           'Ver no mapa',
                           style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
                             color: AppColors.ocean600,
                           ),
                         ),

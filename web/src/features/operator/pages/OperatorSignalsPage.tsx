@@ -642,7 +642,7 @@ export function OperatorSignalsPage() {
       <section aria-labelledby="sinalizacoes" className="grid gap-2">
         <h2
           id="sinalizacoes"
-          className="flex items-center gap-1.5 text-sm font-black text-ocean-950"
+          className="flex items-center gap-1.5 text-sm font-semibold text-ocean-950"
         >
           <Flag aria-hidden="true" className="size-4 text-ocean-600" />
           Último lançamento de cada escopo
@@ -686,7 +686,7 @@ export function OperatorSignalsPage() {
                 <li key={signal.id}>
                   <Card className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <p className="flex items-center gap-1.5 text-sm font-black text-ocean-950">
+                      <p className="flex items-center gap-1.5 text-sm font-semibold text-ocean-950">
                         <span
                           aria-hidden="true"
                           className="size-3.5 rounded-full border border-ocean-900/10"

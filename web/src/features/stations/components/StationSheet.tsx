@@ -33,12 +33,12 @@ export function StationSheet({ station, onClose }: StationSheetProps) {
         open
         aria-modal="false"
         aria-label={`Ficha do ${sanitizeText(station.name)}`}
-        className="relative m-0 block max-h-[70dvh] w-full overflow-y-auto rounded-2xl border border-ocean-900/10 bg-white/95 p-4 shadow-2xl backdrop-blur"
+        className="relative m-0 block max-h-[70dvh] w-full overflow-y-auto rounded-2xl border border-ocean-900/10 bg-white/95 p-4 shadow-lg backdrop-blur"
       >
         <div className="flex items-start justify-between gap-2 border-b border-ocean-100 pb-3">
           <div>
             <span
-              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black uppercase tracking-wider ${
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
                 isMobile
                   ? "border-amber-200 bg-amber-100 text-amber-900"
                   : "border-ocean-200 bg-ocean-100 text-ocean-900"
@@ -51,7 +51,7 @@ export function StationSheet({ station, onClose }: StationSheetProps) {
               )}
               {STATION_KIND_LABEL[station.kind]}
             </span>
-            <h2 className="mt-1.5 text-base font-black text-ocean-950">
+            <h2 className="mt-1.5 text-base font-semibold text-ocean-950">
               {sanitizeText(station.name, 120)}
             </h2>
             {station.beachName ? (

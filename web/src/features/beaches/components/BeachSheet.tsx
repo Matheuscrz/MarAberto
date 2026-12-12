@@ -37,11 +37,11 @@ export function BeachSheet({
         open
         aria-modal="false"
         aria-label={`Ficha da praia ${sanitizeText(beach.name)}`}
-        className="relative m-0 block max-h-[55dvh] w-full overflow-y-auto rounded-2xl border border-ocean-900/10 bg-white/95 p-4 text-left shadow-2xl backdrop-blur md:max-h-[70dvh]"
+        className="relative m-0 block max-h-[55dvh] w-full overflow-y-auto rounded-2xl border border-ocean-900/10 bg-white/95 p-4 text-left shadow-lg backdrop-blur md:max-h-[70dvh]"
       >
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h2 className="text-xl font-black text-ocean-950">
+            <h2 className="text-xl font-semibold text-ocean-950">
               {sanitizeText(beach.name)}
             </h2>
             <p className="mt-0.5 flex items-center gap-1 text-sm text-ocean-600">

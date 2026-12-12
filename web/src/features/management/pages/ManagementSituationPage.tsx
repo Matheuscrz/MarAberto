@@ -312,6 +312,19 @@ export function ManagementSituationPage() {
 
   const showImportInvite = areas.status === "ready" && areas.isEmpty;
 
+  const activeMembers = team.team?.members ?? [];
+  const activeStations = stations.length;
+  const activeSignals = signals.length;
+  const activeOccurrences = occurrences.occurrences.filter(
+    (occurrence) =>
+      occurrence.status === "OPEN" || occurrence.status === "IN_PROGRESS",
+  ).length;
+  const ciospPending = occurrences.occurrences.filter(
+    (occurrence) => occurrence.ciospStatus === "PENDING",
+  ).length;
+  const redSignals = signals.filter((signal) => signal.flag === "RED").length;
+  const unmappedCount = unmappedAlerts.length;
+
   const layerCounts: Record<LayerId, number> = {
     lifeguards: team.team?.members.length ?? 0,
     stations: stations.length,
@@ -330,13 +343,24 @@ export function ManagementSituationPage() {
 
   return (
     <div className="flex h-full min-h-[34rem] flex-col gap-2">
+      <SituationSummary
+        lifeguards={activeMembers.length}
+        activeStations={activeStations}
+        activeSignals={activeSignals}
+        redSignals={redSignals}
+        activeOccurrences={activeOccurrences}
+        ciospPending={ciospPending}
+        unmappedCount={unmappedCount}
+        riskZones={riskZones.features.length}
+      />
+
       {/* Camadas: barra compacta em memória (nada vai para storage). */}
       <section
         aria-label="Camadas do mapa de situação"
         className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-ocean-900/10 bg-white px-3 py-2 shadow-xs"
       >
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+          <span className="mr-1 text-[11px] font-medium text-ocean-600">
             Camadas
           </span>
           {LAYERS.map((layer) => {
@@ -350,7 +374,7 @@ export function ManagementSituationPage() {
                 aria-pressed={active}
                 onClick={() => toggleLayer(layer.id)}
                 className={[
-                  "inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-bold transition",
+                  "inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium transition",
                   active
                     ? "border-ocean-950 bg-ocean-950 text-white shadow-xs"
                     : "border-ocean-900/10 bg-ocean-50/60 text-ocean-700 hover:bg-ocean-100",
@@ -360,7 +384,7 @@ export function ManagementSituationPage() {
                 <span>{layer.label}</span>
                 <span
                   className={[
-                    "rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none",
+                    "rounded-md px-1.5 py-0.5 font-mono text-[11px] tabular-nums leading-none",
                     active
                       ? "bg-white/20 text-white"
                       : "bg-ocean-900/10 text-ocean-700",
@@ -377,7 +401,7 @@ export function ManagementSituationPage() {
           type="button"
           onClick={() => setTeamOpen((open) => !open)}
           aria-expanded={teamOpen}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-ocean-900/15 bg-white px-2.5 py-1 text-xs font-bold text-ocean-800 transition hover:bg-ocean-50"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-ocean-900/15 bg-white px-2.5 py-1 text-xs font-medium text-ocean-800 transition hover:bg-ocean-50"
         >
           {teamOpen ? (
             <PanelRightClose aria-hidden="true" className="size-3.5" />
@@ -416,12 +440,12 @@ export function ManagementSituationPage() {
 
           {showImportInvite ? (
             <div className="pointer-events-auto absolute inset-0 z-30 grid place-items-center p-4">
-              <div className="max-w-sm rounded-2xl border border-ocean-900/10 bg-white/95 p-5 text-center shadow-2xl backdrop-blur">
+              <div className="max-w-sm rounded-2xl border border-ocean-900/10 bg-white/95 p-5 text-center shadow-lg backdrop-blur">
                 <MapPinned
                   aria-hidden="true"
                   className="mx-auto size-8 text-ocean-600"
                 />
-                <h2 className="mt-2 text-lg font-black text-ocean-950">
+                <h2 className="mt-2 text-lg font-semibold text-ocean-950">
                   Nenhuma área de banho mapeada
                 </h2>
                 <p className="mt-1 text-sm text-ocean-700">
@@ -500,6 +524,85 @@ export function ManagementSituationPage() {
   );
 }
 
+interface SituationSummaryProps {
+  readonly lifeguards: number;
+  readonly activeStations: number;
+  readonly activeSignals: number;
+  readonly redSignals: number;
+  readonly activeOccurrences: number;
+  readonly ciospPending: number;
+  readonly unmappedCount: number;
+  readonly riskZones: number;
+}
+
+function SituationSummary({
+  lifeguards,
+  activeStations,
+  activeSignals,
+  redSignals,
+  activeOccurrences,
+  ciospPending,
+  unmappedCount,
+  riskZones,
+}: SituationSummaryProps) {
+  const items = [
+    {
+      label: "Em plantão",
+      value: lifeguards,
+      hint: lifeguards === 1 ? "guarda-vidas" : "guarda-vidas",
+      tone: "text-ocean-950",
+    },
+    {
+      label: "Postos e bases",
+      value: activeStations,
+      hint: "ativos no mapa",
+      tone: "text-ocean-900",
+    },
+    {
+      label: "Bandeiras vigentes",
+      value: activeSignals,
+      hint: `${redSignals} vermelha${redSignals === 1 ? "" : "s"}`,
+      tone: redSignals > 0 ? "text-coral-700" : "text-ocean-900",
+    },
+    {
+      label: "Ocorrências abertas",
+      value: activeOccurrences,
+      hint: `${ciospPending} CIOSP pendente${ciospPending === 1 ? "" : "s"}`,
+      tone: activeOccurrences > 0 ? "text-coral-700" : "text-ocean-900",
+    },
+    {
+      label: "Atendimento local",
+      value: riskZones,
+      hint: `${unmappedCount} área${unmappedCount === 1 ? "" : "s"} não mapeada${unmappedCount === 1 ? "" : "s"}`,
+      tone: unmappedCount > 0 ? "text-sand-700" : "text-ocean-900",
+    },
+  ] as const;
+
+  return (
+    <section
+      aria-label="Resumo da situação operacional"
+      className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-ocean-900/10 bg-ocean-100/80 sm:grid-cols-3 xl:grid-cols-5"
+    >
+      {items.map((item) => (
+        <div
+          key={item.label}
+          className="min-w-0 bg-white px-3 py-2.5 sm:px-4"
+        >
+          <div className="text-[11px] font-medium text-ocean-600">
+            {item.label}
+          </div>
+          <div className={`mt-1 font-mono text-xl font-medium tabular-nums ${item.tone}`}>
+            {item.value}
+          </div>
+          <div className="mt-0.5 truncate text-[11px] text-ocean-600">
+            {item.hint}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 interface TeamPanelProps {
   readonly members: readonly TeamMember[];
   readonly generatedAt: string | null;
@@ -531,14 +634,14 @@ function TeamPanel({
     >
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-ocean-100 px-3 py-2">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+          <p className="text-[11px] font-bold text-ocean-500">
             Equipe em plantão
           </p>
           <p className="text-xs font-bold text-ocean-950">
             {members.length} {members.length === 1 ? "operador" : "operadores"}
           </p>
         </div>
-        <p className="text-right text-[10px] text-ocean-500">
+        <p className="text-right text-[11px] text-ocean-500">
           {generatedAt ? `Lido às ${formatTime(generatedAt)}` : "Consultando"}
         </p>
       </header>
@@ -585,7 +688,7 @@ function TeamPanel({
                   </span>
                   <span
                     className={[
-                      "truncate text-[10px]",
+                      "truncate text-[11px]",
                       member.shiftId === selectedShiftId
                         ? "text-ocean-200"
                         : "text-ocean-600",
@@ -601,7 +704,7 @@ function TeamPanel({
                   </span>
                   <span
                     className={[
-                      "text-[10px]",
+                      "text-[11px]",
                       member.shiftId === selectedShiftId
                         ? "text-ocean-300"
                         : "text-ocean-500",
@@ -620,7 +723,7 @@ function TeamPanel({
         )}
       </div>
 
-      <footer className="shrink-0 border-t border-ocean-100 px-3 py-1.5 text-[10px] leading-snug text-ocean-500">
+      <footer className="shrink-0 border-t border-ocean-100 px-3 py-1.5 text-[11px] leading-snug text-ocean-500">
         Posição do plantão (RN17) com até 60 s de atraso.
       </footer>
     </section>
@@ -638,10 +741,10 @@ function MemberDetail({
     <div className="mb-2 rounded-xl border border-ocean-200 bg-ocean-50/70 p-2.5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-xs font-black text-ocean-950">
+          <p className="truncate text-xs font-semibold text-ocean-950">
             {sanitizeText(member.name, 80)}
           </p>
-          <p className="text-[10px] text-ocean-600">
+          <p className="text-[11px] text-ocean-600">
             {member.badgeNumber ?? "Sem matrícula"} · plantão desde{" "}
             {formatTime(member.onShiftSince)}
           </p>
@@ -657,7 +760,7 @@ function MemberDetail({
       </div>
 
       {member.lastPosition ? (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] text-ocean-700">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-ocean-700">
           <span className="font-mono font-bold text-ocean-900">
             {member.lastPosition.latitude.toFixed(5)},{" "}
             {member.lastPosition.longitude.toFixed(5)}
@@ -677,12 +780,12 @@ function MemberDetail({
           </a>
         </div>
       ) : (
-        <p className="mt-1.5 text-[10px] text-ocean-500">
+        <p className="mt-1.5 text-[11px] text-ocean-500">
           O console deste operador não enviou posição no turno atual.
         </p>
       )}
 
-      <div className="mt-1.5 flex flex-wrap gap-1 text-[10px] font-bold">
+      <div className="mt-1.5 flex flex-wrap gap-1 text-[11px] font-bold">
         <Counter label="ocorrências" value={member.occurrencesToday} />
         <Counter label="em campo" value={member.fieldAttendedToday} />
         <Counter label="sinalizações" value={member.signalsToday} />
