@@ -108,26 +108,22 @@ class _RiskZonesPageState extends State<RiskZonesPage> {
       isScrollControlled: true,
       showDragHandle: true,
       useSafeArea: false,
-      builder: (_) => _RiskZoneEditor(
-        api: widget.api,
-        beaches: _beaches,
-        zone: zone,
-      ),
+      builder: (_) =>
+          _RiskZoneEditor(api: widget.api, beaches: _beaches, zone: zone),
     );
     if (saved == true) await _load();
   }
 
   List<ManagedRiskZone> get _filtered => _zones.where((zone) {
-        if (_activeFilter != null && zone.active != _activeFilter) return false;
-        return true;
-      }).toList();
+    if (_activeFilter != null && zone.active != _activeFilter) return false;
+    return true;
+  }).toList();
 
   @override
   Widget build(BuildContext context) {
     return OperatorPageScaffold(
       title: 'Zonas de risco',
-      subtitle:
-          'Áreas perigosas do setor. Só zonas ativas e dentro da validade aparecem no mapa público.',
+      subtitle: 'Áreas perigosas do setor. Só zonas ativas e dentro da validade aparecem no mapa público.',
       initials: widget.initials,
       onOpenProfile: widget.onOpenProfile,
       onOpenPublicMap: widget.onOpenPublicMap,
@@ -182,7 +178,9 @@ class _RiskZonesPageState extends State<RiskZonesPage> {
                         isExpanded: true,
                         items: [
                           const DropdownMenuItem(
-                              value: null, child: Text('Todas as praias')),
+                            value: null,
+                            child: Text('Todas as praias'),
+                          ),
                           ..._beaches.map(
                             (beach) => DropdownMenuItem(
                               value: beach.id,
@@ -205,11 +203,13 @@ class _RiskZonesPageState extends State<RiskZonesPage> {
                       child: EmptyState(
                         icon: Icons.warning_amber_rounded,
                         title: 'Nenhuma zona de risco',
-                        message:
-                            'Marque no mapa os trechos perigosos: corrente de retorno, valas, pedras e poluição.',
+                        message: 'Marque no mapa os trechos perigosos: corrente de retorno, valas, pedras e poluição.',
                         action: FilledButton.icon(
                           onPressed: () => _edit(),
-                          icon: const Icon(Icons.add_location_alt_rounded, size: 17),
+                          icon: const Icon(
+                            Icons.add_location_alt_rounded,
+                            size: 17,
+                          ),
                           label: const Text('Criar zona de risco'),
                         ),
                       ),
@@ -249,16 +249,18 @@ class _FilterChip extends StatelessWidget {
       label: Text(label),
       selected: selected,
       onSelected: (_) => onTap(),
-      labelStyle: TextStyle(
+      labelStyle: const TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: selected ? Colors.white : AppColors.ocean800,
+        color: AppColors.ocean950,
       ),
-      selectedColor: AppColors.ocean950,
+      selectedColor: AppColors.ocean50,
       backgroundColor: Colors.white,
       side: BorderSide(
-        color: selected ? AppColors.ocean950 : AppColors.ocean200,
+        color: selected ? AppColors.ocean300 : AppColors.ocean100,
       ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       showCheckmark: false,
     );
   }
@@ -317,10 +319,12 @@ class _ZoneCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      [zone.riskType.label, if (zone.beachName != null) zone.beachName!]
-                          .join(' · '),
+                      [
+                        zone.riskType.label,
+                        if (zone.beachName != null) zone.beachName!,
+                      ].join(' · '),
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         color: AppColors.ocean700,
                       ),
                     ),
@@ -331,13 +335,13 @@ class _ZoneCard extends StatelessWidget {
                 label: !zone.active
                     ? 'Inativa'
                     : expired
-                        ? 'Vencida'
-                        : 'Ativa',
+                    ? 'Vencida'
+                    : 'Ativa',
                 color: !zone.active
                     ? const Color(0xFF64748B)
                     : expired
-                        ? const Color(0xFFB45309)
-                        : const Color(0xFF047857),
+                    ? const Color(0xFFB45309)
+                    : const Color(0xFF047857),
               ),
             ],
           ),
@@ -415,11 +419,7 @@ class _ZoneCard extends StatelessWidget {
 }
 
 class _RiskZoneEditor extends StatefulWidget {
-  const _RiskZoneEditor({
-    required this.api,
-    required this.beaches,
-    this.zone,
-  });
+  const _RiskZoneEditor({required this.api, required this.beaches, this.zone});
 
   final OperatorApi api;
   final List<BeachOption> beaches;
@@ -453,8 +453,7 @@ class _RiskZoneEditorState extends State<_RiskZoneEditor> {
       _beachId = zone.beachId;
       if (zone.rings.isNotEmpty) {
         _points.addAll(
-          zone.rings.first
-              .map((p) => LatLng(p.latitude, p.longitude)),
+          zone.rings.first.map((p) => LatLng(p.latitude, p.longitude)),
         );
       }
     } else if (widget.beaches.isNotEmpty) {
@@ -493,20 +492,26 @@ class _RiskZoneEditorState extends State<_RiskZoneEditor> {
       return;
     }
     if (_points.length < 3) {
-      setState(() => _error =
-          'Marque pelo menos 3 pontos no mapa para delimitar a área.');
+      setState(
+        () => _error =
+            'Marque pelo menos 3 pontos no mapa para delimitar a área.',
+      );
       return;
     }
     setState(() {
       _saving = true;
       _error = null;
     });
-    final ring = [..._points, _points.first]
-        .map((p) => [p.longitude, p.latitude])
-        .toList();
+    final ring = [
+      ..._points,
+      _points.first,
+    ].map((p) => [p.longitude, p.latitude]).toList();
     final validUntil = _persistence == RiskPersistence.permanent
         ? null
-        : DateTime.now().add(Duration(days: _validityDays)).toUtc().toIso8601String();
+        : DateTime.now()
+              .add(Duration(days: _validityDays))
+              .toUtc()
+              .toIso8601String();
     try {
       await widget.api.saveRiskZone(
         id: widget.zone?.id,
@@ -535,7 +540,8 @@ class _RiskZoneEditorState extends State<_RiskZoneEditor> {
   @override
   Widget build(BuildContext context) {
     final map = _beachMap;
-    final center = map != null && map.rings.isNotEmpty && map.rings.first.isNotEmpty
+    final center =
+        map != null && map.rings.isNotEmpty && map.rings.first.isNotEmpty
         ? map.rings.first.first
         : const LatLng(-14.2350, -51.9253);
     return Column(
@@ -576,7 +582,9 @@ class _RiskZoneEditorState extends State<_RiskZoneEditor> {
                   DropdownButtonFormField<String>(
                     initialValue: _beachId,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Área de banho *'),
+                    decoration: const InputDecoration(
+                      labelText: 'Área de banho *',
+                    ),
                     items: widget.beaches
                         .map(
                           (beach) => DropdownMenuItem(
@@ -609,7 +617,9 @@ class _RiskZoneEditorState extends State<_RiskZoneEditor> {
                 DropdownButtonFormField<RiskType>(
                   initialValue: _riskType,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Tipo de risco *'),
+                  decoration: const InputDecoration(
+                    labelText: 'Tipo de risco *',
+                  ),
                   items: RiskType.values
                       .map(
                         (type) => DropdownMenuItem(
@@ -626,8 +636,10 @@ class _RiskZoneEditorState extends State<_RiskZoneEditor> {
                               ),
                               const SizedBox(width: 8),
                               Flexible(
-                                child: Text(type.label,
-                                    overflow: TextOverflow.ellipsis),
+                                child: Text(
+                                  type.label,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ],
                           ),
@@ -641,18 +653,22 @@ class _RiskZoneEditorState extends State<_RiskZoneEditor> {
                 DropdownButtonFormField<RiskPersistence>(
                   initialValue: _persistence,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Persistência *'),
+                  decoration: const InputDecoration(
+                    labelText: 'Persistência *',
+                  ),
                   items: RiskPersistence.values
                       .map(
                         (persistence) => DropdownMenuItem(
                           value: persistence,
-                          child: Text(persistence.label,
-                              overflow: TextOverflow.ellipsis),
+                          child: Text(
+                            persistence.label,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       )
                       .toList(),
-                  onChanged: (value) => setState(
-                      () => _persistence = value ?? _persistence),
+                  onChanged: (value) =>
+                      setState(() => _persistence = value ?? _persistence),
                 ),
                 if (_persistence != RiskPersistence.permanent) ...[
                   const SizedBox(height: 12),
@@ -681,7 +697,8 @@ class _RiskZoneEditorState extends State<_RiskZoneEditor> {
                   maxLength: 2000,
                   decoration: const InputDecoration(
                     labelText: 'Orientação de segurança',
-                    hintText: 'Ex.: não entrar neste trecho; correnteza de retorno.',
+                    hintText:
+                        'Ex.: não entrar neste trecho; correnteza de retorno.',
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -691,7 +708,7 @@ class _RiskZoneEditorState extends State<_RiskZoneEditor> {
                 ),
                 const Text(
                   'Toque no mapa para marcar os vértices. Use a praia como referência.',
-                  style: TextStyle(fontSize: 11.5, color: AppColors.ocean600),
+                  style: TextStyle(fontSize: 12, color: AppColors.ocean600),
                 ),
                 const SizedBox(height: 8),
                 ClipRRect(
@@ -702,8 +719,7 @@ class _RiskZoneEditorState extends State<_RiskZoneEditor> {
                       options: MapOptions(
                         initialCenter: center,
                         initialZoom: 15,
-                        onTap: (_, point) =>
-                            setState(() => _points.add(point)),
+                        onTap: (_, point) => setState(() => _points.add(point)),
                       ),
                       children: [
                         TileLayer(
@@ -717,7 +733,9 @@ class _RiskZoneEditorState extends State<_RiskZoneEditor> {
                               for (final ring in map.rings)
                                 Polygon(
                                   points: ring,
-                                  color: AppColors.ocean500.withValues(alpha: 0.10),
+                                  color: AppColors.ocean500.withValues(
+                                    alpha: 0.10,
+                                  ),
                                   borderColor: AppColors.ocean600,
                                   borderStrokeWidth: 1.2,
                                 ),
@@ -747,7 +765,9 @@ class _RiskZoneEditorState extends State<_RiskZoneEditor> {
                                       color: _riskType.color,
                                       shape: BoxShape.circle,
                                       border: Border.all(
-                                          color: Colors.white, width: 2),
+                                        color: Colors.white,
+                                        width: 2,
+                                      ),
                                     ),
                                   ),
                                 ),

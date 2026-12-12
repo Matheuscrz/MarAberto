@@ -58,12 +58,12 @@ class _LearnPageState extends State<LearnPage> {
         child: RefreshIndicator(
           onRefresh: _load,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
               const Text(
                 'Aprender e prevenir',
                 style: TextStyle(
-                  fontSize: 26,
+                  fontSize: 24,
                   fontWeight: FontWeight.w600,
                   color: AppColors.ocean950,
                 ),
@@ -75,47 +75,47 @@ class _LearnPageState extends State<LearnPage> {
               ),
               const SizedBox(height: 16),
               Container(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  gradient: AppColors.oceanHeroGradient,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: AppColors.elevatedShadow,
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.ocean100),
                 ),
                 child: Row(
                   children: [
                     Container(
-                      width: 48,
-                      height: 48,
+                      width: 40,
+                      height: 40,
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(16),
+                        color: AppColors.ocean50,
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Icon(
                         Icons.health_and_safety_rounded,
-                        color: Colors.white,
-                        size: 26,
+                        color: AppColors.ocean700,
+                        size: 22,
                       ),
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
+                    const SizedBox(width: 12),
+                    const Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Prevenção salva vidas',
+                          Text(
+                            'Guias offline',
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: 15,
                               fontWeight: FontWeight.w600,
-                              color: Colors.white,
+                              color: AppColors.ocean950,
                             ),
                           ),
-                          const SizedBox(height: 3),
+                          SizedBox(height: 2),
                           Text(
-                            'Guias rápidos disponíveis mesmo sem sinal de internet na praia.',
+                            'Acesse as orientações mesmo sem sinal na praia.',
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 13,
                               height: 1.35,
-                              color: Colors.white.withValues(alpha: 0.85),
+                              color: AppColors.ocean700,
                             ),
                           ),
                         ],
@@ -124,24 +124,24 @@ class _LearnPageState extends State<LearnPage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
                   child: Center(child: CircularProgressIndicator()),
                 ),
-            if (_items.isNotEmpty) ...[
-              const Text(
-                'Vídeos e orientações',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.8,
-                  color: AppColors.ocean600,
+              if (_items.isNotEmpty) ...[
+                const Text(
+                  'Vídeos e orientações',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ocean900,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              ..._items.map((item) => _ContentCard(
+                const SizedBox(height: 10),
+                ..._items.map(
+                  (item) => _ContentCard(
                     item: item,
                     onWatchVideo: item.youtubeId != null
                         ? () => _openYoutube(item.youtubeId!)
@@ -149,37 +149,34 @@ class _LearnPageState extends State<LearnPage> {
                     onOpenLink: item.externalUrl != null
                         ? () => _openExternal(item.externalUrl!)
                         : null,
-                  )),
-              const SizedBox(height: 16),
-            ],
-            const Text(
-              'Guia rápido offline',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.8,
-                color: AppColors.ocean600,
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              const Text(
+                'Guia rápido offline',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.ocean900,
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            const _OfflineGuideCard(
-              icon: Icons.waves_rounded,
-              title: 'Corrente de retorno (valas)',
-              body:
-                  'Se for puxado para o fundo, NÃO nade contra a correnteza. Flutue, mantenha a calma e nade paralelamente à faixa de areia até sair da corrente.',
-            ),
-            const _OfflineGuideCard(
-              icon: Icons.water_rounded,
-              title: 'Foz de rio e pedrais',
-              body:
-                  'Áreas com mudança brusca de profundidade e repuxo forte. Evite entrar próximo a encontros de rio com o mar e pedras molhadas.',
-            ),
-            const _OfflineGuideCard(
-              icon: Icons.flag_rounded,
-              title: 'Significado das bandeiras',
-              body:
-                  'Verde: mar calmo · Amarela: atenção · Vermelha: alto risco · Roxa: presença de água-viva/fauna · Preta: área interditada.',
-            ),
+              const SizedBox(height: 10),
+              const _OfflineGuideCard(
+                icon: Icons.waves_rounded,
+                title: 'Corrente de retorno (valas)',
+                body: 'Se for puxado para o fundo, não nade contra a correnteza. Flutue, mantenha a calma e nade paralelamente à faixa de areia até sair da corrente.',
+              ),
+              const _OfflineGuideCard(
+                icon: Icons.water_rounded,
+                title: 'Foz de rio e pedrais',
+                body: 'Áreas com mudança brusca de profundidade e repuxo forte. Evite entrar próximo a encontros de rio com o mar e pedras molhadas.',
+              ),
+              const _OfflineGuideCard(
+                icon: Icons.flag_rounded,
+                title: 'Significado das bandeiras',
+                body: 'Verde: mar calmo · Amarela: atenção · Vermelha: alto risco · Roxa: presença de água-viva/fauna · Preta: área interditada.',
+              ),
             ],
           ),
         ),
@@ -189,11 +186,7 @@ class _LearnPageState extends State<LearnPage> {
 }
 
 class _ContentCard extends StatelessWidget {
-  const _ContentCard({
-    required this.item,
-    this.onWatchVideo,
-    this.onOpenLink,
-  });
+  const _ContentCard({required this.item, this.onWatchVideo, this.onOpenLink});
 
   final EducationalContentItem item;
   final VoidCallback? onWatchVideo;

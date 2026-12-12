@@ -34,19 +34,30 @@ class OperatorSession {
 }
 
 class AuthController extends ChangeNotifier {
-  AuthController({OperatorApi? api, SessionStorage? storage})
-      : api = api ?? OperatorApi(),
-        _storage = storage ?? const NativeSessionStorage() {
+  AuthController({
+    OperatorApi? api,
+    SessionStorage? storage,
+    BiometricAccess? biometricAccess,
+  }) : api = api ?? OperatorApi(),
+       _storage = storage ?? const NativeSessionStorage(),
+       _biometricAccess = biometricAccess ?? const NativeBiometricAccess() {
     this.api.client.onUnauthorized = _handleUnauthorized;
   }
 
   final OperatorApi api;
   final SessionStorage _storage;
+  final BiometricAccess _biometricAccess;
   OperatorSession? _session;
   String? _mfaChallengeToken;
   bool _restored = false;
+  bool _biometricAvailable = false;
+  bool _biometricEnabled = false;
+  bool _biometricLocked = false;
 
   OperatorSession? get session => _session;
+  bool get biometricAvailable => _biometricAvailable;
+  bool get biometricEnabled => _biometricEnabled;
+  bool get biometricLocked => _biometricLocked;
   OperatorUser? get user => _session?.user;
   bool get isAuthenticated => _session != null;
   bool get mfaPending => _mfaChallengeToken != null;
@@ -55,15 +66,27 @@ class AuthController extends ChangeNotifier {
 
   /// Restaura a sessão salva localmente enquanto o JWT ainda estiver válido.
   Future<bool> restoreSession() async {
+    if (_session != null) return true;
     _restored = true;
+    await refreshBiometricSettings();
+    if (_biometricEnabled) {
+      _biometricLocked = true;
+      notifyListeners();
+      final unlocked = await _biometricAccess.authenticate(
+        reason: 'Desbloquear acesso à operação MarAberto',
+      );
+      if (!unlocked) return false;
+      _biometricLocked = false;
+    }
+
     final stored = await _storage.read();
     if (stored == null || !isJwtActive(stored.accessToken)) {
-      await _storage.clear();
+      await _clearStoredAccess();
       notifyListeners();
       return false;
     }
     if (stored.user.role.toUpperCase() != 'LIFEGUARD') {
-      await _storage.clear();
+      await _clearStoredAccess();
       notifyListeners();
       return false;
     }
@@ -84,6 +107,36 @@ class AuthController extends ChangeNotifier {
       // Sem rede no boot: mantém a sessão local dentro da validade do JWT.
     }
     return isAuthenticated;
+  }
+
+  Future<void> refreshBiometricSettings() async {
+    _biometricAvailable = await _biometricAccess.isAvailable();
+    _biometricEnabled = await _biometricAccess.isEnabled();
+    notifyListeners();
+  }
+
+  Future<bool> setBiometricEnabled(bool enabled) async {
+    if (_session == null) return false;
+    if (enabled) {
+      _biometricAvailable = await _biometricAccess.isAvailable();
+      if (!_biometricAvailable) return false;
+      final verified = await _biometricAccess.authenticate(
+        reason: 'Confirmar biometria para desbloquear o MarAberto',
+      );
+      if (!verified) return false;
+    }
+    await _biometricAccess.setEnabled(enabled);
+    _biometricEnabled = enabled;
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> _clearStoredAccess() async {
+    final wasBiometricEnabled = _biometricEnabled;
+    _biometricLocked = false;
+    _biometricEnabled = false;
+    if (wasBiometricEnabled) await _biometricAccess.setEnabled(false);
+    await _storage.clear();
   }
 
   /// Login por identificador (e-mail, CPF ou matrícula).
@@ -173,8 +226,12 @@ class AuthController extends ChangeNotifier {
     }
     _session = null;
     _mfaChallengeToken = null;
+    final wasBiometricEnabled = _biometricEnabled;
+    _biometricEnabled = false;
+    _biometricLocked = false;
     api.client.accessToken = null;
     unawaited(ShiftLeaseService.stop());
+    if (wasBiometricEnabled) await _biometricAccess.setEnabled(false);
     await _storage.clear();
     notifyListeners();
   }
@@ -182,8 +239,12 @@ class AuthController extends ChangeNotifier {
   void _handleUnauthorized() {
     if (_session == null) return;
     _session = null;
+    final wasBiometricEnabled = _biometricEnabled;
+    _biometricEnabled = false;
+    _biometricLocked = false;
     api.client.accessToken = null;
     unawaited(ShiftLeaseService.stop());
+    if (wasBiometricEnabled) unawaited(_biometricAccess.setEnabled(false));
     unawaited(_storage.clear());
     notifyListeners();
   }
@@ -194,13 +255,17 @@ class AuthController extends ChangeNotifier {
     if (user.role.toUpperCase() != 'LIFEGUARD') {
       throw ApiException(
         statusCode: 403,
-        message:
-            'O aplicativo é exclusivo para guarda-vidas. Coordenação e Administração acessam pelo painel web.',
+        message: 'O aplicativo é exclusivo para guarda-vidas. Coordenação e Administração acessam pelo painel web.',
       );
     }
     final token = (data['accessToken'] ?? '').toString();
     api.client.accessToken = token;
     unawaited(ShiftLeaseService.updateToken(token));
+    if (_biometricLocked) {
+      _biometricEnabled = false;
+      unawaited(_biometricAccess.setEnabled(false));
+    }
+    _biometricLocked = false;
     _session = OperatorSession(accessToken: token, user: user);
     unawaited(_storage.write(StoredSession(accessToken: token, user: user)));
     notifyListeners();

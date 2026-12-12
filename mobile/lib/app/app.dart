@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app/theme.dart';
 import 'package:mobile/core/location/location_service.dart';
@@ -12,6 +13,7 @@ import 'package:mobile/features/auth/auth_controller.dart';
 import 'package:mobile/features/auth/login_page.dart';
 import 'package:mobile/features/beaches/beaches_page.dart';
 import 'package:mobile/features/beaches/occupancy_sampler.dart';
+import 'package:mobile/core/offline/offline_sync_service.dart';
 import 'package:mobile/features/learn/learn_page.dart';
 import 'package:mobile/features/map/map_controller.dart';
 import 'package:mobile/features/map/map_focus.dart';
@@ -30,12 +32,14 @@ class MarAbertoApp extends StatefulWidget {
   State<MarAbertoApp> createState() => _MarAbertoAppState();
 }
 
-class _MarAbertoAppState extends State<MarAbertoApp> {
+class _MarAbertoAppState extends State<MarAbertoApp>
+    with WidgetsBindingObserver {
   final PublicApi _api = PublicApi();
   final LocationService _locationService = LocationService();
   late final AuthController _authController;
   late final bool _ownsAuth;
   late final PublicMapController _mapController;
+  late final OfflineSyncService _offlineSync;
   late final OccupancySampler _occupancySampler;
   final ValueNotifier<MapFocusRequest?> _mapFocus = ValueNotifier(null);
   int _focusSeq = 0;
@@ -45,6 +49,7 @@ class _MarAbertoAppState extends State<MarAbertoApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _ownsAuth = widget.authController == null;
     _authController = widget.authController ?? AuthController();
     unawaited(_authController.restoreSession());
@@ -52,14 +57,20 @@ class _MarAbertoAppState extends State<MarAbertoApp> {
       api: _api,
       locationService: _locationService,
     )..initialize();
+    _offlineSync = OfflineSyncService();
+    unawaited(_offlineSync.initialize());
+    unawaited(_offlineSync.sync());
     _occupancySampler = OccupancySampler(
       api: _api,
       locationService: _locationService,
+      syncService: _offlineSync,
     );
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _offlineSync.dispose();
     _occupancySampler.dispose();
     _mapController.dispose();
     if (_ownsAuth) {
@@ -67,6 +78,13 @@ class _MarAbertoAppState extends State<MarAbertoApp> {
     }
     _mapFocus.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_offlineSync.sync());
+    }
   }
 
   void _openBeachOnMap(BeachSummary beach, {String? sectorId}) {
@@ -220,35 +238,35 @@ class _RootShellState extends State<_RootShell> {
     ];
 
     return Scaffold(
-      backgroundColor: AppColors.sand50,
+      backgroundColor: AppColors.surfaceCanvas,
       body: IndexedStack(index: widget.tabIndex, children: pages),
       bottomNavigationBar: ModernNavBar(
         selectedIndex: widget.tabIndex,
         onSelected: widget.onTabChanged,
         items: const [
           ModernNavItem(
-            icon: Icons.explore_outlined,
-            selectedIcon: Icons.explore_rounded,
+            icon: LucideIcons.compass,
+            selectedIcon: LucideIcons.compass,
             label: 'Explorar',
           ),
           ModernNavItem(
-            icon: Icons.waves_outlined,
-            selectedIcon: Icons.waves_rounded,
+            icon: LucideIcons.waves,
+            selectedIcon: LucideIcons.waves,
             label: 'Praias',
           ),
           ModernNavItem(
-            icon: Icons.menu_book_outlined,
-            selectedIcon: Icons.menu_book_rounded,
+            icon: LucideIcons.bookOpen,
+            selectedIcon: LucideIcons.bookOpen,
             label: 'Aprender',
           ),
           ModernNavItem(
-            icon: Icons.info_outline_rounded,
-            selectedIcon: Icons.info_rounded,
+            icon: LucideIcons.info,
+            selectedIcon: LucideIcons.info,
             label: 'Sobre',
           ),
           ModernNavItem(
-            icon: Icons.person_outline_rounded,
-            selectedIcon: Icons.person_rounded,
+            icon: LucideIcons.user,
+            selectedIcon: LucideIcons.user,
             label: 'Conta',
           ),
         ],

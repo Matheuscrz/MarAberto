@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app/theme.dart';
 import 'package:mobile/features/auth/auth_controller.dart';
 
-/// Modern login / operator account screen (Nubank / Mercado Pago style).
+/// Sign-in and operator account screen.
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, required this.auth});
 
@@ -19,6 +19,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _obscure = true;
   bool _loading = false;
   bool _trustDevice = false;
+  bool _showPasswordLogin = false;
   String? _error;
 
   @override
@@ -72,10 +73,32 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  Future<void> _unlockSavedSession() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final restored = await widget.auth.restoreSession();
+      if (restored && mounted) Navigator.of(context).pop();
+      if (!restored && mounted) {
+        setState(
+          () => _error =
+              'Biometria não confirmada. Tente novamente ou entre com senha.',
+        );
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   Future<void> _forgotPassword() async {
     final email = await showDialog<String>(
       context: context,
-      builder: (_) => _ForgotPasswordDialog(initialEmail: _userCtrl.text.trim()),
+      builder: (_) =>
+          _ForgotPasswordDialog(initialEmail: _userCtrl.text.trim()),
     );
     if (email == null || email.isEmpty) return;
     setState(() {
@@ -126,7 +149,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.sand50,
+      backgroundColor: AppColors.surfaceCanvas,
       body: SafeArea(
         child: ListenableBuilder(
           listenable: widget.auth,
@@ -139,6 +162,20 @@ class _LoginPageState extends State<LoginPage> {
                   widget.auth.logout();
                 },
                 onClose: () => Navigator.of(context).pop(),
+              );
+            }
+
+            if (widget.auth.biometricLocked && !_showPasswordLogin) {
+              return _BiometricUnlockView(
+                loading: _loading,
+                error: _error,
+                onUnlock: _loading ? null : _unlockSavedSession,
+                onUsePassword: _loading
+                    ? null
+                    : () => setState(() {
+                        _showPasswordLogin = true;
+                        _error = null;
+                      }),
               );
             }
 
@@ -275,8 +312,7 @@ class _LoginPageState extends State<LoginPage> {
                           color: AppColors.ocean600,
                         ),
                         suffixIcon: IconButton(
-                          onPressed: () =>
-                              setState(() => _obscure = !_obscure),
+                          onPressed: () => setState(() => _obscure = !_obscure),
                           icon: Icon(
                             _obscure
                                 ? Icons.visibility_outlined
@@ -505,6 +541,98 @@ class _AuthenticatedView extends StatelessWidget {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BiometricUnlockView extends StatelessWidget {
+  const _BiometricUnlockView({
+    required this.loading,
+    required this.error,
+    required this.onUnlock,
+    required this.onUsePassword,
+  });
+
+  final bool loading;
+  final String? error;
+  final VoidCallback? onUnlock;
+  final VoidCallback? onUsePassword;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: IconButton(
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.arrow_back_rounded),
+              tooltip: 'Voltar ao mapa',
+            ),
+          ),
+          const Spacer(),
+          const Icon(
+            Icons.fingerprint_rounded,
+            size: 44,
+            color: AppColors.ocean700,
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            'Sessão salva neste aparelho',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w600,
+              color: AppColors.ocean950,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Confirme sua biometria para voltar à operação. A sessão continua sujeita à validade definida pelo servidor.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.4,
+              color: AppColors.ocean700,
+            ),
+          ),
+          if (error != null) ...[
+            const SizedBox(height: 16),
+            Text(
+              error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.coral700),
+            ),
+          ],
+          const SizedBox(height: 24),
+          SizedBox(
+            height: 52,
+            child: FilledButton.icon(
+              onPressed: onUnlock,
+              icon: loading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.fingerprint_rounded),
+              label: Text(loading ? 'Aguardando biometria…' : 'Desbloquear'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: onUsePassword,
+            child: const Text('Entrar com senha'),
+          ),
+          const Spacer(),
         ],
       ),
     );

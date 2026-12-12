@@ -10,7 +10,8 @@ services:
       # permitiria forjar o IP e escapar do rate limit e do lockout do login.
       FORWARD_HEADERS_STRATEGY: native
       # Permite WebSocket STOMP e requisições vindas da URL pública do túnel
-      REALTIME_ALLOWED_ORIGINS: ${REALTIME_ALLOWED_ORIGINS:-http://localhost,http://127.0.0.1}
+      REALTIME_ALLOWED_ORIGINS: ${REALTIME_ALLOWED_ORIGINS:-http://localhost,http://127.0.0.1,https://postal-shine-labels-purchasing.trycloudflare.com}
+      SECURITY_ALLOWED_ORIGINS: ${SECURITY_ALLOWED_ORIGINS:-http://localhost,http://127.0.0.1,https://postal-shine-labels-purchasing.trycloudflare.com,https://localhost,capacitor://localhost}
       # O túnel é público: contas `@maraberto.dev` (senha `demo1234`) e postos
       # demo ficam desativados por padrão (opt-in explícito via .env).
       IDENTITY_DEV_SEED: ${IDENTITY_DEV_SEED:-false}

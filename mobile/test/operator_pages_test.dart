@@ -22,7 +22,7 @@ class _StubLocationService extends LocationService {
 
 class _FakeOperatorApi extends OperatorApi {
   _FakeOperatorApi()
-      : super(client: ApiClient(baseUrl: 'http://localhost:8080'));
+    : super(client: ApiClient(baseUrl: 'http://localhost:8080'));
 
   ShiftSnapshot? shift;
   List<DispatchOpenCall> openList = const [];
@@ -67,15 +67,15 @@ class _FakeOperatorApi extends OperatorApi {
 
   @override
   Future<List<BeachOption>> riskZoneBeaches() async => const [
-        BeachOption(
-          id: 'b-1',
-          name: 'Praia dos Artistas',
-          kind: 'BEACH',
-          municipality: 'Aracaju',
-          stateCode: 'SE',
-          sectorCount: 2,
-        ),
-      ];
+    BeachOption(
+      id: 'b-1',
+      name: 'Praia dos Artistas',
+      kind: 'BEACH',
+      municipality: 'Aracaju',
+      stateCode: 'SE',
+      sectorCount: 2,
+    ),
+  ];
 
   @override
   Future<OccurrencePageData> occurrences({
@@ -230,8 +230,9 @@ class _FakeOperatorApi extends OperatorApi {
 }
 
 void main() {
-  testWidgets('SosPage mostra aviso sem plantão e botão para mapa público',
-      (tester) async {
+  testWidgets('SosPage mostra aviso sem plantão e botão para mapa público', (
+    tester,
+  ) async {
     final api = _FakeOperatorApi()
       ..openList = [
         const DispatchOpenCall(
@@ -264,19 +265,22 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Alertas SOS'), findsOneWidget);
+    expect(find.text('SOS'), findsOneWidget);
     expect(
-      find.textContaining('Abra o plantão para entrar na fila do SOS'),
+      find.textContaining('Fora de plantão você não recebe chamados do SOS'),
       findsOneWidget,
     );
     expect(find.text('Chamado aguardando'), findsOneWidget);
 
+    final assumeButton = find.text('Assumir chamado');
+    expect(
+      tester.getTopLeft(assumeButton).dy,
+      lessThan(tester.getTopLeft(find.text('Meu plantão')).dy),
+    );
     await tester.tap(find.byTooltip('Mapa público'));
     expect(openedPublicMap, isTrue);
 
-    final assumeButton = find.text('Assumir chamado');
-    await tester.drag(find.byType(ListView), const Offset(0, -300));
-    await tester.pumpAndSettle();
+    await tester.ensureVisible(assumeButton);
     await tester.tap(assumeButton);
     await tester.pumpAndSettle();
     expect(api.ackedCallId, 'call-1');
@@ -317,7 +321,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final closeButton = find.text('Encerrar atendimento');
+    final closeButton = find.text('Encerrar');
     await tester.drag(find.byType(ListView), const Offset(0, -300));
     await tester.pumpAndSettle();
     await tester.tap(closeButton);
@@ -342,48 +346,48 @@ void main() {
     );
   });
 
-  testWidgets('OccurrencesPage lista ocorrências e OccurrenceSheet fixa botão de encerrar',
-      (tester) async {
-    final api = _FakeOperatorApi();
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: OccurrencesPage(
-            api: api,
-            locationService: _StubLocationService(),
-            initials: 'AC',
-            onOpenProfile: () {},
+  testWidgets(
+    'OccurrencesPage lista ocorrências e OccurrenceSheet fixa botão de encerrar',
+    (tester) async {
+      final api = _FakeOperatorApi();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: OccurrencesPage(
+              api: api,
+              locationService: _StubLocationService(),
+              initials: 'AC',
+              onOpenProfile: () {},
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Ocorrências'), findsOneWidget);
-    expect(find.textContaining('#77'), findsOneWidget);
+      expect(find.text('Ocorrências'), findsOneWidget);
+      expect(find.textContaining('#77'), findsOneWidget);
 
-    // Abre a ficha da ocorrência e valida o botão fixo no rodapé
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: OccurrenceSheet(
-            api: api,
-            occurrenceId: 'occ-1',
+      // Abre a ficha da ocorrência e valida o botão fixo no rodapé
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: OccurrenceSheet(api: api, occurrenceId: 'occ-1'),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Ocorrência #77'), findsOneWidget);
-    expect(
-      find.widgetWithText(FilledButton, 'Encerrar atendimento'),
-      findsOneWidget,
-    );
-  });
+      expect(find.text('Ocorrência #77'), findsOneWidget);
+      expect(
+        find.widgetWithText(FilledButton, 'Encerrar atendimento'),
+        findsOneWidget,
+      );
+    },
+  );
 
-  testWidgets('StationsPage e RiskZonesPage carregam registros da API',
-      (tester) async {
+  testWidgets('StationsPage e RiskZonesPage carregam registros da API', (
+    tester,
+  ) async {
     final api = _FakeOperatorApi();
 
     await tester.pumpWidget(
@@ -405,11 +409,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: RiskZonesPage(
-            api: api,
-            initials: 'AC',
-            onOpenProfile: () {},
-          ),
+          body: RiskZonesPage(api: api, initials: 'AC', onOpenProfile: () {}),
         ),
       ),
     );

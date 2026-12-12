@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app/theme.dart';
 
@@ -33,7 +34,7 @@ class OperatorPageScaffold extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 16, 0),
+            padding: const EdgeInsets.fromLTRB(20, 12, 16, 0),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -44,18 +45,19 @@ class OperatorPageScaffold extends StatelessWidget {
                       Text(
                         title,
                         style: const TextStyle(
-                          fontSize: 25,
+                          fontSize: 22,
                           fontWeight: FontWeight.w600,
+                          letterSpacing: -0.3,
                           color: AppColors.ocean950,
                         ),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 2),
                       Text(
                         subtitle,
                         style: const TextStyle(
                           fontSize: 12.5,
                           height: 1.35,
-                          color: AppColors.ocean700,
+                          color: AppColors.inkMuted,
                         ),
                       ),
                     ],
@@ -67,33 +69,32 @@ class OperatorPageScaffold extends StatelessWidget {
                     message: 'Mapa público',
                     child: Material(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(12),
                       child: InkWell(
                         onTap: onOpenPublicMap,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(12),
                         child: Container(
-                          height: 42,
+                          height: 40,
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppColors.ocean100),
-                            boxShadow: AppColors.softShadow,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.hairlineStrong),
                           ),
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                Icons.map_rounded,
-                                size: 18,
-                                color: AppColors.ocean700,
+                                LucideIcons.map,
+                                size: 16,
+                                color: AppColors.ocean800,
                               ),
-                              SizedBox(width: 5),
+                              SizedBox(width: 6),
                               Text(
                                 'Mapa',
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
-                                  color: AppColors.ocean900,
+                                  color: AppColors.ocean950,
                                 ),
                               ),
                             ],
@@ -107,27 +108,27 @@ class OperatorPageScaffold extends StatelessWidget {
                 Container(
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.ocean100),
-                    boxShadow: AppColors.softShadow,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.hairlineStrong),
                   ),
                   child: IconButton(
-                    onPressed:
-                        onRefresh == null || refreshing ? null : onRefresh,
+                    onPressed: onRefresh == null || refreshing
+                        ? null
+                        : onRefresh,
                     constraints: const BoxConstraints.tightFor(
-                      width: 42,
-                      height: 42,
+                      width: 40,
+                      height: 40,
                     ),
                     padding: EdgeInsets.zero,
                     icon: refreshing
                         ? const SizedBox(
-                            width: 18,
-                            height: 18,
+                            width: 16,
+                            height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(
-                            Icons.refresh_rounded,
-                            size: 20,
+                            LucideIcons.refreshCw,
+                            size: 17,
                             color: AppColors.ocean800,
                           ),
                     tooltip: 'Atualizar',
@@ -141,19 +142,15 @@ class OperatorPageScaffold extends StatelessWidget {
                     padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.ocean300,
-                        width: 1.5,
-                      ),
-                      boxShadow: AppColors.softShadow,
+                      border: Border.all(color: AppColors.hairlineStrong),
                     ),
                     child: CircleAvatar(
-                      radius: 19,
+                      radius: 17,
                       backgroundColor: AppColors.ocean950,
                       child: Text(
                         initials,
                         style: const TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: Colors.white,
                         ),
@@ -167,7 +164,7 @@ class OperatorPageScaffold extends StatelessWidget {
           if (actions.isNotEmpty) ...[
             const SizedBox(height: 12),
             SizedBox(
-              height: 34,
+              height: 48,
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -215,7 +212,7 @@ class Panel extends StatelessWidget {
         color: color ?? Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: borderColor ?? AppColors.ocean100.withValues(alpha: 0.9),
+          color: borderColor ?? AppColors.hairline,
         ),
       ),
       child: Column(
@@ -229,9 +226,9 @@ class Panel extends StatelessWidget {
                   child: Text(
                     title!,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.ocean700,
+                      color: AppColors.ocean950,
                     ),
                   ),
                 ),
@@ -269,29 +266,29 @@ class InfoBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final (bg, border, fg, icon) = switch (tone) {
       BannerTone.success => (
-          const Color(0xFFECFDF5),
-          const Color(0xFF6EE7B7),
-          const Color(0xFF065F46),
-          Icons.check_circle_outline_rounded,
-        ),
+        const Color(0xFFECFDF5),
+        const Color(0xFF6EE7B7),
+        const Color(0xFF065F46),
+        Icons.check_circle_outline_rounded,
+      ),
       BannerTone.warning => (
-          const Color(0xFFFFFBEB),
-          const Color(0xFFFCD34D),
-          const Color(0xFF92400E),
-          Icons.warning_amber_rounded,
-        ),
+        const Color(0xFFFFFBEB),
+        const Color(0xFFFCD34D),
+        const Color(0xFF92400E),
+        Icons.warning_amber_rounded,
+      ),
       BannerTone.error => (
-          AppColors.coral50,
-          AppColors.coral200,
-          AppColors.coral900,
-          Icons.error_outline_rounded,
-        ),
+        AppColors.coral50,
+        AppColors.coral200,
+        AppColors.coral900,
+        Icons.error_outline_rounded,
+      ),
       BannerTone.info => (
-          AppColors.ocean50,
-          AppColors.ocean200,
-          AppColors.ocean900,
-          Icons.info_outline_rounded,
-        ),
+        AppColors.ocean50,
+        AppColors.ocean200,
+        AppColors.ocean900,
+        Icons.info_outline_rounded,
+      ),
     };
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
@@ -327,7 +324,10 @@ class InfoBanner extends StatelessWidget {
               ),
               child: Text(
                 actionLabel!,
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                ),
               ),
             ),
           if (onClose != null)
@@ -362,10 +362,8 @@ class StatusChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
         color: dark ? color : color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: dark ? color : color.withValues(alpha: 0.35),
-        ),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: dark ? color : color.withValues(alpha: 0.28)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -377,9 +375,8 @@ class StatusChip extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
-              letterSpacing: 0.2,
               color: dark ? Colors.white : color,
             ),
           ),
@@ -403,12 +400,11 @@ class SectionTitle extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              text.toUpperCase(),
+              text,
               style: const TextStyle(
-                fontSize: 11,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
-                letterSpacing: 0.8,
-                color: AppColors.ocean600,
+                color: AppColors.ocean900,
               ),
             ),
           ),
@@ -416,9 +412,9 @@ class SectionTitle extends StatelessWidget {
             Text(
               trailing!,
               style: const TextStyle(
-                fontSize: 11,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: AppColors.ocean500,
+                color: AppColors.ocean700,
               ),
             ),
         ],
@@ -453,7 +449,7 @@ class KeyValue extends StatelessWidget {
             const SizedBox(width: 6),
           ],
           SizedBox(
-            width: 108,
+            width: 96,
             child: Text(
               label,
               style: const TextStyle(
@@ -467,7 +463,7 @@ class KeyValue extends StatelessWidget {
             child: Text(
               value,
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: valueColor ?? AppColors.ocean950,
               ),
@@ -587,7 +583,11 @@ Future<bool> confirmAction(
       ),
       content: Text(
         message,
-        style: const TextStyle(fontSize: 13.5, height: 1.45, color: AppColors.ocean800),
+        style: const TextStyle(
+          fontSize: 13.5,
+          height: 1.45,
+          color: AppColors.ocean800,
+        ),
       ),
       actions: [
         TextButton(
@@ -620,12 +620,11 @@ class FieldGroup extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          label.toUpperCase(),
+          label,
           style: const TextStyle(
-            fontSize: 11,
+            fontSize: 13,
             fontWeight: FontWeight.w600,
-            letterSpacing: 0.6,
-            color: AppColors.ocean600,
+            color: AppColors.ocean900,
           ),
         ),
         const SizedBox(height: 5),

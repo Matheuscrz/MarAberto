@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 import 'package:mobile/core/location/location_service.dart';
 import 'package:mobile/core/services/public_api.dart';
+import 'package:mobile/core/offline/offline_sync_service.dart';
 
 /// Anonymous occupancy sampler (RF10 / RNF04).
 ///
@@ -13,6 +14,7 @@ class OccupancySampler extends ChangeNotifier with WidgetsBindingObserver {
   OccupancySampler({
     PublicApi? api,
     LocationService? locationService,
+    this._syncService,
   })  : _api = api ?? PublicApi(),
         _locationService = locationService ?? LocationService(),
         _ephemeralToken = _generateToken() {
@@ -21,6 +23,7 @@ class OccupancySampler extends ChangeNotifier with WidgetsBindingObserver {
 
   final PublicApi _api;
   final LocationService _locationService;
+  final OfflineSyncService? _syncService;
   final String _ephemeralToken;
 
   bool _consentGranted = false;
@@ -84,11 +87,28 @@ class OccupancySampler extends ChangeNotifier with WidgetsBindingObserver {
     if (_lastBucketSent == bucket && !movedSignificantly) {
       return false;
     }
-    await _api.sendOccupancySample(
-      latitude: latitude,
-      longitude: longitude,
-      token: _ephemeralToken,
-    );
+    try {
+      await _api.sendOccupancySample(
+        latitude: latitude,
+        longitude: longitude,
+        token: _ephemeralToken,
+      );
+    } catch (error) {
+      if (OfflineSyncService.isNetworkUnavailable(error) &&
+          _syncService != null) {
+        await _syncService.enqueueOccupancy(
+          latitude: latitude,
+          longitude: longitude,
+          token: _ephemeralToken,
+        );
+        _lastBucketSent = bucket;
+        _lastLatSent = latitude;
+        _lastLonSent = longitude;
+        notifyListeners();
+        return true;
+      }
+      rethrow;
+    }
     _lastBucketSent = bucket;
     _lastLatSent = latitude;
     _lastLonSent = longitude;

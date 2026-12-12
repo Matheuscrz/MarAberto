@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app/theme.dart';
 import 'package:mobile/core/format.dart';
@@ -181,7 +182,9 @@ class _SosPageState extends State<SosPage> with WidgetsBindingObserver {
     try {
       await widget.api.acknowledgeCall(call.callId);
       if (!mounted) return;
-      setState(() => _notice = 'Chamado assumido. Abra a rota e vá até o banhista.');
+      setState(
+        () => _notice = 'Chamado assumido. Abra a rota e vá até o banhista.',
+      );
       await _load();
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -189,8 +192,8 @@ class _SosPageState extends State<SosPage> with WidgetsBindingObserver {
         _error = error.statusCode == 409
             ? 'Outro guarda-vidas assumiu este chamado antes de você. A fila foi atualizada.'
             : error.statusCode == 403
-                ? 'Este chamado não está atribuído a você.'
-                : error.message;
+            ? 'Este chamado não está atribuído a você.'
+            : error.message;
       });
       await _load();
     } catch (error) {
@@ -228,17 +231,49 @@ class _SosPageState extends State<SosPage> with WidgetsBindingObserver {
       'summary': summary,
     });
     if (!mounted) return;
-    setState(() => _notice =
-        'Atendimento encerrado. A ocorrência foi atualizada com o desfecho.');
+    setState(
+      () => _notice =
+          'Atendimento encerrado. A ocorrência foi atualizada com o desfecho.',
+    );
     await _load();
   }
 
   @override
   Widget build(BuildContext context) {
+    final activeCallSections = <Widget>[
+      if (_open.isNotEmpty) ...[
+        SectionTitle(
+          'Chamados aguardando atendimento',
+          trailing: '${_open.length}',
+        ),
+        for (final call in _open) ...[
+          _OpenCallCard(
+            call: call,
+            busy: _busyCallId == call.callId,
+            onAck: () => _ack(call),
+          ),
+          const SizedBox(height: 8),
+        ],
+        const SizedBox(height: 8),
+      ],
+      if (_assigned.isNotEmpty) ...[
+        SectionTitle('Em atendimento', trailing: '${_assigned.length}'),
+        for (final call in _assigned) ...[
+          _AssignedCallCard(
+            call: call,
+            onRoute: () => _openRoute(call),
+            onClose: (outcome, summary) =>
+                _closeAssigned(call, outcome, summary),
+          ),
+          const SizedBox(height: 8),
+        ],
+        const SizedBox(height: 8),
+      ],
+    ];
+
     return OperatorPageScaffold(
-      title: 'Alertas SOS',
-      subtitle:
-          'Fila de chamados do banhista. A ordem vem do servidor, do mais recente para o mais antigo.',
+      title: 'SOS',
+      subtitle: 'Chamados aguardando e em atendimento.',
       initials: widget.initials,
       onOpenProfile: widget.onOpenProfile,
       onOpenPublicMap: widget.onOpenPublicMap,
@@ -251,103 +286,61 @@ class _SosPageState extends State<SosPage> with WidgetsBindingObserver {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                 children: [
+                  if (_error != null) ...[
+                    InfoBanner(
+                      message: _error!,
+                      tone: BannerTone.error,
+                      onClose: () => setState(() => _error = null),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  if (_notice != null) ...[
+                    InfoBanner(
+                      message: _notice!,
+                      tone: BannerTone.success,
+                      onClose: () => setState(() => _notice = null),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  if (activeCallSections.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    ...activeCallSections,
+                  ],
                   ShiftPanel(
                     api: widget.api,
                     locationService: widget.locationService,
                     onShiftChanged: (shift) => setState(() => _shift = shift),
                     onOpenStations: widget.onOpenStations,
                   ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 10),
-                    InfoBanner(
-                      message: _error!,
-                      tone: BannerTone.error,
-                      onClose: () => setState(() => _error = null),
+                  if (activeCallSections.isEmpty) ...[
+                    const SizedBox(height: 12),
+                    SectionTitle(
+                      'Chamados aguardando atendimento',
+                      trailing: '0',
                     ),
-                  ],
-                  if (_notice != null) ...[
-                    const SizedBox(height: 10),
-                    InfoBanner(
-                      message: _notice!,
-                      tone: BannerTone.success,
-                      onClose: () => setState(() => _notice = null),
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _SosKpiCard(
-                          label: 'Em atendimento',
-                          value: '${_assigned.length}',
-                          icon: Icons.medical_services_rounded,
-                          accentColor: AppColors.ocean700,
-                          highlight: _assigned.isNotEmpty,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _SosKpiCard(
-                          label: 'Na fila SOS',
-                          value: '${_open.length}',
-                          icon: Icons.sos_rounded,
-                          accentColor: _open.isNotEmpty
-                              ? AppColors.coral600
-                              : AppColors.ocean600,
-                          highlight: _open.isNotEmpty,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  if (_shift == null)
-                    InfoBanner(
-                      message:
-                          'Abra o plantão para entrar na fila do SOS. Sem plantão o despacho não encaminha chamados para você.',
-                      tone: BannerTone.warning,
-                    ),
-                  const SizedBox(height: 14),
-                  SectionTitle(
-                    'Em atendimento por você',
-                    trailing: '${_assigned.length}',
-                  ),
-                  if (_assigned.isEmpty)
                     const Padding(
-                      padding: EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        'Nenhum chamado em atendimento.',
-                        style: TextStyle(fontSize: 12.5, color: AppColors.ocean600),
-                      ),
-                    )
-                  else
-                    for (final call in _assigned) ...[
-                      _AssignedCallCard(
-                        call: call,
-                        onRoute: () => _openRoute(call),
-                        onClose: (outcome, summary) =>
-                            _closeAssigned(call, outcome, summary),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                  const SizedBox(height: 10),
-                  SectionTitle('Aguardando alguém assumir', trailing: '${_open.length}'),
-                  if (_open.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 4),
+                      padding: EdgeInsets.only(top: 4, bottom: 8),
                       child: Text(
                         'Nenhum chamado na fila agora.',
-                        style: TextStyle(fontSize: 12.5, color: AppColors.ocean600),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.ocean700,
+                        ),
                       ),
-                    )
-                  else
-                    for (final call in _open) ...[
-                      _OpenCallCard(
-                        call: call,
-                        busy: _busyCallId == call.callId,
-                        onAck: () => _ack(call),
+                    ),
+                    const SizedBox(height: 8),
+                    SectionTitle('Em atendimento', trailing: '0'),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 4, bottom: 8),
+                      child: Text(
+                        'Nenhum chamado em atendimento.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.ocean700,
+                        ),
                       ),
-                      const SizedBox(height: 10),
-                    ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -405,7 +398,7 @@ class _OpenCallCard extends StatelessWidget {
                     Text(
                       'Recebido ${formatAgo(call.createdAt)} · rodada ${call.round}',
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         color: AppColors.ocean700,
                       ),
                     ),
@@ -441,7 +434,9 @@ class _OpenCallCard extends StatelessWidget {
             height: 46,
             child: FilledButton.icon(
               onPressed: busy ? null : onAck,
-              style: FilledButton.styleFrom(backgroundColor: AppColors.coral600),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.coral600,
+              ),
               icon: busy
                   ? const SizedBox(
                       width: 16,
@@ -495,18 +490,19 @@ class _AssignedCallCardState extends State<_AssignedCallCard> {
   }
 
   static String _statusLabel(String raw) => switch (raw.toUpperCase()) {
-        'ACKNOWLEDGED' => 'Assumido',
-        'IN_PROGRESS' => 'Em curso',
-        'DISPATCHED' => 'Despachado',
-        'CLOSED' => 'Encerrado',
-        _ => raw,
-      };
+    'ACKNOWLEDGED' => 'Assumido',
+    'IN_PROGRESS' => 'Em curso',
+    'DISPATCHED' => 'Despachado',
+    'CLOSED' => 'Encerrado',
+    _ => raw,
+  };
 
   Future<void> _submit() async {
     final summary = _summaryCtrl.text.trim();
     if (summary.isEmpty) {
-      setState(() =>
-          _error = 'Descreva o que aconteceu e como foi o atendimento.');
+      setState(
+        () => _error = 'Descreva o que aconteceu e como foi o atendimento.',
+      );
       return;
     }
     setState(() {
@@ -553,7 +549,7 @@ class _AssignedCallCardState extends State<_AssignedCallCard> {
             value: call.currentDistanceMeters == null
                 ? formatDistance(call.distanceMeters)
                 : '${formatDistance(call.currentDistanceMeters)} agora '
-                    '(${formatDistance(call.distanceMeters)} no aviso)',
+                      '(${formatDistance(call.distanceMeters)} no aviso)',
             icon: Icons.straighten_rounded,
           ),
           KeyValue(
@@ -580,7 +576,7 @@ class _AssignedCallCardState extends State<_AssignedCallCard> {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: widget.onRoute,
-                  icon: const Icon(Icons.directions_rounded, size: 17),
+                  icon: const Icon(LucideIcons.navigation, size: 16),
                   label: const Text('Abrir rota'),
                 ),
               ),
@@ -590,9 +586,9 @@ class _AssignedCallCardState extends State<_AssignedCallCard> {
                   onPressed: _busy
                       ? null
                       : () => setState(() {
-                            _formOpen = !_formOpen;
-                            _error = null;
-                          }),
+                          _formOpen = !_formOpen;
+                          _error = null;
+                        }),
                   icon: _busy
                       ? const SizedBox(
                           width: 15,
@@ -602,13 +598,16 @@ class _AssignedCallCardState extends State<_AssignedCallCard> {
                             color: Colors.white,
                           ),
                         )
-                      : const Icon(Icons.check_circle_outline_rounded, size: 17),
+                      : const Icon(
+                          LucideIcons.check,
+                          size: 16,
+                        ),
                   label: Text(
                     _busy
-                        ? 'Encerrando…'
+                        ? 'Encerrando'
                         : _formOpen
-                            ? 'Cancelar'
-                            : 'Encerrar atendimento',
+                        ? 'Cancelar'
+                        : 'Encerrar',
                   ),
                 ),
               ),
@@ -631,7 +630,7 @@ class _AssignedCallCardState extends State<_AssignedCallCard> {
                     'mesma transação. Protocolo do CIOSP e dados da vítima '
                     'continuam na ficha da ocorrência.',
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12,
                       height: 1.35,
                       fontWeight: FontWeight.w600,
                       color: AppColors.ocean700,
@@ -641,9 +640,7 @@ class _AssignedCallCardState extends State<_AssignedCallCard> {
                   DropdownButtonFormField<OccurrenceOutcome>(
                     initialValue: _outcome,
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Desfecho',
-                    ),
+                    decoration: const InputDecoration(labelText: 'Desfecho'),
                     items: OccurrenceOutcome.values
                         .map(
                           (outcome) => DropdownMenuItem(
@@ -681,7 +678,7 @@ class _AssignedCallCardState extends State<_AssignedCallCard> {
                       child: Text(
                         _error!,
                         style: const TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: AppColors.coral700,
                         ),
@@ -694,9 +691,9 @@ class _AssignedCallCardState extends State<_AssignedCallCard> {
                           onPressed: _busy
                               ? null
                               : () => setState(() {
-                                    _formOpen = false;
-                                    _error = null;
-                                  }),
+                                  _formOpen = false;
+                                  _error = null;
+                                }),
                           child: const Text('Cancelar'),
                         ),
                       ),
@@ -713,7 +710,10 @@ class _AssignedCallCardState extends State<_AssignedCallCard> {
                                     color: Colors.white,
                                   ),
                                 )
-                              : const Icon(Icons.check_circle_rounded, size: 17),
+                              : const Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 17,
+                                ),
                           label: Text(
                             _busy ? 'Encerrando…' : 'Confirmar encerramento',
                           ),
@@ -831,10 +831,7 @@ class SosAlarmDialog extends StatelessWidget {
                 Text(
                   'Recebido ${formatAgo(call.createdAt)} · rodada ${call.round}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: Colors.white70,
-                  ),
+                  style: const TextStyle(fontSize: 12.5, color: Colors.white70),
                 ),
                 const Spacer(),
                 SizedBox(
@@ -858,9 +855,7 @@ class SosAlarmDialog extends StatelessWidget {
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(false),
-                  style: TextButton.styleFrom(
-                    foregroundColor: Colors.white,
-                  ),
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
                   child: const Text(
                     'Silenciar alarme',
                     style: TextStyle(fontWeight: FontWeight.w600),
@@ -870,80 +865,6 @@ class SosAlarmDialog extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _SosKpiCard extends StatelessWidget {
-  const _SosKpiCard({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.accentColor,
-    this.highlight = false,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color accentColor;
-  final bool highlight;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: highlight ? accentColor.withValues(alpha: 0.08) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: highlight
-              ? accentColor.withValues(alpha: 0.35)
-              : AppColors.ocean100,
-        ),
-        boxShadow: AppColors.softShadow,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, size: 20, color: accentColor),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    color: highlight ? accentColor : AppColors.ocean950,
-                    height: 1.05,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.ocean700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app/theme.dart';
 import 'package:mobile/core/format.dart';
@@ -156,9 +157,7 @@ class _StationsPageState extends State<StationsPage> {
             TextField(
               controller: noteCtrl,
               maxLength: 200,
-              decoration: const InputDecoration(
-                labelText: 'Motivo (opcional)',
-              ),
+              decoration: const InputDecoration(labelText: 'Motivo (opcional)'),
             ),
           ],
         ),
@@ -204,8 +203,9 @@ class _StationsPageState extends State<StationsPage> {
     );
     if (!mounted) return;
     if (result.position == null) {
-      setState(() => _error =
-          'Não foi possível ler a posição atual para reposicionar a estrutura.');
+      setState(
+        () => _error = 'Não foi possível ler a posição atual para reposicionar a estrutura.',
+      );
       return;
     }
     setState(() => _busyStationId = station.id);
@@ -247,8 +247,7 @@ class _StationsPageState extends State<StationsPage> {
   Widget build(BuildContext context) {
     return OperatorPageScaffold(
       title: 'Postos e bases',
-      subtitle:
-          'Estruturas de campo. Bases móveis aparecem no mapa enquanto o plantão está vivo.',
+      subtitle: 'Estruturas de campo. Bases móveis aparecem no mapa enquanto o plantão está vivo.',
       initials: widget.initials,
       onOpenProfile: widget.onOpenProfile,
       onOpenPublicMap: widget.onOpenPublicMap,
@@ -292,8 +291,11 @@ class _StationsPageState extends State<StationsPage> {
           label: 'Postos',
           selected: _kindFilter == StationKind.fixed,
           onTap: () {
-            setState(() => _kindFilter =
-                _kindFilter == StationKind.fixed ? null : StationKind.fixed);
+            setState(
+              () => _kindFilter = _kindFilter == StationKind.fixed
+                  ? null
+                  : StationKind.fixed,
+            );
             _load();
           },
         ),
@@ -301,8 +303,11 @@ class _StationsPageState extends State<StationsPage> {
           label: 'Bases móveis',
           selected: _kindFilter == StationKind.mobile,
           onTap: () {
-            setState(() => _kindFilter =
-                _kindFilter == StationKind.mobile ? null : StationKind.mobile);
+            setState(
+              () => _kindFilter = _kindFilter == StationKind.mobile
+                  ? null
+                  : StationKind.mobile,
+            );
             _load();
           },
         ),
@@ -328,8 +333,7 @@ class _StationsPageState extends State<StationsPage> {
                       child: EmptyState(
                         icon: Icons.support_rounded,
                         title: 'Nenhuma estrutura encontrada',
-                        message:
-                            'Cadastre o posto fixo ou a base móvel usada pelo seu plantão.',
+                        message: 'Cadastre o posto fixo ou a base móvel usada pelo seu plantão.',
                         action: FilledButton.icon(
                           onPressed: _createStation,
                           icon: const Icon(Icons.add_rounded, size: 17),
@@ -356,7 +360,9 @@ class _StationsPageState extends State<StationsPage> {
                             ? const SizedBox(
                                 width: 15,
                                 height: 15,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Icon(Icons.expand_more_rounded, size: 18),
                         label: const Text('Carregar mais estruturas'),
@@ -386,16 +392,18 @@ class _FilterChip extends StatelessWidget {
       label: Text(label),
       selected: selected,
       onSelected: (_) => onTap(),
-      labelStyle: TextStyle(
+      labelStyle: const TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: selected ? Colors.white : AppColors.ocean800,
+        color: AppColors.ocean950,
       ),
-      selectedColor: AppColors.ocean950,
+      selectedColor: AppColors.ocean50,
       backgroundColor: Colors.white,
       side: BorderSide(
-        color: selected ? AppColors.ocean950 : AppColors.ocean200,
+        color: selected ? AppColors.ocean300 : AppColors.ocean100,
       ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       showCheckmark: false,
     );
   }
@@ -417,8 +425,9 @@ class _StationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Panel(
-      borderColor:
-          station.active ? AppColors.ocean100 : const Color(0xFFE2E8F0),
+      borderColor: station.active
+          ? AppColors.ocean100
+          : const Color(0xFFE2E8F0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -428,7 +437,9 @@ class _StationCard extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: station.active ? AppColors.ocean50 : const Color(0xFFF1F5F9),
+                  color: station.active
+                      ? AppColors.ocean50
+                      : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
@@ -461,7 +472,7 @@ class _StationCard extends StatelessWidget {
                         if (station.beachName != null) station.beachName!,
                       ].join(' · '),
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         color: AppColors.ocean700,
                       ),
                     ),
@@ -481,29 +492,32 @@ class _StationCard extends StatelessWidget {
             label: 'Coordenada',
             value:
                 '${formatCoordinate(station.latitude)}, ${formatCoordinate(station.longitude)}',
-            icon: Icons.place_rounded,
+            icon: LucideIcons.mapPin,
           ),
           KeyValue(
             label: 'Posição',
-            value: '${station.positionSource.label} · '
-                '${formatAgo(station.positionUpdatedAt)} · '
-                '${formatAccuracy(station.positionAccuracyMeters)}',
-            icon: Icons.gps_fixed_rounded,
+            value:
+                '${station.positionSource.label} · ${formatAgo(station.positionUpdatedAt)} (${formatAccuracy(station.positionAccuracyMeters)})',
+            icon: LucideIcons.locateFixed,
           ),
           if (station.statusNote != null && station.statusNote!.isNotEmpty)
             KeyValue(
               label: 'Motivo',
               value: station.statusNote!,
-              icon: Icons.info_outline_rounded,
+              icon: LucideIcons.info,
             ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
             children: [
               if (station.active)
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: busy ? null : onMove,
-                    icon: const Icon(Icons.my_location_rounded, size: 16),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    icon: const Icon(LucideIcons.crosshair, size: 15),
                     label: const Text('Reposicionar'),
                   ),
                 ),
@@ -518,21 +532,29 @@ class _StationCard extends StatelessWidget {
                         ),
                       )
                     : station.active
-                        ? OutlinedButton.icon(
-                            onPressed: onToggle,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.coral700,
-                              side: const BorderSide(color: AppColors.coral200),
-                            ),
-                            icon: const Icon(Icons.visibility_off_rounded,
-                                size: 16),
-                            label: const Text('Desativar'),
-                          )
-                        : FilledButton.icon(
-                            onPressed: onToggle,
-                            icon: const Icon(Icons.visibility_rounded, size: 16),
-                            label: const Text('Ativar'),
-                          ),
+                    ? OutlinedButton.icon(
+                        onPressed: onToggle,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          foregroundColor: AppColors.coral700,
+                          side: const BorderSide(color: AppColors.coral200),
+                        ),
+                        icon: const Icon(
+                          LucideIcons.eyeOff,
+                          size: 15,
+                        ),
+                        label: const Text('Desativar'),
+                      )
+                    : FilledButton.icon(
+                        onPressed: onToggle,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
+                        icon: const Icon(LucideIcons.eye, size: 15),
+                        label: const Text('Ativar'),
+                      ),
               ),
             ],
           ),
@@ -738,16 +760,19 @@ class _NewStationSheetState extends State<_NewStationSheet> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.place_rounded,
-                            size: 18, color: AppColors.ocean700),
+                        const Icon(
+                          Icons.place_rounded,
+                          size: 18,
+                          color: AppColors.ocean700,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             _position == null
                                 ? 'Leia a posição atual do aparelho'
                                 : '${formatCoordinate(_position!.latitude)}, '
-                                    '${formatCoordinate(_position!.longitude)}'
-                                    ' · ${formatAccuracy(_position!.accuracyMeters)}',
+                                      '${formatCoordinate(_position!.longitude)}'
+                                      ' · ${formatAccuracy(_position!.accuracyMeters)}',
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
