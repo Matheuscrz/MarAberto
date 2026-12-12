@@ -135,6 +135,9 @@ const AdminStationsPage = lazy(() =>
 const AdminAuditPage = lazy(() =>
   import("@/features/admin").then((m) => ({ default: m.AdminAuditPage })),
 );
+const AdminWeatherPage = lazy(() =>
+  import("@/features/admin").then((m) => ({ default: m.AdminWeatherPage })),
+);
 
 function PageFallback() {
   return (
@@ -253,6 +256,7 @@ export function AppRoutes() {
         <Route index element={withFallback(<AdminHomePage />)} />
         <Route path="usuarios" element={withFallback(<AdminUsersPage />)} />
         <Route path="postos" element={withFallback(<AdminStationsPage />)} />
+        <Route path="clima" element={withFallback(<AdminWeatherPage />)} />
         <Route path="auditoria" element={withFallback(<AdminAuditPage />)} />
       </Route>
 
