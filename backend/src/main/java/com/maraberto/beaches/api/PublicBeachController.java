@@ -1,6 +1,7 @@
 package com.maraberto.beaches.api;
 
 import com.maraberto.beaches.application.BeachMapQueryService;
+import com.maraberto.beaches.application.WeatherService;
 import com.maraberto.shared.api.ApiProblem;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -40,9 +41,13 @@ public class PublicBeachController {
             CacheControl.maxAge(Duration.ofSeconds(60)).cachePublic();
 
     private final BeachMapQueryService queryService;
+    private final WeatherService weatherService;
 
-    public PublicBeachController(BeachMapQueryService queryService) {
+    public PublicBeachController(
+            BeachMapQueryService queryService,
+            WeatherService weatherService) {
         this.queryService = queryService;
+        this.weatherService = weatherService;
     }
 
     @GetMapping
@@ -140,6 +145,23 @@ public class PublicBeachController {
                 .eTag(etag)
                 .cacheControl(MAP_CACHE)
                 .body(queryService.map(beachId));
+    }
+
+    @GetMapping("/{beachId}/weather")
+    @Operation(
+            summary = "Condições climáticas da área de banho (RF30)",
+            description = "Retorna clima atual, previsão resumida e recomendações com cache no backend. "
+                    + "Quando o recurso está desabilitado na área de TI, retorna enabled=false.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Condições climáticas ou recurso desabilitado"),
+            @ApiResponse(responseCode = "404", description = "Área de banho não encontrada (RFC 9457)",
+                    content = @Content(mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ApiProblem.class)))
+    })
+    public ResponseEntity<BeachWeatherResponse> weather(@PathVariable UUID beachId) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic())
+                .body(weatherService.getBeachWeather(beachId));
     }
 
     /**

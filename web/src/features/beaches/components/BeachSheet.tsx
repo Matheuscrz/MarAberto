@@ -7,6 +7,7 @@ import {
   Waves,
 } from "lucide-react";
 import { BEACH_KIND_LABEL, type Beach } from "@/features/beaches";
+import { BeachWeatherCard } from "@/features/beaches/components/BeachWeatherCard";
 import { formatDistance } from "@/shared/lib/format";
 import { sanitizeText } from "@/shared/lib/sanitize";
 import { useOverlay } from "@/shared/lib/overlay";
@@ -92,6 +93,8 @@ export function BeachSheet({
             </dd>
           </div>
         </dl>
+
+        <BeachWeatherCard beachId={beach.id} />
 
         <Link
           to={`/praias/${beach.id}`}

@@ -29,6 +29,7 @@ import type { BeachesOutletContext } from "@/features/beaches";
 import { sanitizeText } from "@/shared/lib/sanitize";
 import { NotFoundCard } from "@/shared/components/NotFoundCard";
 import { BeachFlagCard } from "@/features/signals";
+import { BeachWeatherCard } from "@/features/beaches/components/BeachWeatherCard";
 
 /**
  * Ficha da área de banho importada do KML: tipo, município, setores na ordem do
@@ -227,6 +228,7 @@ export function BeachDetailPage() {
       </Card>
 
       <BeachFlagCard beachId={detail.id} />
+      <BeachWeatherCard beachId={detail.id} />
 
       <section aria-labelledby="setores" className="grid gap-2.5">
         <h2
