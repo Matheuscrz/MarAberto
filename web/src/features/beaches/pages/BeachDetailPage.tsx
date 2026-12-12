@@ -173,10 +173,10 @@ export function BeachDetailPage() {
 
         <dl className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-ocean-200 bg-ocean-50 p-2.5 text-center">
           <div>
-            <dt className="text-[10px] font-bold uppercase text-ocean-500">
+            <dt className="text-[11px] font-bold text-ocean-500">
               Previsão de ocupação
             </dt>
-            <dd className="text-sm font-black text-ocean-950">
+            <dd className="text-sm font-semibold text-ocean-950">
               {occupancyLabel(
                 currentOccupancy?.status,
                 currentOccupancy?.level,
@@ -185,10 +185,10 @@ export function BeachDetailPage() {
             </dd>
           </div>
           <div>
-            <dt className="text-[10px] font-bold uppercase text-ocean-500">
+            <dt className="text-[11px] font-bold text-ocean-500">
               Janela
             </dt>
-            <dd className="text-sm font-black text-ocean-950">
+            <dd className="text-sm font-semibold text-ocean-950">
               {currentOccupancy ? `${currentOccupancy.windowMinutes} min` : "—"}
             </dd>
           </div>
@@ -231,7 +231,7 @@ export function BeachDetailPage() {
       <section aria-labelledby="setores" className="grid gap-2.5">
         <h2
           id="setores"
-          className="flex items-center gap-1.5 text-sm font-black text-ocean-950"
+          className="flex items-center gap-1.5 text-sm font-semibold text-ocean-950"
         >
           <Waves aria-hidden="true" className="size-4 text-ocean-600" />
           Setores
@@ -258,21 +258,21 @@ export function BeachDetailPage() {
                   <Card className={isCurrent ? "border-amber-300 bg-amber-50/40" : ""}>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="text-sm font-black text-ocean-950">
+                        <h3 className="text-sm font-semibold text-ocean-950">
                           {sanitizeText(sectorLabel(sector), 120)}
                         </h3>
-                        <p className="mt-0.5 font-mono text-[10px] text-ocean-500">
+                        <p className="mt-0.5 font-mono text-[11px] text-ocean-500">
                           {sector.latitude.toFixed(4)},{" "}
                           {sector.longitude.toFixed(4)}
                         </p>
                       </div>
                       <div className="flex flex-col items-end gap-1">
                         {isCurrent ? (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
                             Você está aqui
                           </span>
                         ) : null}
-                        <span className="rounded-full bg-ocean-50 px-2 py-0.5 text-[10px] font-bold text-ocean-700">
+                        <span className="rounded-full bg-ocean-50 px-2 py-0.5 text-[11px] font-bold text-ocean-700">
                           {occupancyLabel(
                             sectorOccupancy?.status,
                             sectorOccupancy?.level,
@@ -297,7 +297,7 @@ export function BeachDetailPage() {
       </section>
 
       <Card className="border-coral-200 bg-coral-50">
-        <h2 className="text-sm font-black text-coral-950">
+        <h2 className="text-sm font-semibold text-coral-950">
           Emergência nesta praia
         </h2>
         <p className="mt-1 text-[11px] leading-snug text-coral-900">

@@ -539,7 +539,7 @@ export function RootLayout() {
 
           <Link
             to="/sos"
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-coral-600 px-3 text-xs font-black text-white shadow-sm transition hover:bg-coral-500"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-coral-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-coral-500"
           >
             <Siren aria-hidden="true" className="size-4" />
             SOS
@@ -600,7 +600,7 @@ export function RootLayout() {
             className="pointer-events-auto w-64 rounded-2xl border border-ocean-900/10 bg-white/95 p-2.5 shadow-xl backdrop-blur"
           >
             <div className="flex items-center justify-between px-1">
-              <h2 className="text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+              <h2 className="text-[11px] font-bold text-ocean-500">
                 Camadas
               </h2>
               <button
@@ -636,7 +636,7 @@ export function RootLayout() {
                         </span>
                         <span
                           className={[
-                            "block truncate text-[10px]",
+                            "block truncate text-[11px]",
                             on ? "text-ocean-200" : "text-ocean-500",
                           ].join(" ")}
                         >
@@ -665,14 +665,14 @@ export function RootLayout() {
                 type="button"
                 aria-pressed={showMarkers}
                 onClick={() => setShowMarkers((value) => !value)}
-                className="text-[10px] font-bold text-ocean-600 hover:text-ocean-900"
+                className="text-[11px] font-bold text-ocean-600 hover:text-ocean-900"
               >
                 {showMarkers ? "Ocultar pins" : "Mostrar pins"}
               </button>
               <button
                 type="button"
                 onClick={fitAll}
-                className="text-[10px] font-bold text-ocean-600 hover:text-ocean-900"
+                className="text-[11px] font-bold text-ocean-600 hover:text-ocean-900"
               >
                 Ver tudo
               </button>
@@ -737,7 +737,7 @@ export function RootLayout() {
         {isPanelExpanded ? (
           <section
             aria-label="Painel de conteúdo flutuante"
-            className="pointer-events-auto flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-ocean-900/10 bg-white/95 shadow-2xl backdrop-blur"
+            className="pointer-events-auto flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-ocean-900/10 bg-white/95 shadow-lg backdrop-blur"
           >
             <div className="flex shrink-0 items-center justify-between border-b border-ocean-100 px-4 py-3">
               <Link
@@ -751,7 +751,7 @@ export function RootLayout() {
                   aria-hidden="true"
                   className="size-7 rounded-lg"
                 />
-                <span className="text-sm font-black text-ocean-950">
+                <span className="text-sm font-semibold text-ocean-950">
                   MarAberto
                 </span>
               </Link>

@@ -309,7 +309,7 @@ export function ManagementLearnPage() {
       {editorOpen ? (
         <Card className="p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-sm font-black text-ocean-950">
+            <h2 className="text-sm font-semibold text-ocean-950">
               {editingId ? "Editar conteúdo" : "Novo conteúdo"}
             </h2>
             <button
@@ -580,25 +580,25 @@ export function ManagementLearnPage() {
               <Card className="flex flex-col gap-2.5 p-3.5 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded bg-ocean-100 px-2 py-0.5 text-[10px] font-extrabold uppercase text-ocean-800">
+                    <span className="inline-flex items-center gap-1 rounded bg-ocean-100 px-2 py-0.5 text-[11px] font-semibold text-ocean-800">
                       <Icon aria-hidden="true" className="size-3" />
                       {KIND_LABEL[item.kind]}
                     </span>
-                    <span className="rounded bg-ocean-50 px-2 py-0.5 text-[10px] font-bold text-ocean-700">
+                    <span className="rounded bg-ocean-50 px-2 py-0.5 text-[11px] font-bold text-ocean-700">
                       {sanitizeText(item.category, 60)}
                     </span>
                     <span
                       className={
                         item.published
-                          ? "rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold uppercase text-emerald-800"
-                          : "rounded bg-slate-200 px-2 py-0.5 text-[10px] font-extrabold uppercase text-slate-700"
+                          ? "rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800"
+                          : "rounded bg-ocean-200 px-2 py-0.5 text-[11px] font-semibold text-ocean-800"
                       }
                     >
                       {item.published ? "Publicado" : "Despublicado"}
                     </span>
                   </div>
 
-                  <h3 className="text-sm font-black text-ocean-950">
+                  <h3 className="text-sm font-semibold text-ocean-950">
                     {sanitizeText(item.title, 160)}
                   </h3>
                   <p className="line-clamp-2 text-xs text-ocean-700">

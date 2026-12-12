@@ -103,7 +103,7 @@ export function HomePage() {
 
   return (
     <div>
-      <h2 className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-ocean-500">
+      <h2 className="flex items-center justify-between text-xs font-bold text-ocean-500">
         <span>Praias num raio de 30 km</span>
         <span>{filteredBeaches.length}</span>
       </h2>
@@ -169,7 +169,7 @@ function SearchResultsPanel({
 }) {
   return (
     <div>
-      <h2 className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-ocean-500">
+      <h2 className="flex items-center justify-between text-xs font-bold text-ocean-500">
         <span>Resultados da busca</span>
         <span>{searchLoading ? "..." : searchResults.length}</span>
       </h2>
@@ -221,7 +221,7 @@ function SearchResultsList({
               <div>
                 <div className="flex items-center gap-1.5">
                   <p className="font-bold text-ocean-950">{hit.title}</p>
-                  <span className="rounded-full bg-ocean-50 px-2 py-0.5 text-[10px] font-bold text-ocean-700">
+                  <span className="rounded-full bg-ocean-50 px-2 py-0.5 text-[11px] font-bold text-ocean-700">
                     {hit.kind === "SECTOR"
                       ? "Setor"
                       : BEACH_KIND_LABEL[hit.beachKind]}

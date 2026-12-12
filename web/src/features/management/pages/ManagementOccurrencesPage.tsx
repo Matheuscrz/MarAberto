@@ -310,10 +310,10 @@ interface SummaryTileProps {
 function SummaryTile({ label, value }: SummaryTileProps) {
   return (
     <div className="rounded-xl border border-ocean-200 bg-white p-3 text-center text-ocean-900">
-      <dt className="text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+      <dt className="text-[11px] font-bold text-ocean-500">
         {label}
       </dt>
-      <dd className="text-xl font-black">{value}</dd>
+      <dd className="text-xl font-semibold">{value}</dd>
     </div>
   );
 }

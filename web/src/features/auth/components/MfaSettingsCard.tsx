@@ -308,7 +308,7 @@ export function MfaSettingsCard({ className = "mt-6" }: MfaSettingsCardProps) {
             ) : null}
 
             <div className="min-w-0 flex-1 space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-ocean-600">
+              <p className="text-[11px] font-bold text-ocean-600">
                 Chave manual (Base32)
               </p>
               <div className="flex flex-wrap items-center gap-2">

@@ -555,7 +555,7 @@ export function MapView({
             aria-hidden="true"
             className="mx-auto size-10 text-ocean-600"
           />
-          <h2 className="mt-3 text-xl font-black text-ocean-950">
+          <h2 className="mt-3 text-xl font-semibold text-ocean-950">
             O navegador não tem suporte a WebGL para desenhar o mapa
           </h2>
           <p className="mt-2 text-sm text-ocean-700">

@@ -474,13 +474,13 @@ function AdminUserRow({
           <p className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-ocean-950">
             {sanitizeText(user.name, 120)}
             {isSelf ? (
-              <span className="rounded-full border border-ocean-300 bg-ocean-50 px-2 py-0.5 text-[10px] font-bold text-ocean-700">
+              <span className="rounded-full border border-ocean-300 bg-ocean-50 px-2 py-0.5 text-[11px] font-bold text-ocean-700">
                 você
               </span>
             ) : null}
             <StatusBadge user={user} />
             {user.mfaEnabled ? (
-              <span className="rounded-full border border-ocean-200 bg-ocean-50 px-2 py-0.5 text-[10px] font-bold text-ocean-800">
+              <span className="rounded-full border border-ocean-200 bg-ocean-50 px-2 py-0.5 text-[11px] font-bold text-ocean-800">
                 MFA ativo
               </span>
             ) : null}
@@ -505,7 +505,7 @@ function AdminUserRow({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="text-[10px] font-bold uppercase tracking-wide text-ocean-500">
+          <label className="text-[11px] font-bold text-ocean-500">
             Papel
             <select
               value={user.role}
@@ -615,20 +615,20 @@ function MfaResetAction({
 function StatusBadge({ user }: { readonly user: AdminUser }) {
   if (!user.active) {
     return (
-      <span className="rounded-full border border-ocean-200 bg-ocean-50 px-2 py-0.5 text-[10px] font-bold text-ocean-600">
+      <span className="rounded-full border border-ocean-200 bg-ocean-50 px-2 py-0.5 text-[11px] font-bold text-ocean-600">
         Desativado
       </span>
     );
   }
   if (user.mustChangePassword) {
     return (
-      <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+      <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-900">
         Troca de senha pendente
       </span>
     );
   }
   return (
-    <span className="rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
+    <span className="rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-900">
       Ativo
     </span>
   );
@@ -666,7 +666,7 @@ function TemporaryPasswordPanel({
         acesso.
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <code className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-mono text-sm font-bold tracking-wide text-amber-950">
+        <code className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-mono text-sm font-bold text-amber-950">
           {provisioned.temporaryPassword}
         </code>
         <button

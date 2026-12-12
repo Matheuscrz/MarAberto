@@ -20,7 +20,7 @@ export function TidesPage() {
 
       <div className="grid gap-2.5">
         <Card>
-          <h2 className="flex items-center gap-2 text-sm font-black text-ocean-950">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-ocean-950">
             <Moon aria-hidden="true" className="size-4 text-violet-600" />
             Maré e corrente de retorno
           </h2>
@@ -32,7 +32,7 @@ export function TidesPage() {
         </Card>
 
         <Card>
-          <h2 className="flex items-center gap-2 text-sm font-black text-ocean-950">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-ocean-950">
             <Waves aria-hidden="true" className="size-4 text-ocean-600" />
             Sizígia
           </h2>

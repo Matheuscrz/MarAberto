@@ -68,10 +68,10 @@ export function AreaShell({ title, subtitle, nav, flush = false }: AreaShellProp
               className="size-9 rounded-xl"
             />
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-ocean-500">
+              <p className="text-[11px] font-bold text-ocean-500">
                 {user ? ROLE_AREA_LABEL[user.role] : "MarAberto"}
               </p>
-              <p className="text-sm font-black leading-tight text-ocean-950">
+              <p className="text-sm font-semibold leading-tight text-ocean-950">
                 {title}
               </p>
             </div>
@@ -95,13 +95,13 @@ export function AreaShell({ title, subtitle, nav, flush = false }: AreaShellProp
               >
                 <span
                   aria-hidden="true"
-                  className="grid size-7 place-items-center rounded-full bg-ocean-950 text-[11px] font-black text-white"
+                  className="grid size-7 place-items-center rounded-full bg-ocean-950 text-[11px] font-semibold text-white"
                 >
                   {initialsOf(user.name)}
                 </span>
                 <div className="leading-tight">
                   <p className="text-xs font-bold text-ocean-950">{user.name}</p>
-                  <p className="text-[10px] text-ocean-600">
+                  <p className="text-[11px] text-ocean-600">
                     {ROLE_LABEL[user.role]}
                     {user.badgeNumber ? ` · ${user.badgeNumber}` : ""}
                   </p>

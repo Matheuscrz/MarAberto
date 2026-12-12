@@ -54,7 +54,7 @@ export function StationList({
                 <div className="flex w-full flex-wrap items-start justify-between gap-2">
                   <div>
                     <span
-                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black uppercase tracking-wider ${
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
                         station.kind === "MOBILE"
                           ? "border-amber-200 bg-amber-100 text-amber-900"
                           : "border-ocean-200 bg-ocean-100 text-ocean-900"
@@ -67,7 +67,7 @@ export function StationList({
                       )}
                       {STATION_KIND_LABEL[station.kind]}
                     </span>
-                    <h2 className="mt-1 text-sm font-black text-ocean-950 group-hover:text-ocean-700">
+                    <h2 className="mt-1 text-sm font-semibold text-ocean-950 group-hover:text-ocean-700">
                       {sanitizeText(station.name, 120)}
                     </h2>
                     {station.beachName ? (
@@ -79,12 +79,12 @@ export function StationList({
                   </div>
                   <div className="flex flex-col items-end gap-1">
                     {station.distanceMeters !== undefined ? (
-                      <span className="rounded-full bg-ocean-950 px-2 py-0.5 text-[10px] font-bold text-white">
+                      <span className="rounded-full bg-ocean-950 px-2 py-0.5 text-[11px] font-bold text-white">
                         {formatDistance(station.distanceMeters)}
                       </span>
                     ) : null}
                     {station.positionUpdatedAt ? (
-                      <span className="text-right text-[10px] text-ocean-500">
+                      <span className="text-right text-[11px] text-ocean-500">
                         Posição de
                         <br />
                         {formatDateTime(station.positionUpdatedAt)}
@@ -101,7 +101,7 @@ export function StationList({
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <span
-                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black uppercase tracking-wider ${
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
                       station.kind === "MOBILE"
                         ? "border-amber-200 bg-amber-100 text-amber-900"
                         : "border-ocean-200 bg-ocean-100 text-ocean-900"
@@ -114,7 +114,7 @@ export function StationList({
                     )}
                     {STATION_KIND_LABEL[station.kind]}
                   </span>
-                  <h2 className="mt-1 text-sm font-black text-ocean-950">
+                  <h2 className="mt-1 text-sm font-semibold text-ocean-950">
                     {sanitizeText(station.name, 120)}
                   </h2>
                   {station.beachName ? (
@@ -124,7 +124,7 @@ export function StationList({
                   ) : null}
                 </div>
                 {station.positionUpdatedAt ? (
-                  <span className="text-right text-[10px] text-ocean-500">
+                  <span className="text-right text-[11px] text-ocean-500">
                     Posição de
                     <br />
                     {formatDateTime(station.positionUpdatedAt)}

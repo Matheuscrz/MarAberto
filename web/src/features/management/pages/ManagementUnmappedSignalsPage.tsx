@@ -43,7 +43,7 @@ const STATUS_LABEL: Record<UnmappedSignalStatus, string> = {
 const STATUS_STYLE: Record<UnmappedSignalStatus, string> = {
   PENDING: "border-amber-300 bg-amber-50 text-amber-900",
   IDENTIFIED: "border-emerald-300 bg-emerald-50 text-emerald-900",
-  NEEDS_MAPPING: "border-sky-300 bg-sky-50 text-sky-900",
+  NEEDS_MAPPING: "border-ocean-300 bg-ocean-50 text-ocean-900",
   DISCARDED: "border-ocean-200 bg-ocean-50 text-ocean-700",
 };
 
@@ -257,7 +257,7 @@ function UnmappedSignalCard({
     <Card className="grid gap-2">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="flex items-center gap-1.5 text-sm font-black text-ocean-950">
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-ocean-950">
             <span
               aria-hidden="true"
               className="size-3.5 rounded-full border border-ocean-900/10"
@@ -284,7 +284,7 @@ function UnmappedSignalCard({
         </div>
         <span
           className={[
-            "rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+            "rounded-full border px-2.5 py-0.5 text-[11px] font-bold",
             STATUS_STYLE[signal.status],
           ].join(" ")}
         >

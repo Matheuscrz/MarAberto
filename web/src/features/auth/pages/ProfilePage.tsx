@@ -24,12 +24,12 @@ export function ProfilePage() {
           <div className="flex items-center gap-3">
             <span
               aria-hidden="true"
-              className="grid size-12 place-items-center rounded-2xl bg-ocean-950 text-sm font-black text-white"
+              className="grid size-12 place-items-center rounded-2xl bg-ocean-950 text-sm font-semibold text-white"
             >
               {initialsOf(user.name)}
             </span>
             <div>
-              <h1 className="text-lg font-black text-ocean-950">{user.name}</h1>
+              <h1 className="text-lg font-semibold text-ocean-950">{user.name}</h1>
               <p className="text-xs text-ocean-600">
                 {ROLE_LABEL[user.role]} · {ROLE_AREA_LABEL[user.role]}
               </p>
@@ -50,7 +50,7 @@ export function ProfilePage() {
 
         <dl className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl border border-ocean-100 bg-ocean-50/50 p-3">
-            <dt className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ocean-500">
+            <dt className="flex items-center gap-1.5 text-[11px] font-bold text-ocean-500">
               <User aria-hidden="true" className="size-3.5" />
               Perfil de acesso
             </dt>
@@ -61,7 +61,7 @@ export function ProfilePage() {
 
           {user.badgeNumber ? (
             <div className="rounded-xl border border-ocean-100 bg-ocean-50/50 p-3">
-              <dt className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ocean-500">
+              <dt className="flex items-center gap-1.5 text-[11px] font-bold text-ocean-500">
                 <BadgeCheck aria-hidden="true" className="size-3.5" />
                 Matrícula / Usuário
               </dt>
@@ -73,7 +73,7 @@ export function ProfilePage() {
 
           {user.email ? (
             <div className="rounded-xl border border-ocean-100 bg-ocean-50/50 p-3 sm:col-span-2">
-              <dt className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ocean-500">
+              <dt className="flex items-center gap-1.5 text-[11px] font-bold text-ocean-500">
                 <Mail aria-hidden="true" className="size-3.5" />
                 E-mail cadastrado
               </dt>
@@ -95,7 +95,7 @@ export function ProfilePage() {
             <KeyRound aria-hidden="true" className="size-4" />
           </span>
           <div>
-            <h2 className="text-sm font-black text-ocean-950">Alterar senha</h2>
+            <h2 className="text-sm font-semibold text-ocean-950">Alterar senha</h2>
             <p className="text-xs text-ocean-600">
               A troca encerra todas as sessões abertas e exige um novo login com
               a senha escolhida.
