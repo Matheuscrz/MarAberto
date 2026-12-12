@@ -64,9 +64,8 @@ class _LearnPageState extends State<LearnPage> {
                 'Aprender e prevenir',
                 style: TextStyle(
                   fontSize: 26,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: AppColors.ocean950,
-                  letterSpacing: -0.6,
                 ),
               ),
               const SizedBox(height: 2),
@@ -106,7 +105,7 @@ class _LearnPageState extends State<LearnPage> {
                             'Prevenção salva vidas',
                             style: TextStyle(
                               fontSize: 16,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: Colors.white,
                             ),
                           ),
@@ -133,10 +132,10 @@ class _LearnPageState extends State<LearnPage> {
                 ),
             if (_items.isNotEmpty) ...[
               const Text(
-                'VÍDEOS E ORIENTAÇÕES',
+                'Vídeos e orientações',
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   letterSpacing: 0.8,
                   color: AppColors.ocean600,
                 ),
@@ -154,10 +153,10 @@ class _LearnPageState extends State<LearnPage> {
               const SizedBox(height: 16),
             ],
             const Text(
-              'GUIA RÁPIDO OFFLINE',
+              'Guia rápido offline',
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 letterSpacing: 0.8,
                 color: AppColors.ocean600,
               ),
@@ -255,7 +254,7 @@ class _ContentCard extends StatelessWidget {
                   item.title,
                   style: const TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 if (item.summary != null && item.summary!.isNotEmpty) ...[
@@ -319,7 +318,7 @@ class _OfflineGuideCard extends StatelessWidget {
                     title,
                     style: const TextStyle(
                       fontSize: 14,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: AppColors.ocean950,
                     ),
                   ),

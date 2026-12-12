@@ -228,7 +228,7 @@ class _MustChangePasswordScreenState extends State<_MustChangePasswordScreen> {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 17,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: AppColors.ocean950,
                     ),
                   ),

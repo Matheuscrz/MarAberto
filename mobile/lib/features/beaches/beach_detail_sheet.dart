@@ -202,9 +202,8 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                   widget.summary.name,
                                   style: const TextStyle(
                                     fontSize: 20,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     color: AppColors.ocean950,
-                                    letterSpacing: -0.3,
                                   ),
                                 ),
                                 const SizedBox(height: 3),
@@ -264,7 +263,7 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                           _occupancy!.displayLabel,
                                           style: const TextStyle(
                                             fontSize: 14,
-                                            fontWeight: FontWeight.w800,
+                                            fontWeight: FontWeight.w600,
                                             color: AppColors.ocean950,
                                           ),
                                         ),
@@ -313,7 +312,7 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                             'Ativar',
                                             style: TextStyle(
                                               fontSize: 12,
-                                              fontWeight: FontWeight.w700,
+                                              fontWeight: FontWeight.w600,
                                             ),
                                           ),
                                         ),
@@ -370,7 +369,7 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                         f.flag.label,
                                         style: const TextStyle(
                                           fontSize: 14,
-                                          fontWeight: FontWeight.w800,
+                                          fontWeight: FontWeight.w600,
                                           color: AppColors.ocean950,
                                         ),
                                       ),
@@ -437,7 +436,7 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                         z.name,
                                         style: const TextStyle(
                                           fontSize: 13,
-                                          fontWeight: FontWeight.w800,
+                                          fontWeight: FontWeight.w600,
                                           color: AppColors.coral900,
                                         ),
                                       ),
@@ -533,7 +532,7 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                     st.name,
                                     style: const TextStyle(
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w600,
                                       color: AppColors.ocean950,
                                     ),
                                   ),
@@ -602,7 +601,7 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                         s.label,
                                         style: TextStyle(
                                           fontSize: 14,
-                                          fontWeight: FontWeight.w700,
+                                          fontWeight: FontWeight.w600,
                                           color: selected
                                               ? Colors.white
                                               : AppColors.ocean950,
@@ -614,7 +613,7 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                         'No mapa',
                                         style: TextStyle(
                                           fontSize: 11,
-                                          fontWeight: FontWeight.w700,
+                                          fontWeight: FontWeight.w600,
                                           color: AppColors.ocean200,
                                         ),
                                       )
@@ -651,7 +650,7 @@ class _SectionLabel extends StatelessWidget {
       text,
       style: const TextStyle(
         fontSize: 11,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w600,
         letterSpacing: 0.8,
         color: AppColors.ocean600,
       ),

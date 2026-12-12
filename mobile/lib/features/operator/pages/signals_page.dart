@@ -548,7 +548,7 @@ class _ModeChip extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: selected ? Colors.white : AppColors.ocean950,
                   ),
                 ),
@@ -604,7 +604,7 @@ class _FlagChip extends StatelessWidget {
                 flag.shortLabel,
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: selected ? Colors.white : AppColors.ocean950,
                 ),
               ),
@@ -660,7 +660,7 @@ class _SignalCard extends StatelessWidget {
                       signal.flag.label,
                       style: const TextStyle(
                         fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppColors.ocean950,
                       ),
                     ),

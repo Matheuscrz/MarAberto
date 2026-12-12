@@ -34,9 +34,8 @@ class AboutPage extends StatelessWidget {
               'Conta e ajustes',
               style: TextStyle(
                 fontSize: 26,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: AppColors.ocean950,
-                letterSpacing: -0.6,
               ),
             ),
             const SizedBox(height: 2),
@@ -76,7 +75,7 @@ class AboutPage extends StatelessWidget {
                                   ? Text(
                                       session.initials,
                                       style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w600,
                                         color: Colors.white,
                                       ),
                                     )
@@ -96,7 +95,7 @@ class AboutPage extends StatelessWidget {
                                         : 'Entrar na operação',
                                     style: const TextStyle(
                                       fontSize: 16,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                       color: AppColors.ocean950,
                                     ),
                                   ),
@@ -161,7 +160,7 @@ class AboutPage extends StatelessWidget {
                               'Coleta anônima de ocupação',
                               style: TextStyle(
                                 fontSize: 15,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: AppColors.ocean950,
                               ),
                             ),
@@ -219,7 +218,7 @@ class AboutPage extends StatelessWidget {
                           'Aviso importante de emergência',
                           style: TextStyle(
                             fontSize: 15,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: AppColors.coral900,
                           ),
                         ),
@@ -285,7 +284,7 @@ class AboutPage extends StatelessWidget {
                           'Privacidade por padrão (LGPD)',
                           style: TextStyle(
                             fontSize: 15,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: AppColors.ocean950,
                           ),
                         ),

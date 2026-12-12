@@ -24,9 +24,8 @@ class SystemAboutPage extends StatelessWidget {
               'Sobre o MarAberto',
               style: TextStyle(
                 fontSize: 26,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: AppColors.ocean950,
-                letterSpacing: -0.6,
               ),
             ),
             const SizedBox(height: 2),
@@ -68,7 +67,7 @@ class SystemAboutPage extends StatelessWidget {
                           'MarAberto',
                           style: TextStyle(
                             fontSize: 18,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: Colors.white,
                           ),
                         ),
@@ -207,7 +206,7 @@ class _InfoCard extends StatelessWidget {
                   title,
                   style: const TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: AppColors.ocean950,
                   ),
                 ),
