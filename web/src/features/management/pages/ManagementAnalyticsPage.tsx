@@ -1213,7 +1213,7 @@ function BarChart({
   readonly height?: number;
 }) {
   const ticks = niceTicks(Math.max(...points.map((point) => point.value)));
-  const top = ticks[ticks.length - 1] ?? 1;
+  const top = ticks.at(-1) ?? 1;
   const tickFormat = (value: number) =>
     Number.isInteger(value) ? String(value) : value.toFixed(1);
 

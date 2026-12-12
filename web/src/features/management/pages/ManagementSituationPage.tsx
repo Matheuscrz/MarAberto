@@ -549,7 +549,7 @@ function SituationSummary({
     {
       label: "Em plantão",
       value: lifeguards,
-      hint: lifeguards === 1 ? "guarda-vidas" : "guarda-vidas",
+      hint: "guarda-vidas",
       tone: "text-ocean-950",
     },
     {
