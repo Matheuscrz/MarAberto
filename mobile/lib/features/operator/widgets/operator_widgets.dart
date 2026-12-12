@@ -45,9 +45,8 @@ class OperatorPageScaffold extends StatelessWidget {
                         title,
                         style: const TextStyle(
                           fontSize: 25,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: AppColors.ocean950,
-                          letterSpacing: -0.6,
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -93,7 +92,7 @@ class OperatorPageScaffold extends StatelessWidget {
                                 'Mapa',
                                 style: TextStyle(
                                   fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   color: AppColors.ocean900,
                                 ),
                               ),
@@ -155,7 +154,7 @@ class OperatorPageScaffold extends StatelessWidget {
                         initials,
                         style: const TextStyle(
                           fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: Colors.white,
                         ),
                       ),
@@ -214,11 +213,10 @@ class Panel extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: color ?? Colors.white,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: borderColor ?? AppColors.ocean100.withValues(alpha: 0.9),
         ),
-        boxShadow: AppColors.softShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -227,23 +225,13 @@ class Panel extends StatelessWidget {
           if (title != null) ...[
             Row(
               children: [
-                Container(
-                  width: 3,
-                  height: 13,
-                  decoration: BoxDecoration(
-                    color: AppColors.ocean600,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    title!.toUpperCase(),
+                    title!,
                     style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.8,
-                      color: AppColors.ocean600,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ocean700,
                     ),
                   ),
                 ),
@@ -339,7 +327,7 @@ class InfoBanner extends StatelessWidget {
               ),
               child: Text(
                 actionLabel!,
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
               ),
             ),
           if (onClose != null)
@@ -389,8 +377,8 @@ class StatusChip extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w800,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
               letterSpacing: 0.2,
               color: dark ? Colors.white : color,
             ),
@@ -418,7 +406,7 @@ class SectionTitle extends StatelessWidget {
               text.toUpperCase(),
               style: const TextStyle(
                 fontSize: 11,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 letterSpacing: 0.8,
                 color: AppColors.ocean600,
               ),
@@ -429,7 +417,7 @@ class SectionTitle extends StatelessWidget {
               trailing!,
               style: const TextStyle(
                 fontSize: 11,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: AppColors.ocean500,
               ),
             ),
@@ -480,7 +468,7 @@ class KeyValue extends StatelessWidget {
               value,
               style: TextStyle(
                 fontSize: 12.5,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: valueColor ?? AppColors.ocean950,
               ),
             ),
@@ -527,7 +515,7 @@ class EmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 15,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: AppColors.ocean950,
               ),
             ),
@@ -593,7 +581,7 @@ Future<bool> confirmAction(
         title,
         style: const TextStyle(
           fontSize: 17,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w600,
           color: AppColors.ocean950,
         ),
       ),
@@ -634,8 +622,8 @@ class FieldGroup extends StatelessWidget {
         Text(
           label.toUpperCase(),
           style: const TextStyle(
-            fontSize: 10.5,
-            fontWeight: FontWeight.w800,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
             letterSpacing: 0.6,
             color: AppColors.ocean600,
           ),

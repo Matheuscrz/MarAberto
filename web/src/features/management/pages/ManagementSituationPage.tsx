@@ -336,7 +336,7 @@ export function ManagementSituationPage() {
         className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-ocean-900/10 bg-white px-3 py-2 shadow-xs"
       >
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+          <span className="mr-1 text-[11px] font-bold text-ocean-500">
             Camadas
           </span>
           {LAYERS.map((layer) => {
@@ -360,7 +360,7 @@ export function ManagementSituationPage() {
                 <span>{layer.label}</span>
                 <span
                   className={[
-                    "rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none",
+                    "rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none",
                     active
                       ? "bg-white/20 text-white"
                       : "bg-ocean-900/10 text-ocean-700",
@@ -416,12 +416,12 @@ export function ManagementSituationPage() {
 
           {showImportInvite ? (
             <div className="pointer-events-auto absolute inset-0 z-30 grid place-items-center p-4">
-              <div className="max-w-sm rounded-2xl border border-ocean-900/10 bg-white/95 p-5 text-center shadow-2xl backdrop-blur">
+              <div className="max-w-sm rounded-2xl border border-ocean-900/10 bg-white/95 p-5 text-center shadow-lg backdrop-blur">
                 <MapPinned
                   aria-hidden="true"
                   className="mx-auto size-8 text-ocean-600"
                 />
-                <h2 className="mt-2 text-lg font-black text-ocean-950">
+                <h2 className="mt-2 text-lg font-semibold text-ocean-950">
                   Nenhuma área de banho mapeada
                 </h2>
                 <p className="mt-1 text-sm text-ocean-700">
@@ -531,14 +531,14 @@ function TeamPanel({
     >
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-ocean-100 px-3 py-2">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+          <p className="text-[11px] font-bold text-ocean-500">
             Equipe em plantão
           </p>
           <p className="text-xs font-bold text-ocean-950">
             {members.length} {members.length === 1 ? "operador" : "operadores"}
           </p>
         </div>
-        <p className="text-right text-[10px] text-ocean-500">
+        <p className="text-right text-[11px] text-ocean-500">
           {generatedAt ? `Lido às ${formatTime(generatedAt)}` : "Consultando"}
         </p>
       </header>
@@ -585,7 +585,7 @@ function TeamPanel({
                   </span>
                   <span
                     className={[
-                      "truncate text-[10px]",
+                      "truncate text-[11px]",
                       member.shiftId === selectedShiftId
                         ? "text-ocean-200"
                         : "text-ocean-600",
@@ -601,7 +601,7 @@ function TeamPanel({
                   </span>
                   <span
                     className={[
-                      "text-[10px]",
+                      "text-[11px]",
                       member.shiftId === selectedShiftId
                         ? "text-ocean-300"
                         : "text-ocean-500",
@@ -620,7 +620,7 @@ function TeamPanel({
         )}
       </div>
 
-      <footer className="shrink-0 border-t border-ocean-100 px-3 py-1.5 text-[10px] leading-snug text-ocean-500">
+      <footer className="shrink-0 border-t border-ocean-100 px-3 py-1.5 text-[11px] leading-snug text-ocean-500">
         Posição do plantão (RN17) com até 60 s de atraso.
       </footer>
     </section>
@@ -638,10 +638,10 @@ function MemberDetail({
     <div className="mb-2 rounded-xl border border-ocean-200 bg-ocean-50/70 p-2.5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-xs font-black text-ocean-950">
+          <p className="truncate text-xs font-semibold text-ocean-950">
             {sanitizeText(member.name, 80)}
           </p>
-          <p className="text-[10px] text-ocean-600">
+          <p className="text-[11px] text-ocean-600">
             {member.badgeNumber ?? "Sem matrícula"} · plantão desde{" "}
             {formatTime(member.onShiftSince)}
           </p>
@@ -657,7 +657,7 @@ function MemberDetail({
       </div>
 
       {member.lastPosition ? (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] text-ocean-700">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-ocean-700">
           <span className="font-mono font-bold text-ocean-900">
             {member.lastPosition.latitude.toFixed(5)},{" "}
             {member.lastPosition.longitude.toFixed(5)}
@@ -677,12 +677,12 @@ function MemberDetail({
           </a>
         </div>
       ) : (
-        <p className="mt-1.5 text-[10px] text-ocean-500">
+        <p className="mt-1.5 text-[11px] text-ocean-500">
           O console deste operador não enviou posição no turno atual.
         </p>
       )}
 
-      <div className="mt-1.5 flex flex-wrap gap-1 text-[10px] font-bold">
+      <div className="mt-1.5 flex flex-wrap gap-1 text-[11px] font-bold">
         <Counter label="ocorrências" value={member.occurrencesToday} />
         <Counter label="em campo" value={member.fieldAttendedToday} />
         <Counter label="sinalizações" value={member.signalsToday} />

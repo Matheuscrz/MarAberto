@@ -251,7 +251,7 @@ class _FilterChip extends StatelessWidget {
       onSelected: (_) => onTap(),
       labelStyle: TextStyle(
         fontSize: 12,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         color: selected ? Colors.white : AppColors.ocean800,
       ),
       selectedColor: AppColors.ocean950,
@@ -311,7 +311,7 @@ class _ZoneCard extends StatelessWidget {
                       zone.name,
                       style: const TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppColors.ocean950,
                       ),
                     ),
@@ -550,7 +550,7 @@ class _RiskZoneEditorState extends State<_RiskZoneEditor> {
                   widget.zone == null ? 'Nova zona de risco' : 'Editar zona',
                   style: const TextStyle(
                     fontSize: 20,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: AppColors.ocean950,
                   ),
                 ),

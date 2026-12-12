@@ -179,7 +179,7 @@ export function LoginPage() {
             aria-hidden="true"
             className="size-9 rounded-xl"
           />
-          <span className="text-base font-black tracking-tight">MarAberto</span>
+          <span className="text-base font-semibold">MarAberto</span>
         </Link>
         <Link
           to="/"
@@ -198,13 +198,13 @@ export function LoginPage() {
               : "w-full max-w-md"
           }
         >
-          <section className="rounded-2xl border border-ocean-900/10 bg-white p-5 text-ocean-950 shadow-2xl sm:p-6">
+          <section className="rounded-2xl border border-ocean-900/10 bg-white p-5 text-ocean-950 shadow-lg sm:p-6">
             <div className="flex items-center gap-2.5 border-b border-ocean-100 pb-3">
               <span className="grid size-10 place-items-center rounded-xl bg-ocean-950 text-white">
                 <ShieldCheck aria-hidden="true" className="size-5" />
               </span>
               <div>
-                <h1 className="text-base font-black">Acesso restrito</h1>
+                <h1 className="text-base font-semibold">Acesso restrito</h1>
                 <p className="text-[11px] text-ocean-600">
                   Operação, gestão e administração do MarAberto
                 </p>
@@ -522,7 +522,7 @@ function MfaChallengeFields({
         value={code}
         onChange={(event) => onChange(event.target.value)}
         placeholder="Ex.: 123456 ou ABCD-EFGH"
-        className="mt-1 h-10 w-full rounded-xl border border-ocean-200 bg-white px-3 font-mono text-sm tracking-wider text-ocean-950 focus:border-ocean-600 focus:outline-none"
+        className="mt-1 h-10 w-full rounded-xl border border-ocean-200 bg-white px-3 font-mono text-sm text-ocean-950 focus:border-ocean-600 focus:outline-none"
       />
       <label className="mt-2.5 flex items-center gap-2 text-xs font-medium text-ocean-800">
         <input
@@ -745,7 +745,7 @@ interface DemoAccountsProps {
 function DemoAccounts({ onPick }: DemoAccountsProps) {
   return (
     <div className="mt-4 rounded-xl border border-amber-300/40 bg-amber-300/10 p-3">
-      <p className="text-[11px] font-bold uppercase tracking-wider text-amber-200">
+      <p className="text-[11px] font-bold text-amber-200">
         Atalho de desenvolvimento
       </p>
       <p className="mt-1 text-[11px] leading-relaxed text-white/70">
@@ -766,7 +766,7 @@ function DemoAccounts({ onPick }: DemoAccountsProps) {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-[10px] text-white/50">
+      <p className="mt-2 text-[11px] text-white/50">
         Senha de demonstração: <code>demo1234</code>
       </p>
     </div>

@@ -363,11 +363,11 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
                       ),
                       SizedBox(width: 6),
                       Text(
-                        'EM SERVIÇO',
+                        'Em serviço',
                         style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.7,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          
                           color: Color(0xFFA7F3D0),
                         ),
                       ),
@@ -379,9 +379,8 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
                   formatDuration(_shift!.duration),
                   style: const TextStyle(
                     fontSize: 20,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: Colors.white,
-                    letterSpacing: -0.4,
                   ),
                 ),
               ],
@@ -514,7 +513,7 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
                       : 'Nenhuma base móvel ativa disponível.',
                   style: const TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: AppColors.ocean900,
                   ),
                 ),
@@ -611,9 +610,8 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
                     target?.name ?? 'Plantão sem estrutura',
                     style: const TextStyle(
                       fontSize: 16.5,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: Colors.white,
-                      letterSpacing: -0.3,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -772,7 +770,7 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
                 children: [
                   const Text(
                     'Lotação observada em campo',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 6),
                   const Text(
@@ -926,7 +924,7 @@ class _DestinationChip extends StatelessWidget {
                 label,
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: selected ? Colors.white : AppColors.ocean950,
                 ),
               ),
@@ -994,7 +992,7 @@ class _TargetTile extends StatelessWidget {
                       target.name,
                       style: const TextStyle(
                         fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppColors.ocean950,
                       ),
                     ),

@@ -524,7 +524,7 @@ class _PublicMapPageState extends State<PublicMapPage> {
                                           session.initials,
                                           style: const TextStyle(
                                             fontSize: 12,
-                                            fontWeight: FontWeight.w800,
+                                            fontWeight: FontWeight.w600,
                                             color: Colors.white,
                                           ),
                                         )
@@ -562,7 +562,7 @@ class _PublicMapPageState extends State<PublicMapPage> {
                                   title: Text(
                                     b.name,
                                     style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w600,
                                       color: AppColors.ocean950,
                                     ),
                                   ),
@@ -608,7 +608,7 @@ class _PublicMapPageState extends State<PublicMapPage> {
                                     'Painel SOS',
                                     style: TextStyle(
                                       color: Colors.white,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                       fontSize: 12.5,
                                     ),
                                   ),
@@ -700,7 +700,7 @@ class _PublicMapPageState extends State<PublicMapPage> {
                                 'Atualizar',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
@@ -766,7 +766,7 @@ class _PublicMapPageState extends State<PublicMapPage> {
                               AppConfig.emergencyNumber,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 13,
                               ),
                             ),
@@ -812,7 +812,7 @@ class _PublicMapPageState extends State<PublicMapPage> {
                                 'SOS',
                                 style: TextStyle(
                                   color: Colors.white,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 14,
                                   letterSpacing: 0.6,
                                 ),
@@ -872,7 +872,7 @@ class _PublicMapPageState extends State<PublicMapPage> {
                                   : '${ctrl.nearbyBeaches.length} áreas próximas · ${ctrl.stations.length} postos',
                               style: const TextStyle(
                                 fontSize: 15,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: AppColors.ocean950,
                               ),
                             ),
@@ -935,7 +935,7 @@ class _PublicMapPageState extends State<PublicMapPage> {
                             title: Text(
                               beach.name,
                               style: const TextStyle(
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 14,
                                 color: AppColors.ocean950,
                               ),
@@ -1077,7 +1077,7 @@ class _LayerChip extends StatelessWidget {
                 label,
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: selected ? Colors.white : AppColors.ocean950,
                 ),
               ),

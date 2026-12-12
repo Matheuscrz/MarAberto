@@ -295,9 +295,8 @@ class _OccupancyConsentSheet extends StatelessWidget {
                   'Ajudar a estimar lotação das praias?',
                   style: TextStyle(
                     fontSize: 18,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: AppColors.ocean950,
-                    letterSpacing: -0.3,
                   ),
                 ),
               ),
@@ -356,7 +355,7 @@ class _OccupancyConsentSheet extends StatelessWidget {
             ),
             child: const Text(
               'Agora não',
-              style: TextStyle(fontWeight: FontWeight.w700),
+              style: TextStyle(fontWeight: FontWeight.w600),
             ),
           ),
         ],

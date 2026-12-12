@@ -91,6 +91,7 @@ ThemeData buildMarAbertoTheme() {
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
+    fontFamily: 'IBMPlexSans',
     scaffoldBackgroundColor: AppColors.sand50,
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.sand50,
@@ -99,10 +100,10 @@ ThemeData buildMarAbertoTheme() {
       scrolledUnderElevation: 0,
       centerTitle: false,
       titleTextStyle: TextStyle(
+        fontFamily: 'IBMPlexSans',
         fontSize: 24,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w600,
         color: AppColors.ocean950,
-        letterSpacing: -0.5,
       ),
     ),
     cardTheme: CardThemeData(
@@ -110,14 +111,14 @@ ThemeData buildMarAbertoTheme() {
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: AppColors.ocean100.withValues(alpha: 0.8)),
       ),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -127,15 +128,15 @@ ThemeData buildMarAbertoTheme() {
       hintStyle: const TextStyle(color: AppColors.ocean500, fontSize: 14),
       labelStyle: const TextStyle(color: AppColors.ocean700, fontSize: 14),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.ocean100),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.ocean100),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.ocean600, width: 1.5),
       ),
     ),
@@ -145,8 +146,8 @@ ThemeData buildMarAbertoTheme() {
         foregroundColor: Colors.white,
         elevation: 0,
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -154,8 +155,8 @@ ThemeData buildMarAbertoTheme() {
         foregroundColor: AppColors.ocean900,
         side: const BorderSide(color: AppColors.ocean200),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
@@ -164,7 +165,7 @@ ThemeData buildMarAbertoTheme() {
       height: 70,
       indicatorColor: AppColors.ocean50,
       indicatorShape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
       ),
       iconTheme: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
@@ -177,7 +178,7 @@ ThemeData buildMarAbertoTheme() {
         final selected = states.contains(WidgetState.selected);
         return TextStyle(
           fontSize: 12,
-          fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
           color: selected ? AppColors.ocean950 : AppColors.ocean500,
         );
       }),

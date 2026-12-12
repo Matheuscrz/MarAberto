@@ -158,7 +158,7 @@ class _ProfilePageState extends State<ProfilePage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: const Text(
           'Códigos de recuperação',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -181,7 +181,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 style: const TextStyle(
                   fontSize: 13,
                   height: 1.6,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   fontFamily: 'monospace',
                 ),
               ),
@@ -339,7 +339,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         session.initials,
                         style: const TextStyle(
                           fontSize: 21,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: Colors.white,
                         ),
                       ),
@@ -350,7 +350,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppColors.ocean950,
                       ),
                     ),
@@ -553,7 +553,7 @@ class _SessionTile extends StatelessWidget {
                       : session.deviceLabel,
                   style: TextStyle(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: session.current
                         ? AppColors.ocean900
                         : AppColors.ocean950,
@@ -639,7 +639,7 @@ class _MfaSetupDialogState extends State<_MfaSetupDialog> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       title: Text(
         codes == null ? 'Ativar MFA' : 'Códigos de recuperação',
-        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
       ),
       content: SingleChildScrollView(
         child: Column(
@@ -663,7 +663,7 @@ class _MfaSetupDialogState extends State<_MfaSetupDialog> {
                   widget.setup.secret,
                   style: const TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     letterSpacing: 1.2,
                     fontFamily: 'monospace',
                   ),
@@ -693,7 +693,7 @@ class _MfaSetupDialogState extends State<_MfaSetupDialog> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 22,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   letterSpacing: 6,
                 ),
                 decoration: const InputDecoration(
@@ -719,7 +719,7 @@ class _MfaSetupDialogState extends State<_MfaSetupDialog> {
                   style: const TextStyle(
                     fontSize: 13,
                     height: 1.6,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     fontFamily: 'monospace',
                   ),
                 ),
@@ -791,7 +791,7 @@ class _MfaCredentialsDialogState extends State<_MfaCredentialsDialog> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       title: Text(
         widget.title,
-        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -930,7 +930,7 @@ class ChangePasswordSheetState extends State<ChangePasswordSheet> {
               'Alterar senha',
               style: TextStyle(
                 fontSize: 20,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: AppColors.ocean950,
               ),
             ),

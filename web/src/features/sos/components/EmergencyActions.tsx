@@ -17,7 +17,7 @@ export function SosCta({ className = '' }: { className?: string }) {
   return (
     <Link
       to="/sos"
-      className={`inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl bg-coral-600 px-6 py-4 text-lg font-black text-white shadow-lg shadow-coral-600/20 transition hover:bg-coral-500 ${className}`}
+      className={`inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl bg-coral-600 px-6 py-4 text-lg font-semibold text-white shadow-lg shadow-coral-600/20 transition hover:bg-coral-500 ${className}`}
     >
       <Siren aria-hidden="true" className="size-6" />
       Abrir SOS

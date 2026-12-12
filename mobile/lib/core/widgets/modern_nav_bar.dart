@@ -100,10 +100,9 @@ class _NavButton extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   color: selected ? Colors.white : AppColors.ocean600,
-                  letterSpacing: -0.1,
                 ),
               ),
             ],

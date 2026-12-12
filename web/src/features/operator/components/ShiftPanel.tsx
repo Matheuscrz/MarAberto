@@ -275,7 +275,7 @@ export function ShiftPanel({ onArmAlerts }: ShiftPanelProps) {
           <div>
             <h2
               id="shift-title"
-              className="text-sm font-black text-ocean-950"
+              className="text-sm font-semibold text-ocean-950"
             >
               {shift ? "Você está de plantão" : "Você não está de plantão"}
             </h2>
@@ -288,7 +288,7 @@ export function ShiftPanel({ onArmAlerts }: ShiftPanelProps) {
         </div>
 
         <span
-          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${
+          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
             shift
               ? "border-emerald-400 bg-white text-emerald-800"
               : "border-amber-400 bg-white text-amber-800"
@@ -360,7 +360,7 @@ export function ShiftPanel({ onArmAlerts }: ShiftPanelProps) {
       ) : formOpen ? (
         <form onSubmit={handleSubmit} className="mt-4 grid gap-3">
           <fieldset>
-            <legend className="text-[11px] font-bold uppercase tracking-wider text-ocean-600">
+            <legend className="text-[11px] font-bold text-ocean-600">
               Onde você vai trabalhar
             </legend>
             <div className="mt-1.5 flex flex-wrap gap-2">
@@ -543,7 +543,7 @@ export function ShiftPanel({ onArmAlerts }: ShiftPanelProps) {
 
           <div className="rounded-xl border border-ocean-200 bg-white p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-ocean-600">
+              <p className="text-[11px] font-bold text-ocean-600">
                 Sua localização agora
               </p>
               <button

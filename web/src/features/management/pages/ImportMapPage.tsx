@@ -133,7 +133,7 @@ export function ImportMapPage() {
 
       <div className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
         <Card>
-          <h2 className="flex items-center gap-2 text-sm font-black text-ocean-950">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-ocean-950">
             <Upload aria-hidden="true" className="size-4 text-ocean-600" />
             Arquivo e UF
           </h2>
@@ -168,7 +168,7 @@ export function ImportMapPage() {
                   setStateCode(event.target.value.toUpperCase());
                   resetReport();
                 }}
-                className="mt-1 h-10 w-24 rounded-xl border border-ocean-200 bg-white px-3 text-sm font-bold tracking-widest text-ocean-950 uppercase focus:border-ocean-600 focus:outline-none"
+                className="mt-1 h-10 w-24 rounded-xl border border-ocean-200 bg-white px-3 text-sm font-bold tracking-widest text-ocean-950 focus:border-ocean-600 focus:outline-none"
               />
             </div>
 
@@ -248,7 +248,7 @@ export function ImportMapPage() {
         </Card>
 
         <Card>
-          <h2 className="flex items-center gap-2 text-sm font-black text-ocean-950">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-ocean-950">
             <MapPinned aria-hidden="true" className="size-4 text-ocean-600" />
             Resultado
           </h2>
@@ -387,7 +387,7 @@ function ReportView({
       ) : null}
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-black text-ocean-950">
+        <h3 className="text-xs font-semibold text-ocean-950">
           Feições do arquivo
         </h3>
         <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-ocean-700">
@@ -440,7 +440,7 @@ function ReportView({
                 >
                   <td className="px-2.5 py-2">
                     <span
-                      className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${ACTION_STYLE[change.action]}`}
+                      className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold ${ACTION_STYLE[change.action]}`}
                     >
                       {ACTION_LABEL[change.action]}
                     </span>
@@ -532,10 +532,10 @@ function Summary({ label, value, tone }: SummaryProps) {
   }[tone];
   return (
     <div className={`rounded-xl border px-2.5 py-2 ${toneStyle}`}>
-      <dt className="text-[10px] font-bold uppercase tracking-wide opacity-80">
+      <dt className="text-[11px] font-bold opacity-80">
         {label}
       </dt>
-      <dd className="text-lg font-black leading-tight">{value}</dd>
+      <dd className="text-lg font-semibold leading-tight">{value}</dd>
     </div>
   );
 }

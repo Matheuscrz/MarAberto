@@ -397,7 +397,7 @@ class _OpenCallCard extends StatelessWidget {
                       'Chamado aguardando',
                       style: TextStyle(
                         fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppColors.ocean950,
                       ),
                     ),
@@ -682,7 +682,7 @@ class _AssignedCallCardState extends State<_AssignedCallCard> {
                         _error!,
                         style: const TextStyle(
                           fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: AppColors.coral700,
                         ),
                       ),
@@ -788,8 +788,7 @@ class SosAlarmDialog extends StatelessWidget {
                         'SOS',
                         style: TextStyle(
                           fontSize: 40,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.5,
+                          fontWeight: FontWeight.w600,
                           color: Colors.white,
                         ),
                       ),
@@ -798,12 +797,11 @@ class SosAlarmDialog extends StatelessWidget {
                 ),
                 const SizedBox(height: 22),
                 const Text(
-                  'CHAMADO DE EMERGÊNCIA',
+                  'Chamado de emergência',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 2.2,
+                    fontWeight: FontWeight.w600,
                     color: Colors.white70,
                   ),
                 ),
@@ -814,7 +812,7 @@ class SosAlarmDialog extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 24,
                     height: 1.15,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     color: Colors.white,
                   ),
                 ),
@@ -825,7 +823,7 @@ class SosAlarmDialog extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 17,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: Colors.white,
                     ),
                   ),
@@ -852,7 +850,7 @@ class SosAlarmDialog extends StatelessWidget {
                       'Assumir chamado agora',
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -865,7 +863,7 @@ class SosAlarmDialog extends StatelessWidget {
                   ),
                   child: const Text(
                     'Silenciar alarme',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                    style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -926,7 +924,7 @@ class _SosKpiCard extends StatelessWidget {
                   value,
                   style: TextStyle(
                     fontSize: 20,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     color: highlight ? accentColor : AppColors.ocean950,
                     height: 1.05,
                   ),

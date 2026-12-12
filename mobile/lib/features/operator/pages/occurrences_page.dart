@@ -312,17 +312,16 @@ class _Counter extends StatelessWidget {
             value,
             style: TextStyle(
               fontSize: 20,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: color,
-              letterSpacing: -0.5,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
             style: const TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
               color: AppColors.ocean600,
             ),
           ),
@@ -366,7 +365,7 @@ class _TabButton extends StatelessWidget {
               '$label · $count',
               style: TextStyle(
                 fontSize: 12.5,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: selected ? Colors.white : AppColors.ocean800,
               ),
             ),
@@ -425,7 +424,7 @@ class _OccurrenceCard extends StatelessWidget {
                           '#${occurrence.number} · ${occurrence.nature.label}',
                           style: const TextStyle(
                             fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: AppColors.ocean950,
                           ),
                         ),

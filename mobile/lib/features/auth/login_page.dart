@@ -191,9 +191,8 @@ class _LoginPageState extends State<LoginPage> {
                         'MarAberto',
                         style: TextStyle(
                           fontSize: 20,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: AppColors.ocean950,
-                          letterSpacing: -0.4,
                         ),
                       ),
                     ],
@@ -203,9 +202,8 @@ class _LoginPageState extends State<LoginPage> {
                     mfa ? 'Verificação em duas etapas' : 'Entrar na operação',
                     style: const TextStyle(
                       fontSize: 28,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: AppColors.ocean950,
-                      letterSpacing: -0.6,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -311,7 +309,7 @@ class _LoginPageState extends State<LoginPage> {
                                 'Entrar',
                                 style: TextStyle(
                                   fontSize: 16,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                       ),
@@ -324,7 +322,7 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       child: const Text(
                         'Esqueci minha senha',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+                        style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
                   ] else ...[
@@ -335,7 +333,7 @@ class _LoginPageState extends State<LoginPage> {
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 24,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         letterSpacing: 8,
                       ),
                       decoration: const InputDecoration(
@@ -384,7 +382,7 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       child: const Text(
                         'Perdi o autenticador · recuperar por e-mail',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+                        style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
                   ],
@@ -452,7 +450,7 @@ class _AuthenticatedView extends StatelessWidget {
                     session.initials,
                     style: const TextStyle(
                       fontSize: 22,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: Colors.white,
                     ),
                   ),
@@ -462,7 +460,7 @@ class _AuthenticatedView extends StatelessWidget {
                   session.displayName,
                   style: const TextStyle(
                     fontSize: 20,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: AppColors.ocean950,
                   ),
                 ),
@@ -480,7 +478,7 @@ class _AuthenticatedView extends StatelessWidget {
                     '${session.roleLabel} · @${session.username}',
                     style: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       color: AppColors.ocean700,
                     ),
                   ),
@@ -503,7 +501,7 @@ class _AuthenticatedView extends StatelessWidget {
               icon: const Icon(Icons.logout_rounded),
               label: const Text(
                 'Sair da conta',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
               ),
             ),
           ),
@@ -544,7 +542,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       title: const Text(
         'Recuperar senha',
-        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
