@@ -89,11 +89,13 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
   List<BeachFlagSignal> _filterBeachFlags(List<BeachFlagSignal> source) {
     final nameLower = widget.summary.name.toLowerCase();
     return source
-        .where((f) =>
-            !f.isExpired &&
-            (f.beachId == widget.summary.id ||
-                (f.beachId.isEmpty &&
-                    f.beachName.toLowerCase() == nameLower)))
+        .where(
+          (f) =>
+              !f.isExpired &&
+              (f.beachId == widget.summary.id ||
+                  (f.beachId.isEmpty &&
+                      f.beachName.toLowerCase() == nameLower)),
+        )
         .toList();
   }
 
@@ -128,9 +130,9 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
     final nameLower = widget.summary.name.toLowerCase();
 
     final beachStations = widget.stations
-        .where((s) =>
-            s.beachName != null &&
-            s.beachName!.toLowerCase() == nameLower)
+        .where(
+          (s) => s.beachName != null && s.beachName!.toLowerCase() == nameLower,
+        )
         .toList();
 
     final nearbyZones = widget.riskZones.where((z) {
@@ -276,7 +278,8 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                       Icon(
                                         active
                                             ? Icons.check_circle_rounded
-                                            : Icons.pause_circle_outline_rounded,
+                                            : Icons
+                                                  .pause_circle_outline_rounded,
                                         size: 14,
                                         color: active
                                             ? const Color(0xFF16A34A)
@@ -332,7 +335,8 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                       const SizedBox(height: 8),
                       if (_beachFlags.isEmpty)
                         const _EmptySectionBox(
-                          text: 'Nenhuma bandeira vigente registrada nesta área.',
+                          text:
+                              'Nenhuma bandeira vigente registrada nesta área.',
                         )
                       else
                         ..._beachFlags.map(
@@ -384,8 +388,9 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                       if (f.notes != null &&
                                           f.notes!.trim().isNotEmpty)
                                         Padding(
-                                          padding:
-                                              const EdgeInsets.only(top: 3),
+                                          padding: const EdgeInsets.only(
+                                            top: 3,
+                                          ),
                                           child: Text(
                                             f.notes!,
                                             style: const TextStyle(
@@ -405,9 +410,7 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                       // Risk zones
                       if (nearbyZones.isNotEmpty) ...[
                         const SizedBox(height: 14),
-                        _SectionLabel(
-                          'ÁREAS DE RISCO (${nearbyZones.length})',
-                        ),
+                        _SectionLabel('ÁREAS DE RISCO (${nearbyZones.length})'),
                         const SizedBox(height: 8),
                         ...nearbyZones.map(
                           (z) => Container(
@@ -443,8 +446,9 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                       if (z.description != null &&
                                           z.description!.isNotEmpty)
                                         Padding(
-                                          padding:
-                                              const EdgeInsets.only(top: 2),
+                                          padding: const EdgeInsets.only(
+                                            top: 2,
+                                          ),
                                           child: Text(
                                             z.description!,
                                             style: const TextStyle(
@@ -465,7 +469,9 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                       // Unmapped alerts nearby
                       if (nearbyAlerts.isNotEmpty) ...[
                         const SizedBox(height: 14),
-                        _SectionLabel('ALERTAS PRÓXIMOS (${nearbyAlerts.length})'),
+                        _SectionLabel(
+                          'ALERTAS PRÓXIMOS (${nearbyAlerts.length})',
+                        ),
                         const SizedBox(height: 8),
                         ...nearbyAlerts.map(
                           (a) => Container(
@@ -578,8 +584,10 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                               borderRadius: BorderRadius.circular(14),
                               onTap: () {
                                 setState(() => _selectedSectorId = s.id);
-                                widget.onSelectSector
-                                    ?.call(s.id, geomSector?.center);
+                                widget.onSelectSector?.call(
+                                  s.id,
+                                  geomSector?.center,
+                                );
                               },
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
@@ -649,10 +657,9 @@ class _SectionLabel extends StatelessWidget {
     return Text(
       text,
       style: const TextStyle(
-        fontSize: 11,
+        fontSize: 13,
         fontWeight: FontWeight.w600,
-        letterSpacing: 0.8,
-        color: AppColors.ocean600,
+        color: AppColors.ocean900,
       ),
     );
   }

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.CancellationSignal
 import android.provider.MediaStore
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -18,6 +19,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.security.KeyStore
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -27,6 +29,7 @@ class MainActivity : FlutterActivity() {
 
     private val alarmChannelName = "org.maraberto.app/sos_alarm"
     private val sessionChannelName = "org.maraberto.app/session_storage"
+    private val biometricChannelName = "org.maraberto.app/biometric_access"
     private val shiftLeaseChannelName = "org.maraberto.app/shift_lease"
     private val windowSecurityChannelName = "org.maraberto.app/window_security"
     private val mediaPickerChannelName = "org.maraberto.app/media_picker"
@@ -40,6 +43,7 @@ class MainActivity : FlutterActivity() {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         registerAlarmChannel(messenger)
         registerSessionChannel(messenger)
+        registerBiometricChannel(messenger)
         registerShiftLeaseChannel(messenger)
         registerWindowSecurityChannel(messenger)
         registerMediaPickerChannel(messenger)
@@ -93,6 +97,90 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun registerBiometricChannel(messenger: BinaryMessenger) {
+        MethodChannel(messenger, biometricChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "isAvailable" -> result.success(
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P,
+                    )
+                    "isEnabled" -> result.success(
+                        getSharedPreferences(BIOMETRIC_PREFS, Context.MODE_PRIVATE)
+                            .getBoolean(BIOMETRIC_ENABLED, false),
+                    )
+                    "setEnabled" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        getSharedPreferences(BIOMETRIC_PREFS, Context.MODE_PRIVATE)
+                            .edit()
+                            .putBoolean(BIOMETRIC_ENABLED, enabled)
+                            .apply()
+                        result.success(true)
+                    }
+                    "authenticate" -> authenticateBiometric(
+                        call.argument<String>("reason").orEmpty(),
+                        result,
+                    )
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun authenticateBiometric(reason: String, result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            result.error(
+                "UNSUPPORTED",
+                "O desbloqueio biométrico exige Android 9 ou superior.",
+                null,
+            )
+            return
+        }
+
+        val completed = AtomicBoolean(false)
+        fun finish(success: Boolean) {
+            if (completed.compareAndSet(false, true)) result.success(success)
+        }
+        fun fail(message: String) {
+            if (completed.compareAndSet(false, true)) {
+                result.error("BIOMETRIC_ERROR", message, null)
+            }
+        }
+
+        try {
+            val executor = mainExecutor
+            val prompt = android.hardware.biometrics.BiometricPrompt.Builder(this)
+                .setTitle("MarAberto")
+                .setSubtitle(reason)
+                .setNegativeButton("Cancelar", executor) { _, _ -> finish(false) }
+                .build()
+            prompt.authenticate(
+                CancellationSignal(),
+                executor,
+                object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(
+                        authenticationResult: android.hardware.biometrics.BiometricPrompt.AuthenticationResult,
+                    ) {
+                        finish(true)
+                    }
+
+                    override fun onAuthenticationError(
+                        errorCode: Int,
+                        errString: CharSequence,
+                    ) {
+                        if (errorCode == android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED ||
+                            errorCode == android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_CANCELED
+                        ) {
+                            finish(false)
+                        } else {
+                            fail(errString.toString())
+                        }
+                    }
+                },
+            )
+        } catch (error: Exception) {
+            fail(error.message ?: "Não foi possível iniciar a biometria.")
+        }
     }
 
     private fun registerShiftLeaseChannel(messenger: BinaryMessenger) {
@@ -278,6 +366,8 @@ class MainActivity : FlutterActivity() {
     }
 
     private companion object {
+        const val BIOMETRIC_PREFS = "maraberto_biometric_access"
+        const val BIOMETRIC_ENABLED = "enabled"
         const val REQUEST_NOTIFICATIONS = 1001
         const val REQUEST_PICK_IMAGE = 1002
         const val REQUEST_CAPTURE_PHOTO = 1003

@@ -317,11 +317,16 @@ O aplicativo nativo em Flutter (`mobile/`) atende o público banhista (mapa, pra
 cd mobile
 flutter pub get
 
-# Emulador Android (padrão http://10.0.2.2:8080)
+# Emulador Android (padrão http://10.0.2.2:8080; fallback exclusivo do emulador)
 flutter run
 
-# Apontando para um servidor específico (em release exige https://)
-flutter run --dart-define=API_BASE_URL=https://sua-instancia.gov.br
+# Celular físico via Cloudflare Tunnel (use a URL HTTPS ativa do tunnel)
+export API_BASE_URL=https://<url-ativa-do-tunnel>
+flutter run --dart-define="API_BASE_URL=$API_BASE_URL"
+flutter build apk --debug --target-platform android-arm64 --dart-define="API_BASE_URL=$API_BASE_URL"
+
+# Release também exige uma URL HTTPS absoluta
+flutter build appbundle --release --dart-define="API_BASE_URL=$API_BASE_URL"
 ```
 
 - **Firebase / FCM:** o arquivo `mobile/android/app/google-services.json` **não é versionado** (ignorado em `mobile/.gitignore`). Sem ele, o app sobe normalmente usando polling como fallback.

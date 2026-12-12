@@ -6,6 +6,7 @@ import 'package:mobile/core/format.dart';
 import 'package:mobile/core/location/location_service.dart';
 import 'package:mobile/core/models/operator_models.dart';
 import 'package:mobile/core/services/operator_api.dart';
+import 'package:mobile/core/offline/offline_sync_service.dart';
 import 'package:mobile/features/operator/manual_occurrence_sheet.dart';
 import 'package:mobile/features/operator/occurrence_sheet.dart';
 import 'package:mobile/features/operator/widgets/operator_widgets.dart';
@@ -43,6 +44,7 @@ class _OccurrencesPageState extends State<OccurrencesPage>
   String? _error;
   Timer? _poll;
   int _tabIndex = 0;
+  final OfflineSyncService _offlineSync = OfflineSyncService();
 
   @override
   void initState() {
@@ -55,6 +57,7 @@ class _OccurrencesPageState extends State<OccurrencesPage>
 
   @override
   void dispose() {
+    _offlineSync.dispose();
     _poll?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -167,6 +170,7 @@ class _OccurrencesPageState extends State<OccurrencesPage>
             api: widget.api,
             locationService: widget.locationService,
             beaches: _beaches,
+            syncService: _offlineSync,
             onCreated: () => _load(quiet: true),
           ),
           style: FilledButton.styleFrom(
@@ -192,32 +196,69 @@ class _OccurrencesPageState extends State<OccurrencesPage>
                     ),
                     const SizedBox(height: 10),
                   ],
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _Counter(
-                          label: 'No turno',
-                          value: '${_items.length}',
-                          color: AppColors.ocean800,
+                  Panel(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Em atendimento',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.inkMuted,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${active.length}',
+                                style: TextStyle(
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.1,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                  color: active.isNotEmpty
+                                      ? AppColors.coral600
+                                      : AppColors.ocean950,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _Counter(
-                          label: 'Em atendimento',
-                          value: '${active.length}',
-                          color: const Color(0xFFB91C1C),
+                        Container(
+                          width: 1,
+                          height: 36,
+                          color: AppColors.hairline,
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _Counter(
-                          label: 'CIOSP pendente',
-                          value: '$ciospPending',
-                          color: const Color(0xFFB45309),
+                        const SizedBox(width: 16),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            _MiniStat(
+                              label: 'No turno',
+                              value: '${_items.length}',
+                              color: AppColors.ocean950,
+                            ),
+                            const SizedBox(height: 6),
+                            _MiniStat(
+                              label: 'CIOSP pendente',
+                              value: '$ciospPending',
+                              color: ciospPending > 0
+                                  ? const Color(0xFFB45309)
+                                  : AppColors.inkMuted,
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 14),
                   Row(
@@ -285,8 +326,8 @@ class _OccurrencesPageState extends State<OccurrencesPage>
   }
 }
 
-class _Counter extends StatelessWidget {
-  const _Counter({
+class _MiniStat extends StatelessWidget {
+  const _MiniStat({
     required this.label,
     required this.value,
     required this.color,
@@ -298,35 +339,27 @@ class _Counter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.ocean100),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: color,
-            ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            color: AppColors.inkMuted,
           ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: AppColors.ocean600,
-            ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            color: color,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -347,26 +380,28 @@ class _TabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? AppColors.ocean950 : Colors.white,
-      borderRadius: BorderRadius.circular(14),
+      color: selected ? AppColors.ocean50 : Colors.white,
+      borderRadius: BorderRadius.circular(10),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 11),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: selected ? AppColors.ocean950 : AppColors.ocean100,
+              color: selected ? AppColors.ocean300 : AppColors.ocean100,
             ),
           ),
-          child: Center(
-            child: Text(
-              '$label · $count',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: selected ? Colors.white : AppColors.ocean800,
+          child: SizedBox(
+            height: 48,
+            child: Center(
+              child: Text(
+                '$label · $count',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.ocean950,
+                ),
               ),
             ),
           ),
@@ -386,16 +421,15 @@ class _OccurrenceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppColors.ocean100),
-            boxShadow: AppColors.softShadow,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -433,7 +467,7 @@ class _OccurrenceCard extends StatelessWidget {
                           '${formatDateTime(occurrence.occurredAt)} · '
                           '${occurrence.origin.label}',
                           style: const TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12,
                             color: AppColors.ocean700,
                           ),
                         ),

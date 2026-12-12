@@ -18,6 +18,63 @@ abstract class SessionStorage {
   Future<void> clear();
 }
 
+/// Optional biometric unlock for the session saved on this device.
+abstract class BiometricAccess {
+  Future<bool> isAvailable();
+  Future<bool> isEnabled();
+  Future<void> setEnabled(bool enabled);
+  Future<bool> authenticate({required String reason});
+}
+
+class NativeBiometricAccess implements BiometricAccess {
+  const NativeBiometricAccess();
+
+  static const MethodChannel _channel = MethodChannel(
+    'org.maraberto.app/biometric_access',
+  );
+
+  @override
+  Future<bool> isAvailable() async {
+    try {
+      return await _channel.invokeMethod<bool>('isAvailable') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> isEnabled() async {
+    try {
+      return await _channel.invokeMethod<bool>('isEnabled') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> setEnabled(bool enabled) async {
+    await _channel.invokeMethod<void>('setEnabled', {'enabled': enabled});
+  }
+
+  @override
+  Future<bool> authenticate({required String reason}) async {
+    try {
+      return await _channel.invokeMethod<bool>('authenticate', {
+            'reason': reason,
+          }) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+}
+
 /// Extrai a data de expiração (`exp`) de um JWT sem validar assinatura.
 DateTime? parseJwtExpiry(String token) {
   final parts = token.split('.');
@@ -56,8 +113,9 @@ bool isJwtActive(
 class NativeSessionStorage implements SessionStorage {
   const NativeSessionStorage();
 
-  static const MethodChannel _channel =
-      MethodChannel('org.maraberto.app/session_storage');
+  static const MethodChannel _channel = MethodChannel(
+    'org.maraberto.app/session_storage',
+  );
 
   @override
   Future<StoredSession?> read() async {

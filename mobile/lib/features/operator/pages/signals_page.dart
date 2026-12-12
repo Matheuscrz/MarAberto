@@ -126,8 +126,7 @@ class _SignalsPageState extends State<SignalsPage> {
         _error = switch (result.status) {
           LocationAccessStatus.serviceDisabled =>
             'Ative o GPS do aparelho para usar a sua localização.',
-          LocationAccessStatus.deniedForever =>
-            'A localização está bloqueada. Libere o acesso nas configurações do aplicativo.',
+          LocationAccessStatus.deniedForever => 'A localização está bloqueada. Libere o acesso nas configurações do aplicativo.',
           LocationAccessStatus.denied =>
             'Sem permissão de localização. Use o modo praia e setor.',
           LocationAccessStatus.granted => _error,
@@ -148,8 +147,9 @@ class _SignalsPageState extends State<SignalsPage> {
       return;
     }
     if (_mode == _SignalMode.location && _position == null) {
-      setState(() => _error =
-          'Leia a localização atual antes de lançar a bandeira.');
+      setState(
+        () => _error = 'Leia a localização atual antes de lançar a bandeira.',
+      );
       return;
     }
     setState(() {
@@ -171,8 +171,9 @@ class _SignalsPageState extends State<SignalsPage> {
         validityHours: _validityHours,
         latitude: _mode == _SignalMode.location ? _position?.latitude : null,
         longitude: _mode == _SignalMode.location ? _position?.longitude : null,
-        accuracyMeters:
-            _mode == _SignalMode.location ? _position?.accuracyMeters : null,
+        accuracyMeters: _mode == _SignalMode.location
+            ? _position?.accuracyMeters
+            : null,
         mediaIds: mediaIds,
       );
       if (!mounted) return;
@@ -187,7 +188,8 @@ class _SignalsPageState extends State<SignalsPage> {
         setState(() {
           _busy = false;
           _photos.clear();
-          _feedback = 'Sinalização publicada. O mapa público já mostra a bandeira.';
+          _feedback =
+              'Sinalização publicada. O mapa público já mostra a bandeira.';
         });
         if (_mode == _SignalMode.beach) await _loadBeachData();
       }
@@ -246,8 +248,7 @@ class _SignalsPageState extends State<SignalsPage> {
   Widget build(BuildContext context) {
     return OperatorPageScaffold(
       title: 'Sinalização',
-      subtitle:
-          'Lance a bandeira da praia ou do seu ponto atual. Lançar de novo no mesmo escopo encerra a anterior.',
+      subtitle: 'Lance a bandeira da praia ou do seu ponto atual. Lançar de novo no mesmo escopo encerra a anterior.',
       initials: widget.initials,
       onOpenProfile: widget.onOpenProfile,
       onOpenPublicMap: widget.onOpenPublicMap,
@@ -280,10 +281,10 @@ class _SignalsPageState extends State<SignalsPage> {
                       child: EmptyState(
                         icon: Icons.wifi_off_rounded,
                         title: 'Nenhuma área de banho próxima',
-                        message:
-                            'Não encontrei praias mapeadas em 30 km. Você ainda pode lançar pela sua localização atual.',
+                        message: 'Não encontrei praias mapeadas em 30 km. Você ainda pode lançar pela sua localização atual.',
                         action: OutlinedButton(
-                          onPressed: () => setState(() => _mode = _SignalMode.location),
+                          onPressed: () =>
+                              setState(() => _mode = _SignalMode.location),
                           child: const Text('Usar minha localização'),
                         ),
                       ),
@@ -298,12 +299,18 @@ class _SignalsPageState extends State<SignalsPage> {
                   if (_beachId == null)
                     const Text(
                       'Escolha uma praia para ver o histórico.',
-                      style: TextStyle(fontSize: 12.5, color: AppColors.ocean600),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.ocean600,
+                      ),
                     )
                   else if (_history.isEmpty)
                     const Text(
                       'Nenhuma sinalização registrada nesta praia.',
-                      style: TextStyle(fontSize: 12.5, color: AppColors.ocean600),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.ocean600,
+                      ),
                     )
                   else
                     for (final signal in _history) ...[
@@ -382,11 +389,17 @@ class _SignalsPageState extends State<SignalsPage> {
                 initialValue: _sectorId,
                 isExpanded: true,
                 items: [
-                  const DropdownMenuItem(value: null, child: Text('Praia inteira')),
+                  const DropdownMenuItem(
+                    value: null,
+                    child: Text('Praia inteira'),
+                  ),
                   ...sectors.map(
                     (sector) => DropdownMenuItem(
                       value: sector.id,
-                      child: Text(sector.label, overflow: TextOverflow.ellipsis),
+                      child: Text(
+                        sector.label,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                 ],
@@ -403,16 +416,19 @@ class _SignalsPageState extends State<SignalsPage> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.place_rounded,
-                      size: 18, color: AppColors.ocean700),
+                  const Icon(
+                    Icons.place_rounded,
+                    size: 18,
+                    color: AppColors.ocean700,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _position == null
                           ? 'Leia a localização atual do aparelho'
                           : '${formatCoordinate(_position!.latitude)}, '
-                              '${formatCoordinate(_position!.longitude)}'
-                              ' · ${formatAccuracy(_position!.accuracyMeters)}',
+                                '${formatCoordinate(_position!.longitude)}'
+                                ' · ${formatAccuracy(_position!.accuracyMeters)}',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -464,9 +480,11 @@ class _SignalsPageState extends State<SignalsPage> {
               children: [6.0, 12.0, 24.0]
                   .map(
                     (hours) => ChoiceChip(
-                      label: Text(hours == 24
-                          ? '24 horas'
-                          : '${hours.toStringAsFixed(0)} horas'),
+                      label: Text(
+                        hours == 24
+                            ? '24 horas'
+                            : '${hours.toStringAsFixed(0)} horas',
+                      ),
                       selected: _validityHours == hours,
                       onSelected: (_) => setState(() => _validityHours = hours),
                     ),
@@ -524,36 +542,38 @@ class _ModeChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? AppColors.ocean950 : Colors.white,
+      color: selected ? AppColors.ocean50 : Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         side: BorderSide(
-          color: selected ? AppColors.ocean950 : AppColors.ocean200,
+          color: selected ? AppColors.ocean300 : AppColors.ocean100,
         ),
       ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon,
-                  size: 16, color: selected ? Colors.white : AppColors.ocean700),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? Colors.white : AppColors.ocean950,
+        borderRadius: BorderRadius.circular(10),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 16, color: AppColors.ocean700),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ocean950,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -576,7 +596,8 @@ class _FlagChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: selected ? flag.color : Colors.white,
-      shape: StadiumBorder(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
         side: BorderSide(
           color: selected ? flag.color : flag.color.withValues(alpha: 0.45),
           width: selected ? 1.5 : 1,
@@ -584,31 +605,34 @@ class _FlagChip extends StatelessWidget {
       ),
       child: InkWell(
         onTap: onTap,
-        customBorder: const StadiumBorder(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: flag.color,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 1.5),
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: flag.color,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 7),
-              Text(
-                flag.shortLabel,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: selected ? Colors.white : AppColors.ocean950,
+                const SizedBox(width: 7),
+                Text(
+                  flag.shortLabel,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? Colors.white : AppColors.ocean950,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -632,8 +656,8 @@ class _SignalCard extends StatelessWidget {
     final state = signal.closedAt != null
         ? ('Encerrada', const Color(0xFF64748B))
         : signal.isExpired
-            ? ('Desatualizada', const Color(0xFFB45309))
-            : ('Vigente', const Color(0xFF047857));
+        ? ('Desatualizada', const Color(0xFFB45309))
+        : ('Vigente', const Color(0xFF047857));
     return Panel(
       borderColor: signal.flag.color.withValues(alpha: 0.35),
       child: Column(
@@ -648,8 +672,11 @@ class _SignalCard extends StatelessWidget {
                   color: signal.flag.color,
                   borderRadius: BorderRadius.circular(11),
                 ),
-                child: const Icon(Icons.flag_rounded,
-                    color: Colors.white, size: 18),
+                child: const Icon(
+                  Icons.flag_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -671,7 +698,7 @@ class _SignalCard extends StatelessWidget {
                         formatDateTime(signal.postedAt),
                       ].join(' · '),
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         color: AppColors.ocean700,
                       ),
                     ),

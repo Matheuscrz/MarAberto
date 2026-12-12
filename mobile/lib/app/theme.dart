@@ -17,7 +17,14 @@ class AppColors {
   static const Color ocean900 = Color(0xFF1C3F50);
   static const Color ocean950 = Color(0xFF0D2836);
 
-  // Sand (warm page backgrounds)
+  // Neutral coastal canvas & hairlines (2026 unslop surface ramp)
+  static const Color surfaceCanvas = Color(0xFFF6F8F9);
+  static const Color surfaceMuted = Color(0xFFEFF3F5);
+  static const Color inkMuted = Color(0xFF5A717E);
+  static final Color hairline = ocean950.withValues(alpha: 0.08);
+  static final Color hairlineStrong = ocean950.withValues(alpha: 0.14);
+
+  // Sand (warm page backgrounds — kept for backward compatibility)
   static const Color sand50 = Color(0xFFFDF9F1);
   static const Color sand100 = Color(0xFFF9F0DD);
   static const Color sand200 = Color(0xFFF2DFBA);
@@ -92,17 +99,18 @@ ThemeData buildMarAbertoTheme() {
     useMaterial3: true,
     colorScheme: scheme,
     fontFamily: 'IBMPlexSans',
-    scaffoldBackgroundColor: AppColors.sand50,
+    scaffoldBackgroundColor: AppColors.surfaceCanvas,
     appBarTheme: const AppBarTheme(
-      backgroundColor: AppColors.sand50,
+      backgroundColor: AppColors.surfaceCanvas,
       foregroundColor: AppColors.ocean950,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
       titleTextStyle: TextStyle(
         fontFamily: 'IBMPlexSans',
-        fontSize: 24,
+        fontSize: 22,
         fontWeight: FontWeight.w600,
+        letterSpacing: -0.3,
         color: AppColors.ocean950,
       ),
     ),
@@ -112,32 +120,32 @@ ThemeData buildMarAbertoTheme() {
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: AppColors.ocean100.withValues(alpha: 0.8)),
+        side: BorderSide(color: AppColors.hairline),
       ),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      hintStyle: const TextStyle(color: AppColors.ocean500, fontSize: 14),
-      labelStyle: const TextStyle(color: AppColors.ocean700, fontSize: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      hintStyle: const TextStyle(color: AppColors.inkMuted, fontSize: 14),
+      labelStyle: const TextStyle(color: AppColors.ocean800, fontSize: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.ocean100),
+        borderSide: BorderSide(color: AppColors.hairlineStrong),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.ocean100),
+        borderSide: BorderSide(color: AppColors.hairlineStrong),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.ocean600, width: 1.5),
+        borderSide: const BorderSide(color: AppColors.ocean700, width: 1.5),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -145,16 +153,18 @@ ThemeData buildMarAbertoTheme() {
         backgroundColor: AppColors.ocean950,
         foregroundColor: Colors.white,
         elevation: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.ocean900,
-        side: const BorderSide(color: AppColors.ocean200),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        foregroundColor: AppColors.ocean950,
+        side: BorderSide(color: AppColors.hairlineStrong),
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
       ),

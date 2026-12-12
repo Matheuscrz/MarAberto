@@ -3,7 +3,7 @@ import 'package:mobile/app/theme.dart';
 import 'package:mobile/core/models/public_models.dart';
 import 'package:mobile/features/map/map_controller.dart';
 
-/// Lists bathing areas within 30 km in a modern Nubank/Mercado Pago card layout.
+/// Lists bathing areas within 30 km and opens the selected area on the map.
 class BeachesPage extends StatefulWidget {
   const BeachesPage({
     super.key,
@@ -62,21 +62,15 @@ class _BeachesPageState extends State<BeachesPage> {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(18),
-                          boxShadow: AppColors.softShadow,
-                        ),
-                        child: TextField(
-                          decoration: const InputDecoration(
-                            prefixIcon: Icon(
-                              Icons.search_rounded,
-                              color: AppColors.ocean600,
-                            ),
-                            hintText: 'Buscar praia, rio ou município...',
+                      TextField(
+                        decoration: const InputDecoration(
+                          prefixIcon: Icon(
+                            Icons.search_rounded,
+                            color: AppColors.ocean600,
                           ),
-                          onChanged: (value) => setState(() => _query = value),
+                          hintText: 'Buscar praia, rio ou município',
                         ),
+                        onChanged: (value) => setState(() => _query = value),
                       ),
                     ],
                   ),
@@ -87,11 +81,11 @@ class _BeachesPageState extends State<BeachesPage> {
                           child: Padding(
                             padding: const EdgeInsets.all(20),
                             child: Container(
-                              padding: const EdgeInsets.all(24),
+                              padding: const EdgeInsets.all(20),
                               decoration: BoxDecoration(
                                 color: Colors.white,
-                                borderRadius: BorderRadius.circular(24),
-                                boxShadow: AppColors.softShadow,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: AppColors.ocean100),
                               ),
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
@@ -146,36 +140,35 @@ class _BeachesPageState extends State<BeachesPage> {
                           ),
                         )
                       : beaches.isEmpty
-                          ? const Center(
-                              child: Padding(
-                                padding: EdgeInsets.all(24),
-                                child: Text(
-                                  'Nenhuma área de banho encontrada neste raio.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: AppColors.ocean700,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            )
-                          : RefreshIndicator(
-                              onRefresh: () => widget.mapController.refresh(),
-                              child: ListView.separated(
-                                padding:
-                                    const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                                itemCount: beaches.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(height: 12),
-                                itemBuilder: (context, index) {
-                                  final b = beaches[index];
-                                  return _BeachCard(
-                                    beach: b,
-                                    onTap: () => widget.onOpenOnMap(b),
-                                  );
-                                },
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Text(
+                              'Nenhuma área de banho encontrada neste raio.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: AppColors.ocean700,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
+                          ),
+                        )
+                      : RefreshIndicator(
+                          onRefresh: () => widget.mapController.refresh(),
+                          child: ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                            itemCount: beaches.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (context, index) {
+                              final b = beaches[index];
+                              return _BeachCard(
+                                beach: b,
+                                onTap: () => widget.onOpenOnMap(b),
+                              );
+                            },
+                          ),
+                        ),
                 ),
               ],
             );
@@ -198,25 +191,25 @@ class _BeachCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: AppColors.softShadow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.ocean100),
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(14),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             child: Row(
               children: [
                 Container(
-                  width: 46,
-                  height: 46,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
                     color: AppColors.ocean50,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(
                     Icons.waves_rounded,
@@ -240,6 +233,8 @@ class _BeachCard extends StatelessWidget {
                       const SizedBox(height: 3),
                       Text(
                         '${beach.kindLabel} · ${beach.municipality}/${beach.stateCode}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 13,
                           color: AppColors.ocean700,
@@ -270,7 +265,7 @@ class _BeachCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -283,7 +278,7 @@ class _BeachCard extends StatelessWidget {
                         Text(
                           'Ver no mapa',
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: AppColors.ocean600,
                           ),

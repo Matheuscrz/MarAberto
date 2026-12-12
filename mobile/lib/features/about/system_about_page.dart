@@ -18,12 +18,12 @@ class SystemAboutPage extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
             const Text(
               'Sobre o MarAberto',
               style: TextStyle(
-                fontSize: 26,
+                fontSize: 24,
                 fontWeight: FontWeight.w600,
                 color: AppColors.ocean950,
               ),
@@ -37,11 +37,11 @@ class SystemAboutPage extends StatelessWidget {
 
             // Card de identidade e versão
             Container(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                gradient: AppColors.oceanHeroGradient,
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: AppColors.softShadow,
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.ocean100),
               ),
               child: Row(
                 children: [
@@ -49,13 +49,13 @@ class SystemAboutPage extends StatelessWidget {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(14),
+                      color: AppColors.ocean50,
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(
                       Icons.waves_rounded,
-                      color: Colors.white,
-                      size: 26,
+                      color: AppColors.ocean700,
+                      size: 24,
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -68,7 +68,7 @@ class SystemAboutPage extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w600,
-                            color: Colors.white,
+                            color: AppColors.ocean950,
                           ),
                         ),
                         SizedBox(height: 2),
@@ -77,7 +77,7 @@ class SystemAboutPage extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFFBAE6FD),
+                            color: AppColors.ocean700,
                           ),
                         ),
                       ],
@@ -86,7 +86,7 @@ class SystemAboutPage extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
             // O que é
             _InfoCard(
@@ -118,9 +118,15 @@ class SystemAboutPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _BulletRow('O SOS só confirma envio após resposta do servidor.'),
-                  _BulletRow('Exige conexão ativa com a internet e localização.'),
-                  _BulletRow('Sessão operacional cifrada em repouso no aparelho.'),
+                  _BulletRow(
+                    'O SOS só confirma envio após resposta do servidor.',
+                  ),
+                  _BulletRow(
+                    'Exige conexão ativa com a internet e localização.',
+                  ),
+                  _BulletRow(
+                    'Sessão operacional cifrada em repouso no aparelho.',
+                  ),
                 ],
               ),
             ),
@@ -135,14 +141,22 @@ class SystemAboutPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _BulletRow('Software livre distribuído sob licença MIT (Open Source).'),
-                  _BulletRow('Sem rastreadores de terceiros e sem cadastro obrigatório para banhistas.'),
-                  _BulletRow('Dados operacionais protegidos com criptografia AES-256-GCM no servidor.'),
-                  _BulletRow('Indicador de ocupação exibe faixa apenas com mínimo k ≥ 5.'),
+                  _BulletRow(
+                    'Software livre distribuído sob licença MIT (Open Source).',
+                  ),
+                  _BulletRow(
+                    'Sem rastreadores de terceiros e sem cadastro obrigatório para banhistas.',
+                  ),
+                  _BulletRow(
+                    'Dados operacionais protegidos com criptografia AES-256-GCM no servidor.',
+                  ),
+                  _BulletRow(
+                    'Indicador de ocupação exibe faixa apenas com mínimo k ≥ 5.',
+                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
             SizedBox(
               height: 48,
@@ -181,11 +195,11 @@ class _InfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: AppColors.softShadow,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.ocean100),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
