@@ -3,14 +3,19 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app/theme.dart';
 
-/// Seletor nativo de fotos (galeria e câmera) via MethodChannel no Android,
+/// Seletor nativo de fotos (galeria e câmera) via MethodChannel no Android e iOS,
 /// sem dependências externas.
 class NativeMediaPicker {
   static const MethodChannel _channel =
       MethodChannel('org.maraberto.app/media_picker');
 
+  static bool get _isSupportedPlatform =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
   static Future<Uint8List?> pickFromGallery() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+    if (!_isSupportedPlatform) return null;
     try {
       return await _channel.invokeMethod<Uint8List>('pickImage');
     } on MissingPluginException {
@@ -19,7 +24,7 @@ class NativeMediaPicker {
   }
 
   static Future<Uint8List?> capturePhoto() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+    if (!_isSupportedPlatform) return null;
     try {
       return await _channel.invokeMethod<Uint8List>('capturePhoto');
     } on MissingPluginException {

@@ -40,6 +40,8 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
   String? selectedSectorId;
 
   Timer? _pollTimer;
+  bool _refreshing = false;
+  bool _loadingBeachMaps = false;
 
   DevicePosition? get position => _position;
   LocationAccessStatus? get locationStatus => _locationStatus;
@@ -54,6 +56,16 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> initialize() async {
+    // Centra o mapa imediatamente na última posição conhecida do SO (sem
+    // esperar o fix de GPS nem o round-trip HTTP) para evitar baixar tiles do
+    // país inteiro em zoom 4.5 antes de pular para a área do usuário.
+    if (_position == null) {
+      final quick = await _locationService.readLastKnownPosition();
+      if (quick != null && _position == null) {
+        _position = quick;
+        notifyListeners();
+      }
+    }
     await refresh(requestPermission: true);
     _startPolling();
   }
@@ -78,6 +90,8 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> refresh({bool requestPermission = false}) async {
+    if (_refreshing) return;
+    _refreshing = true;
     try {
       final loc = await _locationService.readCoarsePosition(
         requestIfDenied: requestPermission,
@@ -115,10 +129,10 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
       riskZones = results[3] as List<RiskZoneFeature>;
       nearbyBeaches = results[4] as List<BeachSummary>;
       _errorMessage = null;
-      await _loadMissingBeachMaps();
     } catch (error) {
       _errorMessage = error.toString();
     } finally {
+      _refreshing = false;
       _loading = false;
       notifyListeners();
     }
@@ -145,19 +159,40 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _loadMissingBeachMaps() async {
+  /// Carrega sob demanda as geometrias das praias próximas em pequenos lotes
+  /// (evita dezenas de downloads de GeoJSON no startup quando a camada "Praias"
+  /// está desligada).
+  Future<void> loadAllNearbyBeachMaps() async {
+    if (_loadingBeachMaps) return;
     final missing =
         nearbyBeaches.where((b) => !beachMaps.containsKey(b.id)).toList();
     if (missing.isEmpty) return;
-    await Future.wait(
-      missing.map((b) async {
-        try {
-          beachMaps[b.id] = await _api.fetchBeachMap(b.id);
-        } catch (_) {
-          // Ignore beaches without published map geometry
+    _loadingBeachMaps = true;
+    try {
+      const batchSize = 3;
+      for (var i = 0; i < missing.length; i += batchSize) {
+        final batch = missing.sublist(
+          i,
+          i + batchSize > missing.length ? missing.length : i + batchSize,
+        );
+        var loadedAny = false;
+        await Future.wait(
+          batch.map((b) async {
+            try {
+              beachMaps[b.id] = await _api.fetchBeachMap(b.id);
+              loadedAny = true;
+            } catch (_) {
+              // Ignore beaches without published map geometry
+            }
+          }),
+        );
+        if (loadedAny) {
+          notifyListeners();
         }
-      }),
-    );
+      }
+    } finally {
+      _loadingBeachMaps = false;
+    }
   }
 
   void toggleLayer({

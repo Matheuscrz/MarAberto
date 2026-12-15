@@ -82,3 +82,7 @@ DART_VM_OPTIONS="--old_gen_heap_size=1024" flutter build appbundle --release \
 - **Telas sensíveis (`FLAG_SECURE`)**: `WindowSecurity.setSecure(true/false)` com contagem de profundidade protege telas de PII de vítimas (`OccurrenceSheet`) e de configuração/recuperação MFA (`_MfaSetupDialog` e `_showRecoveryCodes` em `ProfilePage`).
 - **Área de transferência (`EXTRA_IS_SENSITIVE`)**: `WindowSecurity.copySensitive` marca `ClipDescription.EXTRA_IS_SENSITIVE = true` no Android 13+ ao copiar segredo TOTP e códigos de recuperação.
 - **Polling em background**: controladores e telas (`MapController`, `SosSheet`, `ShiftPanel`, `SosPage`, `OccurrencesPage`, `OccupancySampler`) observam `WidgetsBindingObserver` e cancelam `Timer.periodic` fora de `AppLifecycleState.resumed`.
+
+## Publicação e CI/CD (Android & iOS)
+
+Para o passo a passo completo de publicação empresarial na Google Play Store e Apple App Store (incluindo FCM no iOS sem Mac, Fastlane Match e exemplo de workflow GitHub Actions), consulte [docs/manuais/manual-deploy-mobile-cicd.md](../docs/manuais/manual-deploy-mobile-cicd.md).

@@ -47,8 +47,9 @@ class PushService {
 
   bool get available => _available;
 
-  /// Inicializa o Firebase e captura mensagens. Seguro quando o projeto não
-  /// tem `google-services.json` (o app segue sem push).
+  /// Inicializa o Firebase e captura mensagens em segundo plano, sem bloquear o
+  /// primeiro frame nem pedir permissão de push para cidadãos anônimos no boot.
+  /// Seguro quando o projeto não tem `google-services.json` / `GoogleService-Info.plist`.
   Future<void> bootstrap() async {
     if (_bootstrapped) return;
     _bootstrapped = true;
@@ -58,11 +59,6 @@ class PushService {
       }
       FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
       final messaging = FirebaseMessaging.instance;
-      await messaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
       await messaging.setForegroundNotificationPresentationOptions(
         alert: true,
         badge: true,
@@ -84,9 +80,17 @@ class PushService {
 
   /// Registra o token FCM do aparelho para o operador autenticado.
   Future<void> register(OperatorApi api) async {
+    if (!_bootstrapped) {
+      await bootstrap();
+    }
     if (!_available) return;
     _api = api;
     try {
+      await FirebaseMessaging.instance.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
       // ignore: deprecated_member_use
       final token = await FirebaseMessaging.instance.getToken();
       if (token == null || token.isEmpty) return;

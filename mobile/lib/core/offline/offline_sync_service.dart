@@ -35,8 +35,11 @@ class OfflineSyncService extends ChangeNotifier {
   OfflineSyncStatus get status =>
       OfflineSyncStatus(pending: _pending, syncing: _syncing);
 
-  Future<void> initialize() async {
+  Future<void> initialize({bool syncIfPending = false}) async {
     await refreshPending();
+    if (syncIfPending && _pending > 0) {
+      await sync();
+    }
   }
 
   Future<void> refreshPending() async {
