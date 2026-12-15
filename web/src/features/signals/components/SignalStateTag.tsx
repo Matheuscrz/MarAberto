@@ -24,7 +24,7 @@ export function SignalStateTag({
     <span
       className={[
         "inline-flex items-center rounded-full font-bold",
-        compact ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]",
+        compact ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-[11px]",
         STATE_STYLE[state],
       ].join(" ")}
     >

@@ -58,7 +58,7 @@ export function SosAlertOverlay({
         aria-modal="true"
         aria-labelledby="sos-alert-title"
         aria-describedby="sos-alert-description"
-        className="w-full max-w-md rounded-3xl border-4 border-coral-600 bg-white p-0 text-ocean-950 shadow-2xl"
+        className="w-full max-w-md rounded-3xl border-4 border-coral-600 bg-white p-0 text-ocean-950 shadow-lg"
       >
         <div ref={panel} className="p-5">
           <div className="flex items-start justify-between gap-3">
@@ -66,12 +66,12 @@ export function SosAlertOverlay({
               <Siren aria-hidden="true" className="size-6" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-black uppercase tracking-wider text-coral-700">
+              <p className="text-[11px] font-semibold text-coral-700">
                 Alerta operacional
               </p>
               <h2
                 id="sos-alert-title"
-                className="text-lg font-black leading-tight text-ocean-950"
+                className="text-lg font-semibold leading-tight text-ocean-950"
               >
                 SOS na sua área
               </h2>
@@ -107,7 +107,7 @@ export function SosAlertOverlay({
 
           <dl className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-ocean-100 bg-ocean-50/70 p-2.5 text-xs">
             <div>
-              <dt className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+              <dt className="flex items-center gap-1 text-[11px] font-bold text-ocean-500">
                 <Timer aria-hidden="true" className="size-3" />
                 Recebido
               </dt>
@@ -116,7 +116,7 @@ export function SosAlertOverlay({
               </dd>
             </div>
             <div>
-              <dt className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+              <dt className="flex items-center gap-1 text-[11px] font-bold text-ocean-500">
                 <BellRing aria-hidden="true" className="size-3" />
                 Chamado
               </dt>
@@ -140,7 +140,7 @@ export function SosAlertOverlay({
               data-autofocus
               onClick={() => onAcknowledge(alert.callId)}
               disabled={acknowledging}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-coral-600 px-4 py-3 text-sm font-black text-white transition hover:bg-coral-700 disabled:cursor-progress disabled:opacity-70"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-coral-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-coral-700 disabled:cursor-progress disabled:opacity-70"
             >
               <CheckCircle aria-hidden="true" className="size-5" />
               {acknowledging ? "Assumindo…" : "Assumir chamado agora"}

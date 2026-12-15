@@ -218,7 +218,7 @@ export function OperatorOccurrencesPage() {
 
       <section className="mb-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-ocean-500">
+          <h2 className="text-xs font-bold text-ocean-500">
             Seus atendimentos
           </h2>
           <button
@@ -326,7 +326,7 @@ export function OperatorOccurrencesPage() {
 
         <form onSubmit={handleSubmit} className="mt-3 grid gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-ocean-500">
+            <h3 className="text-xs font-bold text-ocean-500">
               Dados do atendimento
             </h3>
             <button
@@ -560,10 +560,10 @@ interface SummaryTileProps {
 function SummaryTile({ label, value }: SummaryTileProps) {
   return (
     <div className="rounded-xl border border-ocean-200 bg-white p-3 text-center text-ocean-900">
-      <dt className="text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+      <dt className="text-[11px] font-bold text-ocean-500">
         {label}
       </dt>
-      <dd className="text-xl font-black">{value}</dd>
+      <dd className="text-xl font-semibold">{value}</dd>
     </div>
   );
 }

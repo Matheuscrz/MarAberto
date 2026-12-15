@@ -63,6 +63,7 @@ As fronteiras entre features são verificadas automaticamente pelo ESLint (`web/
 
 - **Overlays semânticos:** modais e fichas usam `<dialog open>` gerenciados pelo hook `useOverlay` (`shared/lib/overlay.ts`, que cuida de foco inicial, `Escape`, trap de `Tab` e retorno de foco). Nunca usar `div role="dialog"`.
 - **Mensagens de status:** banners e confirmações dinâmicas usam `<output>` (nunca `div role="status"`).
+- **Tipografia:** IBM Plex Sans (variável, 400–600) na interface e IBM Plex Mono em números e metadados, servidas da própria origem (`web/public/fonts/`, licença OFL) com `preload` em `index.html` e CSP `font-src 'self'`. A hierarquia vem de tamanho e cor; `uppercase`/tracking só em casos isolados e justificados.
 - **Marcadores MapLibre:** nunca aplicar `transform`, `scale` ou `transition` no elemento raiz entregue ao `maplibregl.Marker` (o MapLibre controla o `transform` da raiz para posicionar o pin); animações ficam sempre em um elemento filho interno (`features/map/lib/marker-element.ts`).
 
 ---
@@ -72,7 +73,7 @@ As fronteiras entre features são verificadas automaticamente pelo ESLint (`web/
 1. **Identidade visual e marca:**
    - Substituir ícones e logomarcas em `web/public/brand/` e `web/public/icons/`.
    - Ajustar nome do aplicativo em `web/index.html`, `web/public/manifest.webmanifest` e `web/capacitor.config.ts`.
-   - Ajustar paleta de cores em `web/src/index.css`.
+   - Ajustar paleta de cores e tokens de tipografia em `web/src/app/index.css` (fontes em `web/public/fonts/`, com a licença OFL junto).
 2. **Mapa base (PMTiles próprio vs. OSM):**
    - Em produção institucional, recomenda-se hospedar o arquivo `.pmtiles` do estado no próprio domínio e configurar `VITE_PMTILES_URL` (removendo `https://tile.openstreetmap.org` da CSP em `web/nginx.conf`).
 3. **Build e validação:**

@@ -243,7 +243,7 @@ export function OperatorSosPage() {
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
             <h2
               id="assigned-title"
-              className="text-sm font-black uppercase tracking-wider text-ocean-900"
+              className="text-sm font-semibold text-ocean-900"
             >
               Em atendimento por você
             </h2>
@@ -318,17 +318,17 @@ function CallCard({ call, acknowledging, onAcknowledge }: CallCardProps) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-md bg-coral-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white">
+            <span className="inline-flex items-center gap-1 rounded-md bg-coral-600 px-2 py-0.5 text-[11px] font-semibold text-white">
               <Siren aria-hidden="true" className="size-3" />
               SOS banhista
             </span>
             <span className="font-mono text-xs font-bold text-ocean-900">
               {call.callId.slice(0, 8)}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-ocean-300 bg-ocean-50 px-2 py-0.5 text-[10px] font-bold text-ocean-900">
+            <span className="inline-flex items-center gap-1 rounded-full border border-ocean-300 bg-ocean-50 px-2 py-0.5 text-[11px] font-bold text-ocean-900">
               {STATUS_LABEL[call.status] ?? call.status}
             </span>
-            <span className="rounded-full border border-ocean-200 bg-white px-2 py-0.5 text-[10px] font-bold text-ocean-600">
+            <span className="rounded-full border border-ocean-200 bg-white px-2 py-0.5 text-[11px] font-bold text-ocean-600">
               rodada {call.round}
             </span>
           </div>
@@ -378,7 +378,7 @@ function CallCard({ call, acknowledging, onAcknowledge }: CallCardProps) {
 
       <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-ocean-100 bg-ocean-50/60 p-2.5 text-center text-xs">
         <div>
-          <dt className="text-[10px] font-bold uppercase text-ocean-500">
+          <dt className="text-[11px] font-bold text-ocean-500">
             Latitude
           </dt>
           <dd className="font-mono font-bold text-ocean-900">
@@ -386,7 +386,7 @@ function CallCard({ call, acknowledging, onAcknowledge }: CallCardProps) {
           </dd>
         </div>
         <div>
-          <dt className="text-[10px] font-bold uppercase text-ocean-500">
+          <dt className="text-[11px] font-bold text-ocean-500">
             Longitude
           </dt>
           <dd className="font-mono font-bold text-ocean-900">
@@ -394,7 +394,7 @@ function CallCard({ call, acknowledging, onAcknowledge }: CallCardProps) {
           </dd>
         </div>
         <div>
-          <dt className="text-[10px] font-bold uppercase text-ocean-500">
+          <dt className="text-[11px] font-bold text-ocean-500">
             Precisão
           </dt>
           <dd className="font-bold text-ocean-900">
@@ -460,14 +460,14 @@ function AssignedCard({ call, onCloseAttendance }: AssignedCardProps) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white">
+            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2 py-0.5 text-[11px] font-semibold text-white">
               <CheckCircle aria-hidden="true" className="size-3" />
               Em atendimento
             </span>
             <span className="font-mono text-xs font-bold text-ocean-900">
               {call.callId.slice(0, 8)}
             </span>
-            <span className="rounded-full border border-ocean-200 bg-white px-2 py-0.5 text-[10px] font-bold text-ocean-600">
+            <span className="rounded-full border border-ocean-200 bg-white px-2 py-0.5 text-[11px] font-bold text-ocean-600">
               rodada {call.round}
             </span>
           </div>
@@ -601,10 +601,10 @@ function AssignedCard({ call, onCloseAttendance }: AssignedCardProps) {
       ) : null}
 
       <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2">
-        <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800">
+        <span className="text-[11px] font-semibold text-emerald-800">
           Distância agora
         </span>
-        <span className="text-2xl font-black leading-none text-emerald-900">
+        <span className="text-2xl font-semibold leading-none text-emerald-900">
           {formatDistance(distance.meters)}
         </span>
         <span className="text-xs font-semibold text-emerald-800">
@@ -631,7 +631,7 @@ function AssignedCard({ call, onCloseAttendance }: AssignedCardProps) {
 
       <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-ocean-100 bg-ocean-50/60 p-2.5 text-center text-xs">
         <div>
-          <dt className="text-[10px] font-bold uppercase text-ocean-500">
+          <dt className="text-[11px] font-bold text-ocean-500">
             Latitude
           </dt>
           <dd className="font-mono font-bold text-ocean-900">
@@ -639,7 +639,7 @@ function AssignedCard({ call, onCloseAttendance }: AssignedCardProps) {
           </dd>
         </div>
         <div>
-          <dt className="text-[10px] font-bold uppercase text-ocean-500">
+          <dt className="text-[11px] font-bold text-ocean-500">
             Longitude
           </dt>
           <dd className="font-mono font-bold text-ocean-900">
@@ -647,7 +647,7 @@ function AssignedCard({ call, onCloseAttendance }: AssignedCardProps) {
           </dd>
         </div>
         <div>
-          <dt className="text-[10px] font-bold uppercase text-ocean-500">
+          <dt className="text-[11px] font-bold text-ocean-500">
             Precisão
           </dt>
           <dd className="font-bold text-ocean-900">
@@ -726,10 +726,10 @@ function closeButtonLabel(busy: boolean, formOpen: boolean): string {
 function SummaryTile({ label, value, tone }: SummaryTileProps) {
   return (
     <div className={`rounded-xl border p-3 text-center ${tone}`}>
-      <dt className="text-[10px] font-bold uppercase tracking-wider opacity-70">
+      <dt className="text-[11px] font-bold opacity-70">
         {label}
       </dt>
-      <dd className="text-lg font-black">{value}</dd>
+      <dd className="text-lg font-semibold">{value}</dd>
     </div>
   );
 }

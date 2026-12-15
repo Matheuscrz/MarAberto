@@ -7,6 +7,10 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 ## [Unreleased]
 
 ### Adicionado
+- **Condições meteorológicas por área de banho (RF30 / issue #106 / ADR-034):**
+  - Configuração opcional na área de TI (`/admin/clima`) com escolha de provedor (`OpenWeather` ou `Google Weather`), token cifrado com AES-256-GCM (`SensitiveDataProtector`), TTL configurável (padrão 60 min) e teto diário atômico (padrão 900 consultas/dia) para respeitar cotas gratuitas.
+  - Cache compartilhado no PostgreSQL (`V41`, `weather_cache`), coalescência por praia via `ReentrantLock`, recomendações automáticas de segurança (`WeatherRecommendationEngine`) e fallback `stale: true` quando a cota diária esgota ou o provedor falha.
+  - Exibição na ficha da praia e no mapa no web e mobile (`GET /api/v1/beaches/{beachId}/weather`).
 - **Paginação por cursor em Ocorrências (issue #96):** o `useOccurrences` expõe o `OccurrenceCursor` (`nextCursor`) e a serialização da consulta passa a viver em `occurrences/lib/occurrence-query.ts`; a fusão de páginas (polling da primeira página e "Carregar mais") fica em `occurrence-pagination.ts`, ambos cobertos por testes. Trocar filtro zera o cursor e bloqueia o "Carregar mais" até a nova primeira página, e uma resposta atrasada de outra consulta é descartada.
 - **Ciclo do SOS e base móvel (issue #95):**
   - Encerramento do atendimento **no próprio card do SOS** (web e mobile) com formulário enxuto de desfecho + relato, usando o mesmo `close` transacional da ocorrência (`SosCallCloser`, ADR-013 emendada).

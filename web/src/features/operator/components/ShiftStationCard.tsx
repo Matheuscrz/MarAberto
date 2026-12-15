@@ -209,10 +209,10 @@ export function ShiftStationCard({ onChanged }: ShiftStationCardProps) {
             )}
           </span>
           <div>
-            <p className="text-[10px] font-black uppercase tracking-wider text-ocean-600">
+            <p className="text-[11px] font-semibold text-ocean-600">
               Sua estrutura do plantão
             </p>
-            <h2 className="text-sm font-black text-ocean-950">
+            <h2 className="text-sm font-semibold text-ocean-950">
               {station ? sanitizeText(station.name, 120) : "Carregando estrutura"}
             </h2>
             <p className="text-[11px] text-ocean-600">
@@ -224,7 +224,7 @@ export function ShiftStationCard({ onChanged }: ShiftStationCardProps) {
           </div>
         </div>
         <span
-          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${
+          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
             station?.active
               ? "border-emerald-400 bg-white text-emerald-800"
               : "border-amber-400 bg-white text-amber-800"

@@ -196,7 +196,7 @@ class _SosSheetState extends State<SosSheet> with WidgetsBindingObserver {
                         'Emergência na praia',
                         style: TextStyle(
                           fontSize: 18,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       Text(
@@ -237,7 +237,7 @@ class _SosSheetState extends State<SosSheet> with WidgetsBindingObserver {
                               ? 'Atendimento encerrado'
                               : 'Alerta enviado aos guarda-vidas próximos',
                       style: TextStyle(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: isClosed
                             ? const Color(0xFF334155)
                             : const Color(0xFF065F46),
@@ -305,7 +305,7 @@ class _SosSheetState extends State<SosSheet> with WidgetsBindingObserver {
                     : const Icon(Icons.campaign_rounded),
                 label: Text(
                   _sending ? 'Enviando localização...' : 'Confirmar envio de SOS',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
               const SizedBox(height: 10),
@@ -319,7 +319,7 @@ class _SosSheetState extends State<SosSheet> with WidgetsBindingObserver {
               icon: const Icon(Icons.phone_in_talk_rounded),
               label: Text(
                 'Ligar ${AppConfig.emergencyNumber} (Bombeiros)',
-                style: const TextStyle(fontWeight: FontWeight.w700),
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
           ],

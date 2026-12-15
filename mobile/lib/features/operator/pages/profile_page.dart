@@ -1,7 +1,9 @@
-import 'package:flutter/services.dart';
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app/theme.dart';
 import 'package:mobile/core/format.dart';
+import 'package:mobile/core/location/shift_lease_service.dart';
 import 'package:mobile/core/models/operator_models.dart';
 import 'package:mobile/core/services/operator_api.dart';
 import 'package:mobile/features/auth/auth_controller.dart';
@@ -9,11 +11,7 @@ import 'package:mobile/features/operator/widgets/operator_widgets.dart';
 
 /// Perfil e segurança do operador (espelha `/perfil`).
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({
-    super.key,
-    required this.auth,
-    required this.onLoggedOut,
-  });
+  const ProfilePage({super.key, required this.auth, required this.onLoggedOut});
 
   final AuthController auth;
   final VoidCallback onLoggedOut;
@@ -36,6 +34,7 @@ class _ProfilePageState extends State<ProfilePage> {
     super.initState();
     _loadSessions();
     _refreshProfile();
+    unawaited(widget.auth.refreshBiometricSettings());
   }
 
   Future<void> _refreshProfile() async {
@@ -60,6 +59,34 @@ class _ProfilePageState extends State<ProfilePage> {
       setState(() {
         _loadingSessions = false;
         _error = error.toString();
+      });
+    }
+  }
+
+  Future<void> _toggleBiometricAccess(bool enabled) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _feedback = null;
+    });
+    try {
+      final changed = await widget.auth.setBiometricEnabled(enabled);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        if (changed) {
+          _feedback = enabled
+              ? 'O app pedirá biometria ao restaurar esta sessão neste aparelho.'
+              : 'O desbloqueio biométrico foi desativado.';
+        } else {
+          _error = 'Biometria não confirmada. A sessão continua salva com segurança.';
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'Não foi possível alterar o desbloqueio biométrico: $error';
       });
     }
   }
@@ -96,8 +123,7 @@ class _ProfilePageState extends State<ProfilePage> {
       context: context,
       builder: (_) => const _MfaCredentialsDialog(
         title: 'Desativar MFA',
-        message:
-            'Confirme a senha atual e um código do autenticador. Todas as sessões serão encerradas.',
+        message: 'Confirme a senha atual e um código do autenticador. Todas as sessões serão encerradas.',
         confirmLabel: 'Desativar MFA',
         destructive: true,
       ),
@@ -126,8 +152,7 @@ class _ProfilePageState extends State<ProfilePage> {
       context: context,
       builder: (_) => const _MfaCredentialsDialog(
         title: 'Regenerar códigos',
-        message:
-            'Os códigos antigos deixam de funcionar. Confirme a senha atual e um código.',
+        message: 'Os códigos antigos deixam de funcionar. Confirme a senha atual e um código.',
         confirmLabel: 'Regenerar',
       ),
     );
@@ -151,59 +176,68 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _showRecoveryCodes(List<String> codes) async {
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text(
-          'Códigos de recuperação',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Guarde estes códigos em local seguro. Cada um funciona uma única vez e não serão exibidos novamente.',
-              style: TextStyle(fontSize: 13, height: 1.4),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.sand50,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.sand200),
+    await WindowSecurity.setSecure(true);
+    try {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          title: const Text(
+            'Códigos de recuperação',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Guarde estes códigos em local seguro. Cada um funciona uma única vez e não serão exibidos novamente.',
+                style: TextStyle(fontSize: 13, height: 1.4),
               ),
-              child: Text(
-                codes.join('\n'),
-                style: const TextStyle(
-                  fontSize: 13,
-                  height: 1.6,
-                  fontWeight: FontWeight.w700,
-                  fontFamily: 'monospace',
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.sand50,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.sand200),
+                ),
+                child: Text(
+                  codes.join('\n'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.6,
+                    fontWeight: FontWeight.w600,
+                    fontFamily: 'monospace',
+                  ),
                 ),
               ),
+            ],
+          ),
+          actions: [
+            TextButton.icon(
+              onPressed: () async {
+                await WindowSecurity.copySensitive(
+                  codes.join('\n'),
+                  label: 'Códigos de recuperação MFA',
+                );
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
+              icon: const Icon(Icons.copy_rounded, size: 16),
+              label: const Text('Copiar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Guardei os códigos'),
             ),
           ],
         ),
-        actions: [
-          TextButton.icon(
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: codes.join('\n')));
-              if (ctx.mounted) Navigator.of(ctx).pop();
-            },
-            icon: const Icon(Icons.copy_rounded, size: 16),
-            label: const Text('Copiar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Guardei os códigos'),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      await WindowSecurity.setSecure(false);
+    }
   }
 
   Future<void> _revokeTrustedDevices() async {
@@ -213,8 +247,7 @@ class _ProfilePageState extends State<ProfilePage> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _feedback =
-            'Dispositivos confiáveis revogados. O próximo login exigirá o código.';
+        _feedback = 'Dispositivos confiáveis revogados. O próximo login exigirá o código.';
       });
     } catch (error) {
       if (!mounted) return;
@@ -276,8 +309,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final confirmed = await confirmAction(
       context,
       title: 'Sair da conta',
-      message:
-          'O plantão aberto será encerrado e você deixará de receber chamados do SOS.',
+      message: 'O plantão aberto será encerrado e você deixará de receber chamados do SOS.',
       confirmLabel: 'Sair',
       destructive: true,
     );
@@ -339,7 +371,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         session.initials,
                         style: const TextStyle(
                           fontSize: 21,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: Colors.white,
                         ),
                       ),
@@ -350,7 +382,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppColors.ocean950,
                       ),
                     ),
@@ -370,7 +402,9 @@ class _ProfilePageState extends State<ProfilePage> {
                             color: AppColors.ocean600,
                           ),
                         StatusChip(
-                          label: user.mfaEnabled ? 'MFA ativo' : 'MFA desativado',
+                          label: user.mfaEnabled
+                              ? 'MFA ativo'
+                              : 'MFA desativado',
                           color: user.mfaEnabled
                               ? const Color(0xFF047857)
                               : const Color(0xFFB45309),
@@ -389,6 +423,31 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                     ],
                   ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Panel(
+                title: 'Acesso neste aparelho',
+                child: SwitchListTile.adaptive(
+                  value: widget.auth.biometricEnabled,
+                  onChanged: _busy || !widget.auth.biometricAvailable
+                      ? null
+                      : _toggleBiometricAccess,
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(
+                    Icons.fingerprint_rounded,
+                    color: AppColors.ocean700,
+                  ),
+                  title: const Text(
+                    'Desbloqueio biométrico',
+                    style: TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                  subtitle: Text(
+                    widget.auth.biometricAvailable
+                        ? 'Usa a biometria cadastrada no Android. A sessão ainda expira no servidor.'
+                        : 'Requer Android 9+ e biometria configurada no aparelho.',
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -427,7 +486,10 @@ class _ProfilePageState extends State<ProfilePage> {
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
                         onPressed: _busy ? null : _revokeTrustedDevices,
-                        icon: const Icon(Icons.phonelink_erase_rounded, size: 17),
+                        icon: const Icon(
+                          Icons.phonelink_erase_rounded,
+                          size: 17,
+                        ),
                         label: const Text('Revogar dispositivos confiáveis'),
                       ),
                       const SizedBox(height: 8),
@@ -553,7 +615,7 @@ class _SessionTile extends StatelessWidget {
                       : session.deviceLabel,
                   style: TextStyle(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     color: session.current
                         ? AppColors.ocean900
                         : AppColors.ocean950,
@@ -601,7 +663,14 @@ class _MfaSetupDialogState extends State<_MfaSetupDialog> {
   List<String>? _codes;
 
   @override
+  void initState() {
+    super.initState();
+    WindowSecurity.setSecure(true);
+  }
+
+  @override
   void dispose() {
+    WindowSecurity.setSecure(false);
     _codeCtrl.dispose();
     super.dispose();
   }
@@ -626,7 +695,8 @@ class _MfaSetupDialogState extends State<_MfaSetupDialog> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'Código inválido. Confira o relógio do aparelho e tente de novo.';
+        _error =
+            'Código inválido. Confira o relógio do aparelho e tente de novo.';
       });
     }
   }
@@ -639,7 +709,7 @@ class _MfaSetupDialogState extends State<_MfaSetupDialog> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       title: Text(
         codes == null ? 'Ativar MFA' : 'Códigos de recuperação',
-        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
       ),
       content: SingleChildScrollView(
         child: Column(
@@ -663,15 +733,16 @@ class _MfaSetupDialogState extends State<_MfaSetupDialog> {
                   widget.setup.secret,
                   style: const TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                     letterSpacing: 1.2,
                     fontFamily: 'monospace',
                   ),
                 ),
               ),
               TextButton.icon(
-                onPressed: () => Clipboard.setData(
-                  ClipboardData(text: widget.setup.secret),
+                onPressed: () => WindowSecurity.copySensitive(
+                  widget.setup.secret,
+                  label: 'Chave secreta MFA',
                 ),
                 icon: const Icon(Icons.copy_rounded, size: 15),
                 label: const Text('Copiar chave'),
@@ -693,7 +764,7 @@ class _MfaSetupDialogState extends State<_MfaSetupDialog> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 22,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   letterSpacing: 6,
                 ),
                 decoration: const InputDecoration(
@@ -719,7 +790,7 @@ class _MfaSetupDialogState extends State<_MfaSetupDialog> {
                   style: const TextStyle(
                     fontSize: 13,
                     height: 1.6,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     fontFamily: 'monospace',
                   ),
                 ),
@@ -741,7 +812,10 @@ class _MfaSetupDialogState extends State<_MfaSetupDialog> {
         ] else ...[
           TextButton.icon(
             onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: codes.join('\n')));
+              await WindowSecurity.copySensitive(
+                codes.join('\n'),
+                label: 'Códigos de recuperação MFA',
+              );
             },
             icon: const Icon(Icons.copy_rounded, size: 15),
             label: const Text('Copiar'),
@@ -791,7 +865,7 @@ class _MfaCredentialsDialogState extends State<_MfaCredentialsDialog> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       title: Text(
         widget.title,
-        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -826,9 +900,8 @@ class _MfaCredentialsDialogState extends State<_MfaCredentialsDialog> {
         FilledButton(
           onPressed: () {
             if (_passCtrl.text.isEmpty || _codeCtrl.text.trim().isEmpty) return;
-            Navigator.of(context).pop(
-              (password: _passCtrl.text, code: _codeCtrl.text.trim()),
-            );
+            Navigator.of(context)
+                .pop((password: _passCtrl.text, code: _codeCtrl.text.trim()));
           },
           style: widget.destructive
               ? FilledButton.styleFrom(backgroundColor: AppColors.coral600)
@@ -908,8 +981,8 @@ class ChangePasswordSheetState extends State<ChangePasswordSheet> {
         _error = text.contains('401')
             ? 'Senha atual incorreta.'
             : text.contains('12')
-                ? 'A nova senha precisa ter pelo menos 12 caracteres.'
-                : text;
+            ? 'A nova senha precisa ter pelo menos 12 caracteres.'
+            : text;
       });
     }
   }
@@ -930,7 +1003,7 @@ class ChangePasswordSheetState extends State<ChangePasswordSheet> {
               'Alterar senha',
               style: TextStyle(
                 fontSize: 20,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: AppColors.ocean950,
               ),
             ),
@@ -968,7 +1041,9 @@ class ChangePasswordSheetState extends State<ChangePasswordSheet> {
             TextField(
               controller: _confirmCtrl,
               obscureText: _obscure,
-              decoration: const InputDecoration(labelText: 'Confirmar nova senha'),
+              decoration: const InputDecoration(
+                labelText: 'Confirmar nova senha',
+              ),
             ),
             const SizedBox(height: 6),
             CheckboxListTile(
@@ -1005,7 +1080,6 @@ class ChangePasswordSheetState extends State<ChangePasswordSheet> {
     );
   }
 }
-
 
 /// Abre o formulário de troca de senha. Retorna `true` quando a senha mudou
 /// (o backend revoga as sessões, então o app deve voltar ao login).

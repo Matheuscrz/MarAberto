@@ -114,4 +114,15 @@ k6 run \
   perf/k6/geospatial-gist.js
 ```
 
+## Evidências registradas (#108 — 2026-12-15)
+
+Relatório completo de carga, engenharia do caos (2 backends + 2 webs + proxy reverso), `EXPLAIN (ANALYZE, BUFFERS)` e drill de restore em [docs/perf-chaos-report-108.md](../../docs/perf-chaos-report-108.md):
+
+- `load-test.js` (82 VUs, 25.125 reqs): mapa público 100% `200 OK`, `p(95) = 7.05 ms` (`208.8 req/s`).
+- `geospatial-gist.js` (60 VUs, 33.316 reqs): 0.00% falhas, `p(95) = 5.44 ms` (`332.5 req/s`).
+- `sos-spike-ws.js` (399 SOS criados): `sos_write_latency p(95) = 30.43 ms`.
+- Caos: failover transparente (`0.00%` falhas) ao derrubar `backend-2` e `web-2`; Outbox drenou SOS após retorno do RabbitMQ; API respondeu `503` RFC 9457 sem Garage; identificado que a blacklist JWT em memória sem Redis não replica entre instâncias.
+- Restore drill isolado: **RTO = 8 s** (meta `<= 2 h`), checksum SHA-256 e 42 migrations Flyway íntegras.
+
+
 

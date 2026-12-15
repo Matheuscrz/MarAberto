@@ -60,7 +60,7 @@ export function BeachFlagCard({ beachId }: BeachFlagCardProps) {
     <Card>
       <div className="flex items-center gap-1.5">
         <Flag aria-hidden="true" className="size-4 text-ocean-600" />
-        <h2 className="text-sm font-black text-ocean-950">Sinalização</h2>
+        <h2 className="text-sm font-semibold text-ocean-950">Sinalização</h2>
       </div>
 
       {signals.length === 0 ? (

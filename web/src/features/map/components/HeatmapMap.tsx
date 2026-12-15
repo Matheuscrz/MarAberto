@@ -219,18 +219,18 @@ export function HeatmapMap({
 
         popupRef.current?.remove();
         const containerEl = document.createElement("div");
-        containerEl.className = "text-xs text-slate-800 space-y-1";
+        containerEl.className = "text-xs text-ocean-900 space-y-1";
         const titleEl = document.createElement("div");
         titleEl.className = "font-semibold";
         titleEl.textContent = `${count} evento(s) nesta célula`;
         const gridEl = document.createElement("div");
-        gridEl.className = "text-slate-600";
+        gridEl.className = "text-ocean-700";
         gridEl.textContent = `Grade agregada: ~${cellMeters} m`;
         containerEl.append(titleEl, gridEl);
 
         if (avgResp !== null && avgResp !== undefined && avgResp !== "null") {
           const respEl = document.createElement("div");
-          respEl.className = "text-slate-700";
+          respEl.className = "text-ocean-800";
           respEl.textContent = `ACK médio: ${Math.round(Number(avgResp))} s`;
           containerEl.append(respEl);
         }
@@ -276,11 +276,11 @@ export function HeatmapMap({
   }, [cells, ready]);
 
   return (
-    <div className="relative h-[460px] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+    <div className="relative h-[460px] w-full overflow-hidden rounded-xl border border-ocean-200 bg-ocean-100">
       <div ref={containerRef} className="h-full w-full" />
       {cells.length === 0 && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-900/15 p-4">
-          <div className="rounded-lg bg-white/95 px-4 py-2.5 text-center text-sm font-medium text-slate-700 shadow">
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-ocean-950/15 p-4">
+          <div className="rounded-lg bg-white/95 px-4 py-2.5 text-center text-sm font-medium text-ocean-800 shadow">
             {emptyLabel}
           </div>
         </div>

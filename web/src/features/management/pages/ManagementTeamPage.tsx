@@ -135,7 +135,7 @@ function TeamMemberCard({ member }: { readonly member: TeamMember }) {
         <div className="flex items-center gap-2.5">
           <span
             aria-hidden="true"
-            className={`grid size-9 place-items-center rounded-full text-xs font-black text-white ${
+            className={`grid size-9 place-items-center rounded-full text-xs font-semibold text-white ${
               position && !position.stale ? "bg-ocean-950" : "bg-ocean-300"
             }`}
           >
@@ -145,7 +145,7 @@ function TeamMemberCard({ member }: { readonly member: TeamMember }) {
             <p className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-ocean-950">
               {sanitizeText(member.name, 80)}
               <span
-                className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${
                   !position
                     ? "border-ocean-200 bg-ocean-50 text-ocean-600"
                     : position.stale
@@ -176,7 +176,7 @@ function TeamMemberCard({ member }: { readonly member: TeamMember }) {
 
       <div className="mt-3 grid gap-2 rounded-xl border border-ocean-100 bg-ocean-50/60 p-2.5 sm:grid-cols-2">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+          <p className="text-[11px] font-bold text-ocean-500">
             Última posição conhecida
           </p>
           {position ? (
@@ -203,7 +203,7 @@ function TeamMemberCard({ member }: { readonly member: TeamMember }) {
               Sem posição no plantão atual.
             </p>
           )}
-          <p className="mt-1 text-[10px] text-ocean-500">
+          <p className="mt-1 text-[11px] text-ocean-500">
             Último sinal de vida em {formatDateTime(member.lastSeenAt)}
             {member.lastPosition?.stale
               ? " · posição vencida, mostrada como sem sinal"
@@ -212,10 +212,10 @@ function TeamMemberCard({ member }: { readonly member: TeamMember }) {
         </div>
 
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+          <p className="text-[11px] font-bold text-ocean-500">
             Volume do dia
           </p>
-          <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-bold">
+          <div className="mt-1 flex flex-wrap gap-1.5 text-[11px] font-bold">
             <Counter
               label="ocorrências"
               value={member.occurrencesToday}
@@ -262,12 +262,12 @@ interface SummaryTileProps {
 function SummaryTile({ icon: Icon, label, value, hint }: SummaryTileProps) {
   return (
     <div className="rounded-xl border border-ocean-200 bg-white p-3 text-ocean-900">
-      <dt className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-ocean-500">
+      <dt className="flex items-center gap-1 text-[11px] font-bold text-ocean-500">
         <Icon aria-hidden="true" className="size-3" />
         {label}
       </dt>
-      <dd className="text-xl font-black">{value}</dd>
-      <dd className="text-[10px] text-ocean-500">{hint}</dd>
+      <dd className="text-xl font-semibold">{value}</dd>
+      <dd className="text-[11px] text-ocean-500">{hint}</dd>
     </div>
   );
 }

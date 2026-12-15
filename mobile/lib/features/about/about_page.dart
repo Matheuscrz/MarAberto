@@ -28,15 +28,14 @@ class AboutPage extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
             const Text(
               'Conta e ajustes',
               style: TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
+                fontSize: 24,
+                fontWeight: FontWeight.w600,
                 color: AppColors.ocean950,
-                letterSpacing: -0.6,
               ),
             ),
             const SizedBox(height: 2),
@@ -54,17 +53,17 @@ class AboutPage extends StatelessWidget {
                 return Container(
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(22),
-                    boxShadow: AppColors.softShadow,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.ocean100),
                   ),
                   child: Material(
                     color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(16),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(16),
                       onTap: onOpenLogin,
                       child: Padding(
-                        padding: const EdgeInsets.all(18),
+                        padding: const EdgeInsets.all(16),
                         child: Row(
                           children: [
                             CircleAvatar(
@@ -76,7 +75,7 @@ class AboutPage extends StatelessWidget {
                                   ? Text(
                                       session.initials,
                                       style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w600,
                                         color: Colors.white,
                                       ),
                                     )
@@ -96,7 +95,7 @@ class AboutPage extends StatelessWidget {
                                         : 'Entrar na operação',
                                     style: const TextStyle(
                                       fontSize: 16,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                       color: AppColors.ocean950,
                                     ),
                                   ),
@@ -125,18 +124,18 @@ class AboutPage extends StatelessWidget {
                 );
               },
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
             // Occupancy auto-collection toggle
             ListenableBuilder(
               listenable: occupancySampler,
               builder: (context, _) {
                 return Container(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(22),
-                    boxShadow: AppColors.softShadow,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.ocean100),
                   ),
                   child: Row(
                     children: [
@@ -161,7 +160,7 @@ class AboutPage extends StatelessWidget {
                               'Coleta anônima de ocupação',
                               style: TextStyle(
                                 fontSize: 15,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: AppColors.ocean950,
                               ),
                             ),
@@ -186,14 +185,14 @@ class AboutPage extends StatelessWidget {
                 );
               },
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
             // 193 emergency notice
             Container(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: AppColors.coral50,
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: AppColors.coral200),
               ),
               child: Column(
@@ -216,10 +215,10 @@ class AboutPage extends StatelessWidget {
                       const SizedBox(width: 10),
                       const Expanded(
                         child: Text(
-                          'Aviso importante de emergência',
+                          'Em caso de emergência',
                           style: TextStyle(
                             fontSize: 15,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: AppColors.coral900,
                           ),
                         ),
@@ -229,14 +228,14 @@ class AboutPage extends StatelessWidget {
                   const SizedBox(height: 10),
                   Text(
                     'O MarAberto é uma ferramenta de apoio operacional e prevenção. '
-                    'Ele NÃO substitui o acionamento oficial pelo ${AppConfig.emergencyNumber} (Corpo de Bombeiros).',
+                    'Ele não substitui o acionamento oficial pelo ${AppConfig.emergencyNumber} (Corpo de Bombeiros).',
                     style: const TextStyle(
                       fontSize: 13,
                       height: 1.45,
                       color: AppColors.coral900,
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   SizedBox(
                     height: 46,
                     child: FilledButton.icon(
@@ -252,15 +251,15 @@ class AboutPage extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
             // Privacy summary
             Container(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: AppColors.softShadow,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.ocean100),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -285,7 +284,7 @@ class AboutPage extends StatelessWidget {
                           'Privacidade por padrão (LGPD)',
                           style: TextStyle(
                             fontSize: 15,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: AppColors.ocean950,
                           ),
                         ),
@@ -300,12 +299,10 @@ class AboutPage extends StatelessWidget {
                     text: 'Não armazenamos histórico de deslocamento.',
                   ),
                   const _PrivacyRow(
-                    text:
-                        'Sua posição é usada apenas no SOS ou para listar áreas próximas (30 km).',
+                    text: 'Sua posição é usada apenas no SOS ou para listar áreas próximas (30 km).',
                   ),
                   const _PrivacyRow(
-                    text:
-                        'A ocupação anônima só é exibida com k ≥ 5 pessoas.',
+                    text: 'A ocupação anônima só é exibida com k ≥ 5 pessoas.',
                   ),
                 ],
               ),

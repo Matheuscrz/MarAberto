@@ -6,6 +6,7 @@ import 'package:mobile/core/format.dart';
 import 'package:mobile/core/location/location_service.dart';
 import 'package:mobile/core/models/operator_models.dart';
 import 'package:mobile/core/services/operator_api.dart';
+import 'package:mobile/core/offline/offline_sync_service.dart';
 import 'package:mobile/features/operator/occurrence_sheet.dart';
 import 'package:mobile/features/operator/widgets/operator_widgets.dart';
 
@@ -15,6 +16,7 @@ Future<void> showManualOccurrenceSheet(
   required OperatorApi api,
   required LocationService locationService,
   required List<BeachOption> beaches,
+  OfflineSyncService? syncService,
   VoidCallback? onCreated,
 }) {
   return showModalBottomSheet<void>(
@@ -26,6 +28,7 @@ Future<void> showManualOccurrenceSheet(
       api: api,
       locationService: locationService,
       beaches: beaches,
+      syncService: syncService,
       onCreated: onCreated,
     ),
   );
@@ -36,12 +39,14 @@ class _ManualOccurrenceSheet extends StatefulWidget {
     required this.api,
     required this.locationService,
     required this.beaches,
+    this.syncService,
     this.onCreated,
   });
 
   final OperatorApi api;
   final LocationService locationService;
   final List<BeachOption> beaches;
+  final OfflineSyncService? syncService;
   final VoidCallback? onCreated;
 
   @override
@@ -139,9 +144,11 @@ class _ManualOccurrenceSheetState extends State<_ManualOccurrenceSheet> {
       _saving = true;
       _error = null;
     });
+    final clientRequestId = _uuidV4();
     try {
-      final result = await widget.api.createOccurrence({
-        'clientRequestId': _uuidV4(),
+
+      final body = <String, dynamic>{
+        'clientRequestId': clientRequestId,
         'origin': _origin.apiValue,
         'nature': _nature.apiValue,
         'occurredAt': formatIsoForApi(_occurredAt),
@@ -163,7 +170,8 @@ class _ManualOccurrenceSheetState extends State<_ManualOccurrenceSheet> {
           'victimAge': _victimAgeCtrl.text.trim(),
         if (_victimConditionCtrl.text.trim().isNotEmpty)
           'victimCondition': _victimConditionCtrl.text.trim(),
-      });
+      };
+      final result = await widget.api.createOccurrence(body);
       if (!mounted) return;
       widget.onCreated?.call();
       Navigator.of(context).pop();
@@ -172,6 +180,38 @@ class _ManualOccurrenceSheetState extends State<_ManualOccurrenceSheet> {
       }
     } catch (error) {
       if (!mounted) return;
+      if (OfflineSyncService.isNetworkUnavailable(error) &&
+          widget.syncService != null) {
+        final body = <String, dynamic>{
+          'clientRequestId': clientRequestId,
+          'origin': _origin.apiValue,
+          'nature': _nature.apiValue,
+          'occurredAt': formatIsoForApi(_occurredAt),
+          if (_latitude != null) 'latitude': _latitude,
+          if (_longitude != null) 'longitude': _longitude,
+          if (_accuracy != null) 'accuracyMeters': _accuracy,
+          if (_beachId != null) 'beachId': _beachId,
+          if (_referenceCtrl.text.trim().isNotEmpty)
+            'referenceText': _referenceCtrl.text.trim(),
+          'summary': _summaryCtrl.text.trim(),
+          if (_outcome != null) 'outcome': _outcome!.apiValue,
+          if (_externalProtocolCtrl.text.trim().isNotEmpty)
+            'externalProtocol': _externalProtocolCtrl.text.trim(),
+          if (_ciospProtocolCtrl.text.trim().isNotEmpty)
+            'ciospProtocol': _ciospProtocolCtrl.text.trim(),
+          if (_victimNameCtrl.text.trim().isNotEmpty)
+            'victimName': _victimNameCtrl.text.trim(),
+          if (_victimAgeCtrl.text.trim().isNotEmpty)
+            'victimAge': _victimAgeCtrl.text.trim(),
+          if (_victimConditionCtrl.text.trim().isNotEmpty)
+            'victimCondition': _victimConditionCtrl.text.trim(),
+        };
+        await widget.syncService!.enqueueOccurrence(body);
+        if (!mounted) return;
+        widget.onCreated?.call();
+        Navigator.of(context).pop();
+        return;
+      }
       setState(() {
         _saving = false;
         _error = error.toString();
@@ -188,7 +228,7 @@ class _ManualOccurrenceSheetState extends State<_ManualOccurrenceSheet> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: const Text(
           'Possível duplicidade',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -246,9 +286,8 @@ class _ManualOccurrenceSheetState extends State<_ManualOccurrenceSheet> {
                     'Registrar ocorrência',
                     style: TextStyle(
                       fontSize: 20,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: AppColors.ocean950,
-                      letterSpacing: -0.4,
                     ),
                   ),
                 ),

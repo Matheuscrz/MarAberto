@@ -109,10 +109,12 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
       unawaited(ShiftLeaseService.stop());
       return;
     }
-    unawaited(ShiftLeaseService.start(
-      baseUrl: widget.api.client.baseUrl,
-      accessToken: widget.api.client.accessToken,
-    ));
+    unawaited(
+      ShiftLeaseService.start(
+        baseUrl: widget.api.client.baseUrl,
+        accessToken: widget.api.client.accessToken,
+      ),
+    );
     _signalTimer = Timer.periodic(
       const Duration(seconds: 60),
       (_) => _sendSignal(),
@@ -153,8 +155,7 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
     unawaited(ShiftLeaseService.stop());
     setState(() {
       _shift = null;
-      _feedback =
-          'O plantão foi encerrado por inatividade porque o aparelho ficou sem contato com o servidor. Abra um novo plantão.';
+      _feedback = 'O plantão foi encerrado por inatividade porque o aparelho ficou sem contato com o servidor. Abra um novo plantão.';
     });
     widget.onShiftChanged?.call(null);
   }
@@ -162,8 +163,9 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
   Future<void> _readPosition() async {
     setState(() => _readingPosition = true);
     try {
-      final result =
-          await widget.locationService.readCurrentPosition(requestIfDenied: true);
+      final result = await widget.locationService.readCurrentPosition(
+        requestIfDenied: true,
+      );
       if (!mounted) return;
       setState(() {
         _position = result.position;
@@ -172,10 +174,8 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
           _error = switch (result.status) {
             LocationAccessStatus.serviceDisabled =>
               'Ative o GPS do aparelho para registrar o plantão.',
-            LocationAccessStatus.deniedForever =>
-              'A localização está bloqueada. Libere o acesso nas configurações do aplicativo.',
-            LocationAccessStatus.denied =>
-              'Sem permissão de localização: o plantão sem estrutura exige a posição do aparelho.',
+            LocationAccessStatus.deniedForever => 'A localização está bloqueada. Libere o acesso nas configurações do aplicativo.',
+            LocationAccessStatus.denied => 'Sem permissão de localização: o plantão sem estrutura exige a posição do aparelho.',
             LocationAccessStatus.granted => _error,
           };
         } else {
@@ -193,16 +193,17 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
   }
 
   Future<void> _openShift() async {
-    final destinationId =
-        _destination == _ShiftDestination.free ? null : _selectedTargetId;
+    if (_busy || _readingPosition) return;
+    final destinationId = _destination == _ShiftDestination.free
+        ? null
+        : _selectedTargetId;
     if (_destination != _ShiftDestination.free && destinationId == null) {
       setState(() => _error = 'Escolha o posto ou a base móvel do plantão.');
       return;
     }
     if (_destination == _ShiftDestination.free && _position == null) {
-      setState(() => _error =
-          'O plantão sem estrutura precisa da sua posição. Leia a localização atual.');
-      return;
+      await _readPosition();
+      if (!mounted || _position == null) return;
     }
     setState(() {
       _busy = true;
@@ -211,8 +212,9 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
     try {
       final shift = await widget.api.openShift(
         postId: _destination == _ShiftDestination.post ? destinationId : null,
-        mobileBaseId:
-            _destination == _ShiftDestination.mobileBase ? destinationId : null,
+        mobileBaseId: _destination == _ShiftDestination.mobileBase
+            ? destinationId
+            : null,
         latitude: _position?.latitude,
         longitude: _position?.longitude,
         accuracyMeters: _position?.accuracyMeters,
@@ -315,16 +317,21 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
   }
 
   List<ShiftTarget> get _filteredTargets => _targets
-      .where((t) => _destination == _ShiftDestination.post
-          ? t.kind == ShiftTargetKind.post
-          : t.kind == ShiftTargetKind.mobileBase)
+      .where(
+        (t) => _destination == _ShiftDestination.post
+            ? t.kind == ShiftTargetKind.post
+            : t.kind == ShiftTargetKind.mobileBase,
+      )
       .toList();
 
   @override
   Widget build(BuildContext context) {
     if (_loading) {
       return const Panel(
-        child: SizedBox(height: 70, child: LoadingBlock(message: 'Carregando plantão…')),
+        child: SizedBox(
+          height: 70,
+          child: LoadingBlock(message: 'Carregando plantão…'),
+        ),
       );
     }
 
@@ -332,9 +339,9 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
       return Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          gradient: AppColors.oceanHeroGradient,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: AppColors.elevatedShadow,
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.ocean100),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -347,28 +354,24 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.emerald500.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(999),
+                    color: AppColors.emerald50,
+                    borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: AppColors.emerald500.withValues(alpha: 0.55),
+                      color: AppColors.emerald500.withValues(alpha: 0.28),
                     ),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.circle,
-                        size: 8,
-                        color: Color(0xFF34D399),
-                      ),
+                      Icon(Icons.circle, size: 8, color: AppColors.emerald700),
                       SizedBox(width: 6),
                       Text(
-                        'EM SERVIÇO',
+                        'Em serviço',
                         style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.7,
-                          color: Color(0xFFA7F3D0),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+
+                          color: AppColors.emerald700,
                         ),
                       ),
                     ],
@@ -379,9 +382,8 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
                   formatDuration(_shift!.duration),
                   style: const TextStyle(
                     fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    letterSpacing: -0.4,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ocean950,
                   ),
                 ),
               ],
@@ -434,8 +436,7 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InfoBanner(
-            message:
-                'Fora de plantão você não recebe chamados do SOS. Abra o turno ao chegar ao posto.',
+            message: 'Fora de plantão você não recebe chamados do SOS. Abra o turno ao chegar ao posto.',
             tone: BannerTone.warning,
           ),
           const SizedBox(height: 12),
@@ -447,7 +448,6 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
                   _formOpen = true;
                   _error = null;
                 });
-                if (_position == null) _readPosition();
               },
               icon: const Icon(Icons.login_rounded, size: 18),
               label: const Text('Entrar de plantão'),
@@ -497,8 +497,7 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
         const SizedBox(height: 14),
         if (_destination == _ShiftDestination.free)
           InfoBanner(
-            message:
-                'Plantão livre: a sua posição é a referência usada pelo SOS para escolher quem atende.',
+            message: 'Plantão livre: a sua posição é a referência usada pelo SOS para escolher quem atende.',
             tone: BannerTone.info,
           )
         else if (_filteredTargets.isEmpty)
@@ -514,7 +513,7 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
                       : 'Nenhuma base móvel ativa disponível.',
                   style: const TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: AppColors.ocean900,
                   ),
                 ),
@@ -529,17 +528,20 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
         else
           Column(
             children: _filteredTargets
-                .map((target) => _TargetTile(
-                      target: target,
-                      selected: _selectedTargetId == target.id,
-                      origin: _position,
-                      onTap: () =>
-                          setState(() => _selectedTargetId = target.id),
-                    ))
+                .map(
+                  (target) => _TargetTile(
+                    target: target,
+                    selected: _selectedTargetId == target.id,
+                    origin: _position,
+                    onTap: () => setState(() => _selectedTargetId = target.id),
+                  ),
+                )
                 .toList(),
           ),
-        const SizedBox(height: 12),
-        _buildPositionRow(),
+        if (_destination == _ShiftDestination.free) ...[
+          const SizedBox(height: 12),
+          _buildPositionRow(),
+        ],
         const SizedBox(height: 14),
         Row(
           children: [
@@ -566,7 +568,9 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
             SizedBox(
               height: 48,
               child: OutlinedButton(
-                onPressed: _busy ? null : () => setState(() => _formOpen = false),
+                onPressed: _busy
+                    ? null
+                    : () => setState(() => _formOpen = false),
                 child: const Text('Cancelar'),
               ),
             ),
@@ -588,17 +592,17 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                color: AppColors.ocean50,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.ocean100),
               ),
               child: Icon(
                 target?.kind == ShiftTargetKind.mobileBase
                     ? Icons.local_shipping_rounded
                     : target == null
-                        ? Icons.my_location_rounded
-                        : Icons.support_rounded,
-                color: Colors.white,
+                    ? Icons.my_location_rounded
+                    : Icons.support_rounded,
+                color: AppColors.ocean700,
                 size: 22,
               ),
             ),
@@ -611,18 +615,15 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
                     target?.name ?? 'Plantão sem estrutura',
                     style: const TextStyle(
                       fontSize: 16.5,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      letterSpacing: -0.3,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ocean950,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    target?.beachName ?? 'Você aparece pela posição do aparelho',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: Colors.white.withValues(alpha: 0.8),
-                    ),
+                    target?.beachName ??
+                        'Você aparece pela posição do aparelho',
+                    style: TextStyle(fontSize: 12.5, color: AppColors.ocean700),
                   ),
                 ],
               ),
@@ -659,8 +660,8 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
               child: FilledButton.icon(
                 onPressed: _busy ? null : _updatePosition,
                 style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white.withValues(alpha: 0.16),
-                  foregroundColor: Colors.white,
+                  backgroundColor: AppColors.ocean50,
+                  foregroundColor: AppColors.ocean900,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
                 icon: _readingPosition
@@ -669,7 +670,7 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
                         height: 15,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: AppColors.ocean700,
                         ),
                       )
                     : const Icon(Icons.my_location_rounded, size: 17),
@@ -692,10 +693,8 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
                           ? null
                           : () => setState(() => _confirmClose = true),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFFECACA),
-                        side: BorderSide(
-                          color: const Color(0xFFFCA5A5).withValues(alpha: 0.5),
-                        ),
+                        foregroundColor: AppColors.coral700,
+                        side: const BorderSide(color: AppColors.coral200),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
                       icon: const Icon(Icons.logout_rounded, size: 17),
@@ -710,8 +709,8 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
           child: OutlinedButton.icon(
             onPressed: _busy ? null : _openOccupancyObservationSheet,
             style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.white,
-              side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+              foregroundColor: AppColors.ocean900,
+              side: const BorderSide(color: AppColors.ocean200),
               padding: const EdgeInsets.symmetric(vertical: 10),
             ),
             icon: const Icon(Icons.groups_rounded, size: 17),
@@ -721,8 +720,7 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
         if (_confirmClose) ...[
           const SizedBox(height: 8),
           InfoBanner(
-            message:
-                'Encerrar o plantão retira você da fila do SOS. A base móvel continua ativa no mapa.',
+            message: 'Encerrar o plantão retira você da fila do SOS. A base móvel continua ativa no mapa.',
             tone: BannerTone.warning,
             actionLabel: 'Voltar',
             onAction: () => setState(() => _confirmClose = false),
@@ -738,7 +736,9 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
       beaches = await widget.api.riskZoneBeaches();
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = 'Não foi possível carregar as áreas de banho: $error');
+      setState(
+        () => _error = 'Não foi possível carregar as áreas de banho: $error',
+      );
       return;
     }
     if (!mounted) return;
@@ -772,7 +772,7 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
                 children: [
                   const Text(
                     'Lotação observada em campo',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 6),
                   const Text(
@@ -789,10 +789,15 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
                       isDense: true,
                     ),
                     items: beaches
-                        .map((b) => DropdownMenuItem(
-                              value: b.id,
-                              child: Text(b.name, overflow: TextOverflow.ellipsis),
-                            ))
+                        .map(
+                          (b) => DropdownMenuItem(
+                            value: b.id,
+                            child: Text(
+                              b.name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
                         .toList(),
                     onChanged: (v) {
                       if (v != null) setModalState(() => currentBeachId = v);
@@ -811,7 +816,8 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
                       ])
                         FilledButton.tonal(
                           onPressed: () =>
-                              Navigator.of(ctx).pop('$currentBeachId|${entry.$1}'),
+                              Navigator.of(ctx)
+                                  .pop('$currentBeachId|${entry.$1}'),
                           child: Text(entry.$2),
                         ),
                     ],
@@ -868,7 +874,7 @@ class _ShiftPanelState extends State<ShiftPanel> with WidgetsBindingObserver {
               position == null
                   ? 'Leia a localização atual do aparelho'
                   : '${formatCoordinate(position.latitude)}, ${formatCoordinate(position.longitude)}'
-                      ' · ${formatAccuracy(position.accuracyMeters)}',
+                        ' · ${formatAccuracy(position.accuracyMeters)}',
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -902,35 +908,35 @@ class _DestinationChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? AppColors.ocean950 : Colors.white,
-      shape: StadiumBorder(
+      color: selected ? AppColors.ocean50 : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
         side: BorderSide(
-          color: selected ? AppColors.ocean950 : AppColors.ocean200,
+          color: selected ? AppColors.ocean300 : AppColors.ocean100,
         ),
       ),
       child: InkWell(
         onTap: onTap,
-        customBorder: const StadiumBorder(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 15,
-                color: selected ? Colors.white : AppColors.ocean700,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : AppColors.ocean950,
+        borderRadius: BorderRadius.circular(10),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 15, color: AppColors.ocean700),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ocean950,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -994,7 +1000,7 @@ class _TargetTile extends StatelessWidget {
                       target.name,
                       style: const TextStyle(
                         fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: AppColors.ocean950,
                       ),
                     ),
@@ -1007,7 +1013,7 @@ class _TargetTile extends StatelessWidget {
                           'raio ${formatDistance(target.coverageRadiusMeters!.toDouble())}',
                       ].join(' · '),
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         color: AppColors.ocean700,
                       ),
                     ),
@@ -1033,21 +1039,21 @@ class _HeroMetaPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+        color: AppColors.sand50,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.ocean100),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: AppColors.ocean200),
+          Icon(icon, size: 14, color: AppColors.ocean700),
           const SizedBox(width: 6),
           Text(
             label,
             style: const TextStyle(
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: Colors.white,
+              color: AppColors.ocean900,
             ),
           ),
         ],

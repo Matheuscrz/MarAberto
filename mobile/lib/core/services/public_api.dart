@@ -120,6 +120,30 @@ class PublicApi {
     return BeachOccupancy.fromJson(data as Map<String, dynamic>);
   }
 
+  Future<BeachWeather?> fetchBeachWeather(String beachId) async {
+    try {
+      final data = await _client.getJson(
+        '/api/v1/beaches/${Uri.encodeComponent(beachId)}/weather',
+      );
+      if (data is! Map<String, dynamic>) return null;
+      return BeachWeather.fromJson(data);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<BeachTide?> fetchBeachTide(String beachId) async {
+    try {
+      final data = await _client.getJson(
+        '/api/v1/tides/beaches/${Uri.encodeComponent(beachId)}',
+      );
+      if (data is! Map<String, dynamic>) return null;
+      return BeachTide.fromJson(data);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> sendOccupancySample({
     required double latitude,
     required double longitude,

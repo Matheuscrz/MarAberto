@@ -621,3 +621,97 @@ class SosResult {
     );
   }
 }
+
+class BeachWeather {
+  const BeachWeather({
+    required this.enabled,
+    required this.available,
+    required this.stale,
+    this.temperatureC,
+    this.windSpeedKmh,
+    this.humidityPercent,
+    this.conditionLabel,
+    this.fetchedAt,
+    this.recommendations = const [],
+  });
+
+  final bool enabled;
+  final bool available;
+  final bool stale;
+  final double? temperatureC;
+  final double? windSpeedKmh;
+  final int? humidityPercent;
+  final String? conditionLabel;
+  final DateTime? fetchedAt;
+  final List<String> recommendations;
+
+  factory BeachWeather.fromJson(Map<String, dynamic> json) {
+    final current = json['current'] as Map<String, dynamic>?;
+    final recs = (json['recommendations'] as List?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        const <String>[];
+    return BeachWeather(
+      enabled: json['enabled'] == true,
+      available: json['available'] == true,
+      stale: json['stale'] == true,
+      temperatureC: (current?['temperatureC'] as num?)?.toDouble(),
+      windSpeedKmh: (current?['windSpeedKmh'] as num?)?.toDouble(),
+      humidityPercent: (current?['humidityPercent'] as num?)?.toInt(),
+      conditionLabel: current?['conditionLabel']?.toString(),
+      fetchedAt: DateTime.tryParse(json['fetchedAt']?.toString() ?? ''),
+      recommendations: recs,
+    );
+  }
+}
+
+class TideEvent {
+  const TideEvent({
+    required this.time,
+    required this.levelMeters,
+    required this.type,
+  });
+
+  final String time;
+  final double levelMeters;
+  final String type;
+
+  factory TideEvent.fromJson(Map<String, dynamic> json) {
+    return TideEvent(
+      time: (json['time'] ?? '').toString(),
+      levelMeters: (json['levelMeters'] as num?)?.toDouble() ?? 0.0,
+      type: (json['type'] ?? 'LOW').toString(),
+    );
+  }
+}
+
+class BeachTide {
+  const BeachTide({
+    required this.available,
+    required this.stale,
+    this.harborName,
+    this.institution,
+    this.events = const [],
+  });
+
+  final bool available;
+  final bool stale;
+  final String? harborName;
+  final String? institution;
+  final List<TideEvent> events;
+
+  factory BeachTide.fromJson(Map<String, dynamic> json) {
+    final events = (json['events'] as List?)
+            ?.whereType<Map<String, dynamic>>()
+            .map(TideEvent.fromJson)
+            .toList() ??
+        const <TideEvent>[];
+    return BeachTide(
+      available: json['available'] == true,
+      stale: json['stale'] == true,
+      harborName: json['harborName']?.toString(),
+      institution: json['institution']?.toString(),
+      events: events,
+    );
+  }
+}

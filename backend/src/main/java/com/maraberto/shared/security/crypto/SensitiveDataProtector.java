@@ -22,6 +22,7 @@ public class SensitiveDataProtector {
     public static final String AAD_OCCURRENCE_SUMMARY = "maraberto:occurrence-summary:v1";
     public static final String AAD_OCCURRENCE_OUTCOME = "maraberto:occurrence-outcome:v1";
     public static final String AAD_OCCURRENCE_VICTIM = "maraberto:occurrence-victim:v1";
+    public static final String AAD_WEATHER_API_KEY = "maraberto:weather-api-key:v1";
     public static final String REDACTED = "[REDACTED]";
 
     private final FieldEncryptor encryptor;

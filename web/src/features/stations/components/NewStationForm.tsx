@@ -162,7 +162,7 @@ export function NewStationForm({ beaches, onCreated }: NewStationFormProps) {
     <Card>
       <form onSubmit={submit} className="grid gap-3">
         <div>
-          <h2 className="flex items-center gap-1.5 text-sm font-black text-ocean-950">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ocean-950">
             <MapPinPlus aria-hidden="true" className="size-4 text-ocean-600" />
             Cadastrar estrutura aqui
           </h2>

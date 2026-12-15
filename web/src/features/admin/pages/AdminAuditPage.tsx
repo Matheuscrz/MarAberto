@@ -360,7 +360,7 @@ function AuditEntryCard({ entry }: { readonly entry: AuditEntry }) {
           {details.map(([key, value]) => (
             <li
               key={key}
-              className="rounded-lg border border-ocean-100 bg-ocean-50 px-2 py-0.5 text-[10px] text-ocean-700"
+              className="rounded-lg border border-ocean-100 bg-ocean-50 px-2 py-0.5 text-[11px] text-ocean-700"
             >
               <span className="font-bold">{sanitizeText(key, 40)}</span>
               {": "}

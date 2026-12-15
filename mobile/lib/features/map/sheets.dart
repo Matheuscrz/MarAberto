@@ -26,7 +26,7 @@ void showStationSheet(
           ? 'Base móvel ativa'
           : 'Posto fixo${station.beachName != null ? ' · ${station.beachName}' : ''}',
       badgeColor: AppColors.ocean950,
-      badgeLabel: station.isMobile ? 'BASE MÓVEL' : 'POSTO FIXO',
+      badgeLabel: station.isMobile ? 'Base móvel' : 'Posto fixo',
       photoUrls: station.photoUrls,
       api: api,
       onOpenRoute: () => _openRoute(station.latitude, station.longitude),
@@ -50,7 +50,7 @@ void showFlagSheet(
       title: signal.flag.label,
       subtitle: subtitle,
       badgeColor: signal.flag.color,
-      badgeLabel: signal.isExpired ? 'DESATUALIZADA' : 'BANDEIRA VIGENTE',
+      badgeLabel: signal.isExpired ? 'Desatualizada' : 'Bandeira vigente',
       notes: signal.notes,
       extraInfo: signal.stationName != null
           ? 'Lançada por: ${signal.stationName}'
@@ -75,7 +75,7 @@ void showUnmappedSignalSheet(
       title: signal.flag.label,
       subtitle: 'Alerta em área ainda não mapeada',
       badgeColor: signal.flag.color,
-      badgeLabel: 'ÁREA NÃO MAPEADA',
+      badgeLabel: 'Área não mapeada',
       notes: signal.notes,
       photoUrls: signal.photoUrls,
       api: api,
@@ -112,13 +112,13 @@ void showRiskZoneSheet(
                   ),
                   decoration: BoxDecoration(
                     color: zone.strokeColor,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     '${zone.severity} · ${zone.kind == 'PERMANENT' ? 'Permanente' : 'Temporária'}',
                     style: const TextStyle(
                       color: Colors.white,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       fontSize: 11,
                     ),
                   ),
@@ -129,7 +129,7 @@ void showRiskZoneSheet(
                 zone.name,
                 style: const TextStyle(
                   fontSize: 19,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: AppColors.ocean950,
                 ),
               ),
@@ -190,14 +190,14 @@ class _PinDetailScaffold extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: badgeColor,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
                   badgeLabel,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 11,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -205,7 +205,7 @@ class _PinDetailScaffold extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               title,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 4),
             Text(

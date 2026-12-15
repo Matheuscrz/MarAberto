@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:mobile/app/theme.dart';
@@ -74,6 +75,8 @@ class BeachDetailSheet extends StatefulWidget {
 class _BeachDetailSheetState extends State<BeachDetailSheet> {
   BeachDetail? _detail;
   BeachOccupancy? _occupancy;
+  BeachWeather? _weather;
+  BeachTide? _tide;
   List<BeachFlagSignal> _beachFlags = const [];
   String? _selectedSectorId;
   bool _loading = true;
@@ -89,11 +92,13 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
   List<BeachFlagSignal> _filterBeachFlags(List<BeachFlagSignal> source) {
     final nameLower = widget.summary.name.toLowerCase();
     return source
-        .where((f) =>
-            !f.isExpired &&
-            (f.beachId == widget.summary.id ||
-                (f.beachId.isEmpty &&
-                    f.beachName.toLowerCase() == nameLower)))
+        .where(
+          (f) =>
+              !f.isExpired &&
+              (f.beachId == widget.summary.id ||
+                  (f.beachId.isEmpty &&
+                      f.beachName.toLowerCase() == nameLower)),
+        )
         .toList();
   }
 
@@ -103,6 +108,8 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
         widget.api.fetchBeachDetail(widget.summary.id),
         widget.api.fetchBeachOccupancy(widget.summary.id),
         widget.api.fetchFlags(beachId: widget.summary.id),
+        widget.api.fetchBeachWeather(widget.summary.id),
+        widget.api.fetchBeachTide(widget.summary.id),
       ]);
       if (!mounted) return;
       final fetchedFlags = (results[2] as List<BeachFlagSignal>)
@@ -111,6 +118,8 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
       setState(() {
         _detail = results[0] as BeachDetail;
         _occupancy = results[1] as BeachOccupancy;
+        _weather = results[3] as BeachWeather?;
+        _tide = results[4] as BeachTide?;
         if (fetchedFlags.isNotEmpty) {
           _beachFlags = fetchedFlags;
         }
@@ -128,9 +137,9 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
     final nameLower = widget.summary.name.toLowerCase();
 
     final beachStations = widget.stations
-        .where((s) =>
-            s.beachName != null &&
-            s.beachName!.toLowerCase() == nameLower)
+        .where(
+          (s) => s.beachName != null && s.beachName!.toLowerCase() == nameLower,
+        )
         .toList();
 
     final nearbyZones = widget.riskZones.where((z) {
@@ -202,9 +211,8 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                   widget.summary.name,
                                   style: const TextStyle(
                                     fontSize: 20,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     color: AppColors.ocean950,
-                                    letterSpacing: -0.3,
                                   ),
                                 ),
                                 const SizedBox(height: 3),
@@ -264,7 +272,7 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                           _occupancy!.displayLabel,
                                           style: const TextStyle(
                                             fontSize: 14,
-                                            fontWeight: FontWeight.w800,
+                                            fontWeight: FontWeight.w600,
                                             color: AppColors.ocean950,
                                           ),
                                         ),
@@ -277,7 +285,8 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                       Icon(
                                         active
                                             ? Icons.check_circle_rounded
-                                            : Icons.pause_circle_outline_rounded,
+                                            : Icons
+                                                  .pause_circle_outline_rounded,
                                         size: 14,
                                         color: active
                                             ? const Color(0xFF16A34A)
@@ -313,7 +322,7 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                             'Ativar',
                                             style: TextStyle(
                                               fontSize: 12,
-                                              fontWeight: FontWeight.w700,
+                                              fontWeight: FontWeight.w600,
                                             ),
                                           ),
                                         ),
@@ -325,6 +334,19 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                           },
                         ),
 
+                      if (_weather != null &&
+                          _weather!.enabled &&
+                          _weather!.available) ...[
+                        const SizedBox(height: 16),
+                        _WeatherSection(weather: _weather!),
+                      ],
+                      if (_tide != null &&
+                          _tide!.available &&
+                          _tide!.events.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        _TideSection(tide: _tide!),
+                      ],
+
                       // Active flags
                       const SizedBox(height: 18),
                       _SectionLabel(
@@ -333,7 +355,8 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                       const SizedBox(height: 8),
                       if (_beachFlags.isEmpty)
                         const _EmptySectionBox(
-                          text: 'Nenhuma bandeira vigente registrada nesta área.',
+                          text:
+                              'Nenhuma bandeira vigente registrada nesta área.',
                         )
                       else
                         ..._beachFlags.map(
@@ -370,7 +393,7 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                         f.flag.label,
                                         style: const TextStyle(
                                           fontSize: 14,
-                                          fontWeight: FontWeight.w800,
+                                          fontWeight: FontWeight.w600,
                                           color: AppColors.ocean950,
                                         ),
                                       ),
@@ -385,8 +408,9 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                       if (f.notes != null &&
                                           f.notes!.trim().isNotEmpty)
                                         Padding(
-                                          padding:
-                                              const EdgeInsets.only(top: 3),
+                                          padding: const EdgeInsets.only(
+                                            top: 3,
+                                          ),
                                           child: Text(
                                             f.notes!,
                                             style: const TextStyle(
@@ -406,9 +430,7 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                       // Risk zones
                       if (nearbyZones.isNotEmpty) ...[
                         const SizedBox(height: 14),
-                        _SectionLabel(
-                          'ÁREAS DE RISCO (${nearbyZones.length})',
-                        ),
+                        _SectionLabel('ÁREAS DE RISCO (${nearbyZones.length})'),
                         const SizedBox(height: 8),
                         ...nearbyZones.map(
                           (z) => Container(
@@ -437,15 +459,16 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                         z.name,
                                         style: const TextStyle(
                                           fontSize: 13,
-                                          fontWeight: FontWeight.w800,
+                                          fontWeight: FontWeight.w600,
                                           color: AppColors.coral900,
                                         ),
                                       ),
                                       if (z.description != null &&
                                           z.description!.isNotEmpty)
                                         Padding(
-                                          padding:
-                                              const EdgeInsets.only(top: 2),
+                                          padding: const EdgeInsets.only(
+                                            top: 2,
+                                          ),
                                           child: Text(
                                             z.description!,
                                             style: const TextStyle(
@@ -466,7 +489,9 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                       // Unmapped alerts nearby
                       if (nearbyAlerts.isNotEmpty) ...[
                         const SizedBox(height: 14),
-                        _SectionLabel('ALERTAS PRÓXIMOS (${nearbyAlerts.length})'),
+                        _SectionLabel(
+                          'ALERTAS PRÓXIMOS (${nearbyAlerts.length})',
+                        ),
                         const SizedBox(height: 8),
                         ...nearbyAlerts.map(
                           (a) => Container(
@@ -533,7 +558,7 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                     st.name,
                                     style: const TextStyle(
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w600,
                                       color: AppColors.ocean950,
                                     ),
                                   ),
@@ -579,8 +604,10 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                               borderRadius: BorderRadius.circular(14),
                               onTap: () {
                                 setState(() => _selectedSectorId = s.id);
-                                widget.onSelectSector
-                                    ?.call(s.id, geomSector?.center);
+                                widget.onSelectSector?.call(
+                                  s.id,
+                                  geomSector?.center,
+                                );
                               },
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
@@ -602,7 +629,7 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                         s.label,
                                         style: TextStyle(
                                           fontSize: 14,
-                                          fontWeight: FontWeight.w700,
+                                          fontWeight: FontWeight.w600,
                                           color: selected
                                               ? Colors.white
                                               : AppColors.ocean950,
@@ -614,7 +641,7 @@ class _BeachDetailSheetState extends State<BeachDetailSheet> {
                                         'No mapa',
                                         style: TextStyle(
                                           fontSize: 11,
-                                          fontWeight: FontWeight.w700,
+                                          fontWeight: FontWeight.w600,
                                           color: AppColors.ocean200,
                                         ),
                                       )
@@ -650,10 +677,9 @@ class _SectionLabel extends StatelessWidget {
     return Text(
       text,
       style: const TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w800,
-        letterSpacing: 0.8,
-        color: AppColors.ocean600,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: AppColors.ocean900,
       ),
     );
   }
@@ -676,6 +702,369 @@ class _EmptySectionBox extends StatelessWidget {
       child: Text(
         text,
         style: const TextStyle(fontSize: 12, color: AppColors.ocean700),
+      ),
+    );
+  }
+}
+
+class _WeatherSection extends StatelessWidget {
+  const _WeatherSection({required this.weather});
+
+  final BeachWeather weather;
+
+  @override
+  Widget build(BuildContext context) {
+    final temp = weather.temperatureC != null
+        ? '${weather.temperatureC!.round()}°C'
+        : '—';
+    final wind = weather.windSpeedKmh != null
+        ? '${weather.windSpeedKmh!.round()} km/h'
+        : null;
+    final humidity =
+        weather.humidityPercent != null ? '${weather.humidityPercent}%' : null;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                LucideIcons.cloudSun,
+                size: 16,
+                color: AppColors.ocean700,
+              ),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'Clima no local',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ocean950,
+                  ),
+                ),
+              ),
+              if (weather.stale)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF3C7),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text(
+                    'Desatualizado',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF92400E),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                temp,
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                  color: AppColors.ocean950,
+                ),
+              ),
+              if (weather.conditionLabel != null &&
+                  weather.conditionLabel!.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    weather.conditionLabel!,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.inkMuted,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ] else
+                const Spacer(),
+              if (wind != null) ...[
+                const Icon(
+                  LucideIcons.wind,
+                  size: 14,
+                  color: AppColors.inkMuted,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  wind,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                    color: AppColors.ocean800,
+                  ),
+                ),
+              ],
+              if (humidity != null) ...[
+                const SizedBox(width: 10),
+                const Icon(
+                  LucideIcons.droplets,
+                  size: 14,
+                  color: AppColors.inkMuted,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  humidity,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                    color: AppColors.ocean800,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (weather.recommendations.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Divider(color: AppColors.hairline, height: 1),
+            const SizedBox(height: 8),
+            for (final rec in weather.recommendations)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  '• $rec',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.35,
+                    color: AppColors.ocean800,
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _TideSection extends StatelessWidget {
+  const _TideSection({required this.tide});
+
+  final BeachTide tide;
+
+  ({String phase, String detail})? _describeCurrentTide() {
+    if (tide.events.isEmpty) return null;
+    final now = DateTime.now();
+    final nowMinutes = now.hour * 60 + now.minute;
+
+    final parsed = <(TideEvent event, int mins)>[];
+    for (final ev in tide.events) {
+      final parts = ev.time.split(':');
+      if (parts.length < 2) continue;
+      final h = int.tryParse(parts[0]);
+      final m = int.tryParse(parts[1]);
+      if (h != null && m != null) {
+        parsed.add((ev, h * 60 + m));
+      }
+    }
+    if (parsed.isEmpty) return null;
+    parsed.sort((a, b) => a.$2.compareTo(b.$2));
+
+    for (final item in parsed) {
+      if (item.$2 >= nowMinutes) {
+        final ev = item.$1;
+        final diff = item.$2 - nowMinutes;
+        final level = ev.levelMeters.toStringAsFixed(2);
+        if (diff <= 30) {
+          return ev.type == 'HIGH'
+              ? (
+                  phase: 'Maré cheia (pico)',
+                  detail: 'Pico de maré alta às ${ev.time} ($level m).',
+                )
+              : (
+                  phase: 'Maré seca (mínima)',
+                  detail: 'Mínima de maré baixa às ${ev.time} ($level m).',
+                );
+        }
+        return ev.type == 'HIGH'
+            ? (
+                phase: 'Maré enchente (subindo)',
+                detail: 'Água avançando na areia até às ${ev.time} ($level m).',
+              )
+            : (
+                phase: 'Maré vazante (recuando)',
+                detail: 'Água recuando até às ${ev.time} ($level m).',
+              );
+      }
+    }
+
+    final last = parsed.last.$1;
+    final level = last.levelMeters.toStringAsFixed(2);
+    return last.type == 'HIGH'
+        ? (
+            phase: 'Maré vazante (recuando)',
+            detail: 'Último pico foi às ${last.time} ($level m).',
+          )
+        : (
+            phase: 'Maré enchente (subindo)',
+            detail: 'Última mínima foi às ${last.time} ($level m).',
+          );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = _describeCurrentTide();
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                LucideIcons.waves,
+                size: 16,
+                color: AppColors.ocean700,
+              ),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'Tábua de marés',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ocean950,
+                  ),
+                ),
+              ),
+              if (tide.stale)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF3C7),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text(
+                    'Desatualizado',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF92400E),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (tide.harborName != null && tide.harborName!.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              [
+                tide.harborName!,
+                if (tide.institution != null && tide.institution!.isNotEmpty)
+                  tide.institution!,
+              ].join(' · '),
+              style: const TextStyle(fontSize: 11, color: AppColors.inkMuted),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+          if (status != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceCanvas,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.hairline),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    status.phase,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ocean950,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    status.detail,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.inkMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final ev in tide.events.take(4))
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceCanvas,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.hairline),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        ev.type == 'HIGH'
+                            ? LucideIcons.arrowUp
+                            : LucideIcons.arrowDown,
+                        size: 13,
+                        color: ev.type == 'HIGH'
+                            ? AppColors.ocean900
+                            : AppColors.inkMuted,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${ev.time} · ${ev.levelMeters.toStringAsFixed(2)} m · ${ev.type == 'HIGH' ? 'Alta' : 'Baixa'}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                          color: AppColors.ocean950,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

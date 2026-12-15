@@ -35,7 +35,7 @@ export function SosFab() {
             open
             aria-modal="true"
             aria-labelledby="sos-confirm-title"
-            className="relative m-0 w-full max-w-sm rounded-2xl border border-ocean-900/10 bg-white p-5 text-left shadow-2xl outline-none"
+            className="relative m-0 w-full max-w-sm rounded-2xl border border-ocean-900/10 bg-white p-5 text-left shadow-lg outline-none"
           >
             <button
               type="button"
@@ -47,7 +47,7 @@ export function SosFab() {
             </button>
             <h2
               id="sos-confirm-title"
-              className="flex items-center gap-2 pr-8 text-xl font-black text-ocean-950"
+              className="flex items-center gap-2 pr-8 text-xl font-semibold text-ocean-950"
             >
               <Siren
                 aria-hidden="true"
@@ -74,7 +74,7 @@ export function SosFab() {
                 <Link
                   to="/sos"
                   onClick={close}
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-coral-600 px-4 py-2 font-black text-white hover:bg-coral-500"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-coral-600 px-4 py-2 font-semibold text-white hover:bg-coral-500"
                 >
                   <Siren aria-hidden="true" className="size-5" />
                   Abrir SOS

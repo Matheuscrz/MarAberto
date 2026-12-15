@@ -107,6 +107,7 @@ public class SecurityConfig {
                                 "/api/v1/unmapped-signals/**",
                                 // A foto da sinalização aparece no mapa e na ficha: leitura pública.
                                 "/api/v1/media/**",
+                                "/api/v1/tides/beaches/*",
                                 "/api/v1/risk-zones/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/content/**").permitAll()
                         // Ocupação: amostra anônima e leitura são públicas (RF10/RNF04);

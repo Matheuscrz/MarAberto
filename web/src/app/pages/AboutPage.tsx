@@ -19,7 +19,7 @@ export function AboutPage() {
       />
 
       <Card>
-        <h2 className="flex items-center gap-1.5 text-sm font-black text-ocean-950">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ocean-950">
           <Waves aria-hidden="true" className="size-4 text-ocean-600" />O que é
         </h2>
         <p className="mt-1.5 text-xs leading-relaxed text-ocean-700">
@@ -30,7 +30,7 @@ export function AboutPage() {
       </Card>
 
       <Card>
-        <h2 className="flex items-center gap-1.5 text-sm font-black text-ocean-950">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ocean-950">
           <ShieldCheck aria-hidden="true" className="size-4 text-emerald-600" />
           Compromisso de segurança
         </h2>
@@ -42,7 +42,7 @@ export function AboutPage() {
       </Card>
 
       <Card>
-        <h2 className="flex items-center gap-1.5 text-sm font-black text-ocean-950">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ocean-950">
           <Lock aria-hidden="true" className="size-4 text-ocean-600" />
           Privacidade e código aberto
         </h2>

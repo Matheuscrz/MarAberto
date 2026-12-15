@@ -280,7 +280,7 @@ export function RiskZonesManagementPage() {
     <div className="grid gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ocean-900/10 bg-white p-4 shadow-sm">
         <div>
-          <h2 className="text-lg font-black text-ocean-950">Zonas de risco</h2>
+          <h2 className="text-lg font-semibold text-ocean-950">Zonas de risco</h2>
           <p className="text-xs text-ocean-700">
             Delimite correntes de retorno, pedras, valas e outros perigos no
             mapa para orientar banhistas e equipes.
@@ -327,11 +327,11 @@ export function RiskZonesManagementPage() {
           className="grid gap-4 rounded-2xl border border-ocean-900/10 bg-white p-4 shadow-sm"
         >
           <div className="flex items-center justify-between border-b border-ocean-100 pb-2">
-            <h3 className="text-sm font-black text-ocean-950">
+            <h3 className="text-sm font-semibold text-ocean-950">
               {editingId ? "Editar zona de risco" : "Cadastrar zona de risco"}
             </h3>
             <span
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[10px] font-black uppercase text-white"
+              className="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-semibold text-white"
               style={{ backgroundColor: RISK_TYPE_COLOR[riskType] }}
             >
               <AlertTriangle aria-hidden="true" className="size-3" />
@@ -519,17 +519,17 @@ export function RiskZonesManagementPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-black uppercase text-white"
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-white"
                         style={{ backgroundColor: zone.color }}
                       >
                         {RISK_TYPE_LABEL[zone.riskType]}
                       </span>
                       <span
                         className={[
-                          "rounded-md px-2 py-0.5 text-[10px] font-bold uppercase",
+                          "rounded-md px-2 py-0.5 text-[11px] font-bold",
                           zone.active
                             ? "bg-emerald-100 text-emerald-900"
-                            : "bg-slate-200 text-slate-700",
+                            : "bg-ocean-200 text-ocean-800",
                         ].join(" ")}
                       >
                         {zone.active ? "Ativa" : "Inativa"}
@@ -539,7 +539,7 @@ export function RiskZonesManagementPage() {
                       </span>
                     </div>
 
-                    <h3 className="mt-1 text-sm font-black text-ocean-950">
+                    <h3 className="mt-1 text-sm font-semibold text-ocean-950">
                       {sanitizeText(zone.name, 120)}
                     </h3>
                     <p className="text-xs font-semibold text-ocean-700">

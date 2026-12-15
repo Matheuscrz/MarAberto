@@ -137,7 +137,7 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: const Text(
           'Revelar dados da vítima',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -333,9 +333,8 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
                         'Ocorrência #${occurrence.number}',
                         style: const TextStyle(
                           fontSize: 20,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: AppColors.ocean950,
-                          letterSpacing: -0.4,
                         ),
                       ),
                       const SizedBox(height: 4),

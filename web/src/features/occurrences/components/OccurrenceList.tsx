@@ -83,12 +83,12 @@ function OccurrenceCard({
         <p className="flex flex-wrap items-center gap-1.5 font-bold text-ocean-950">
           <span className="font-mono">#{occurrence.number}</span>
           {NATURE_LABEL[occurrence.nature]}
-          <span className="rounded-full border border-ocean-200 bg-ocean-50 px-2 py-0.5 text-[10px] font-semibold text-ocean-700">
+          <span className="rounded-full border border-ocean-200 bg-ocean-50 px-2 py-0.5 text-[11px] font-semibold text-ocean-700">
             {ORIGIN_LABEL[occurrence.origin]}
           </span>
         </p>
         <span
-          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${STATUS_STYLE[occurrence.status]}`}
+          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${STATUS_STYLE[occurrence.status]}`}
         >
           {STATUS_LABEL[occurrence.status]}
         </span>
@@ -114,7 +114,7 @@ function OccurrenceCard({
         ) : null}
       </p>
 
-      <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-ocean-500">
+      <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-ocean-500">
         <span
           className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-bold ${ciosp}`}
         >

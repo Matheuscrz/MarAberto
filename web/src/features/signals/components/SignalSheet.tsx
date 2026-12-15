@@ -32,12 +32,12 @@ export function SignalSheet({ signal, onClose }: SignalSheetProps) {
         open
         aria-modal="false"
         aria-label={`Sinalização da ${sanitizeText(signal.beachName)}`}
-        className="relative m-0 block max-h-[70dvh] w-full overflow-y-auto rounded-2xl border border-ocean-900/10 bg-white/95 p-4 shadow-2xl backdrop-blur"
+        className="relative m-0 block max-h-[70dvh] w-full overflow-y-auto rounded-2xl border border-ocean-900/10 bg-white/95 p-4 shadow-lg backdrop-blur"
       >
         <div className="flex items-start justify-between gap-2 border-b border-ocean-100 pb-3">
           <div>
             <FlagBadge flag={signal.flag} />
-            <h2 className="mt-2 text-base font-black text-ocean-950">
+            <h2 className="mt-2 text-base font-semibold text-ocean-950">
               {sanitizeText(signal.beachName)}
             </h2>
             <p className="flex items-center gap-1 text-xs text-ocean-600">

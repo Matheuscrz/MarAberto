@@ -1,4 +1,6 @@
 import 'dart:ui' as ui;
+
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -58,7 +60,9 @@ class _PublicMapPageState extends State<PublicMapPage> {
     super.initState();
     widget.controller.addListener(_onControllerUpdated);
     widget.focusRequests?.addListener(_onExternalFocusRequested);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _onExternalFocusRequested());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _onExternalFocusRequested(),
+    );
   }
 
   @override
@@ -198,10 +202,8 @@ class _PublicMapPageState extends State<PublicMapPage> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => SosSheet(
-        api: widget.api,
-        locationService: widget.locationService,
-      ),
+      builder: (_) =>
+          SosSheet(api: widget.api, locationService: widget.locationService),
     );
   }
 
@@ -227,10 +229,12 @@ class _PublicMapPageState extends State<PublicMapPage> {
             polygons.add(
               Polygon(
                 points: ring,
-                color: AppColors.ocean400
-                    .withValues(alpha: isBeachSelected ? 0.18 : 0.10),
-                borderColor:
-                    isBeachSelected ? AppColors.ocean800 : AppColors.ocean600,
+                color: AppColors.ocean400.withValues(
+                  alpha: isBeachSelected ? 0.18 : 0.10,
+                ),
+                borderColor: isBeachSelected
+                    ? AppColors.ocean800
+                    : AppColors.ocean600,
                 borderStrokeWidth: isBeachSelected ? 2.5 : 1.5,
               ),
             );
@@ -240,10 +244,9 @@ class _PublicMapPageState extends State<PublicMapPage> {
             for (final ring in sector.rings) {
               final poly = Polygon(
                 points: ring,
-                color: (isSectorSelected
-                        ? AppColors.ocean600
-                        : AppColors.ocean500)
-                    .withValues(alpha: isSectorSelected ? 0.42 : 0.14),
+                color:
+                    (isSectorSelected ? AppColors.ocean600 : AppColors.ocean500)
+                        .withValues(alpha: isSectorSelected ? 0.42 : 0.14),
                 borderColor: isSectorSelected
                     ? AppColors.ocean950
                     : AppColors.ocean700,
@@ -312,11 +315,8 @@ class _PublicMapPageState extends State<PublicMapPage> {
                 height: 52,
                 alignment: Alignment.topCenter,
                 child: GestureDetector(
-                  onTap: () => showFlagSheet(
-                    context,
-                    signal: signal,
-                    api: widget.api,
-                  ),
+                  onTap: () =>
+                      showFlagSheet(context, signal: signal, api: widget.api),
                   child: _MapPin(
                     color: signal.flag.color,
                     icon: Icons.flag_rounded,
@@ -354,10 +354,7 @@ class _PublicMapPageState extends State<PublicMapPage> {
         if (ctrl.position != null) {
           markers.add(
             Marker(
-              point: LatLng(
-                ctrl.position!.latitude,
-                ctrl.position!.longitude,
-              ),
+              point: LatLng(ctrl.position!.latitude, ctrl.position!.longitude),
               width: 42,
               height: 42,
               child: Container(
@@ -386,13 +383,13 @@ class _PublicMapPageState extends State<PublicMapPage> {
         final searchMatches = _searchQuery.trim().isEmpty
             ? const <BeachSummary>[]
             : ctrl.nearbyBeaches
-                .where(
-                  (b) => b.name
-                      .toLowerCase()
-                      .contains(_searchQuery.trim().toLowerCase()),
-                )
-                .take(4)
-                .toList();
+                  .where(
+                    (b) => b.name.toLowerCase().contains(
+                      _searchQuery.trim().toLowerCase(),
+                    ),
+                  )
+                  .take(4)
+                  .toList();
 
         return Stack(
           children: [
@@ -414,8 +411,9 @@ class _PublicMapPageState extends State<PublicMapPage> {
                       final mapData = ctrl.beachMaps[beach.id];
                       if (mapData == null) continue;
                       for (final sector in mapData.sectors) {
-                        if (sector.rings
-                            .any((r) => _pointInPolygon(point, r))) {
+                        if (sector.rings.any(
+                          (r) => _pointInPolygon(point, r),
+                        )) {
                           _focusBeach(
                             beach,
                             sectorId: sector.id,
@@ -424,8 +422,7 @@ class _PublicMapPageState extends State<PublicMapPage> {
                           return;
                         }
                       }
-                      if (mapData.rings
-                          .any((r) => _pointInPolygon(point, r))) {
+                      if (mapData.rings.any((r) => _pointInPolygon(point, r))) {
                         _focusBeach(beach);
                         return;
                       }
@@ -463,8 +460,8 @@ class _PublicMapPageState extends State<PublicMapPage> {
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(28),
-                        boxShadow: AppColors.softShadow,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.ocean100),
                       ),
                       child: Row(
                         children: [
@@ -480,7 +477,7 @@ class _PublicMapPageState extends State<PublicMapPage> {
                               onChanged: (v) =>
                                   setState(() => _searchQuery = v),
                               decoration: const InputDecoration(
-                                hintText: 'Buscar praia, rio ou área...',
+                                hintText: 'Buscar praia, rio ou área',
                                 border: InputBorder.none,
                                 enabledBorder: InputBorder.none,
                                 focusedBorder: InputBorder.none,
@@ -489,8 +486,8 @@ class _PublicMapPageState extends State<PublicMapPage> {
                                 contentPadding: EdgeInsets.zero,
                               ),
                               style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
                                 color: AppColors.ocean950,
                               ),
                             ),
@@ -502,9 +499,9 @@ class _PublicMapPageState extends State<PublicMapPage> {
                                 setState(() => _searchQuery = '');
                               },
                               icon: const Icon(
-                                Icons.close_rounded,
-                                size: 20,
-                                color: AppColors.ocean600,
+                                LucideIcons.x,
+                                size: 18,
+                                color: AppColors.inkMuted,
                               ),
                             ),
                           ListenableBuilder(
@@ -515,23 +512,23 @@ class _PublicMapPageState extends State<PublicMapPage> {
                                 onTap: widget.onOpenLogin,
                                 borderRadius: BorderRadius.circular(999),
                                 child: CircleAvatar(
-                                  radius: 17,
+                                  radius: 16,
                                   backgroundColor: session != null
                                       ? AppColors.ocean950
-                                      : AppColors.ocean50,
+                                      : AppColors.surfaceMuted,
                                   child: session != null
                                       ? Text(
                                           session.initials,
                                           style: const TextStyle(
                                             fontSize: 12,
-                                            fontWeight: FontWeight.w800,
+                                            fontWeight: FontWeight.w600,
                                             color: Colors.white,
                                           ),
                                         )
                                       : const Icon(
-                                          Icons.person_rounded,
-                                          size: 19,
-                                          color: AppColors.ocean700,
+                                          LucideIcons.user,
+                                          size: 16,
+                                          color: AppColors.ocean800,
                                         ),
                                 ),
                               );
@@ -545,8 +542,8 @@ class _PublicMapPageState extends State<PublicMapPage> {
                         margin: const EdgeInsets.only(top: 6),
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: AppColors.softShadow,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.ocean100),
                         ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -562,7 +559,7 @@ class _PublicMapPageState extends State<PublicMapPage> {
                                   title: Text(
                                     b.name,
                                     style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w600,
                                       color: AppColors.ocean950,
                                     ),
                                   ),
@@ -584,74 +581,103 @@ class _PublicMapPageState extends State<PublicMapPage> {
                               .toList(),
                         ),
                       ),
-                    const SizedBox(height: 10),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          ListenableBuilder(
-                            listenable: widget.authController,
-                            builder: (context, _) {
-                              if (!widget.authController.isAuthenticated) {
-                                return const SizedBox.shrink();
-                              }
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: ActionChip(
-                                  onPressed: widget.onOpenLogin,
-                                  avatar: const Icon(
-                                    Icons.shield_rounded,
-                                    size: 16,
-                                    color: Colors.white,
-                                  ),
-                                  label: const Text(
-                                    'Painel SOS',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 12.5,
+                    const SizedBox(height: 8),
+                    ShaderMask(
+                      shaderCallback: (bounds) => const LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: [
+                          Colors.white,
+                          Colors.white,
+                          Colors.transparent,
+                        ],
+                        stops: [0.0, 0.92, 1.0],
+                      ).createShader(bounds),
+                      blendMode: BlendMode.dstIn,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.only(right: 16),
+                        child: Row(
+                          children: [
+                            ListenableBuilder(
+                              listenable: widget.authController,
+                              builder: (context, _) {
+                                if (!widget.authController.isAuthenticated) {
+                                  return const SizedBox.shrink();
+                                }
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: Material(
+                                    color: AppColors.ocean950,
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: InkWell(
+                                      onTap: widget.onOpenLogin,
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: const SizedBox(
+                                        height: 36,
+                                        child: Padding(
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                LucideIcons.shield,
+                                                size: 14,
+                                                color: Colors.white,
+                                              ),
+                                              SizedBox(width: 6),
+                                              Text(
+                                                'Painel SOS',
+                                                style: TextStyle(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                  backgroundColor: AppColors.ocean950,
-                                  side: BorderSide.none,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                          _LayerChip(
-                            label: 'Praias',
-                            icon: Icons.waves_rounded,
-                            selected: _showBeaches,
-                            onSelected: (v) =>
-                                setState(() => _showBeaches = v),
-                          ),
-                          const SizedBox(width: 8),
-                          _LayerChip(
-                            label: 'Postos',
-                            icon: Icons.support_rounded,
-                            selected: ctrl.showStations,
-                            onSelected: (v) =>
-                                ctrl.toggleLayer(stationsLayer: v),
-                          ),
-                          const SizedBox(width: 8),
-                          _LayerChip(
-                            label: 'Bandeiras',
-                            icon: Icons.flag_rounded,
-                            selected: ctrl.showFlags,
-                            onSelected: (v) => ctrl.toggleLayer(flagsLayer: v),
-                          ),
-                          const SizedBox(width: 8),
-                          _LayerChip(
-                            label: 'Zonas de risco',
-                            icon: Icons.warning_rounded,
-                            selected: ctrl.showRiskZones,
-                            onSelected: (v) =>
-                                ctrl.toggleLayer(riskZonesLayer: v),
-                          ),
-                        ],
+                                );
+                              },
+                            ),
+                            _LayerChip(
+                              label: 'Praias',
+                              icon: LucideIcons.waves,
+                              selected: _showBeaches,
+                              onSelected: (v) =>
+                                  setState(() => _showBeaches = v),
+                            ),
+                            const SizedBox(width: 8),
+                            _LayerChip(
+                              label: 'Postos',
+                              icon: LucideIcons.lifeBuoy,
+                              selected: ctrl.showStations,
+                              onSelected: (v) =>
+                                  ctrl.toggleLayer(stationsLayer: v),
+                            ),
+                            const SizedBox(width: 8),
+                            _LayerChip(
+                              label: 'Bandeiras',
+                              icon: LucideIcons.flag,
+                              selected: ctrl.showFlags,
+                              onSelected: (v) =>
+                                  ctrl.toggleLayer(flagsLayer: v),
+                            ),
+                            const SizedBox(width: 8),
+                            _LayerChip(
+                              label: 'Zonas de risco',
+                              icon: LucideIcons.triangleAlert,
+                              selected: ctrl.showRiskZones,
+                              onSelected: (v) =>
+                                  ctrl.toggleLayer(riskZonesLayer: v),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     if (ctrl.errorMessage != null)
@@ -665,7 +691,6 @@ class _PublicMapPageState extends State<PublicMapPage> {
                           color: AppColors.coral50,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: AppColors.coral200),
-                          boxShadow: AppColors.softShadow,
                         ),
                         child: Row(
                           children: [
@@ -700,7 +725,7 @@ class _PublicMapPageState extends State<PublicMapPage> {
                                 'Atualizar',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
@@ -714,107 +739,98 @@ class _PublicMapPageState extends State<PublicMapPage> {
 
             // Floating right-side controls (GPS, 193, SOS) positioned above sheet
             Positioned(
-              right: 14,
-              bottom: 138,
+              right: 16,
+              bottom: 132,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Material(
-                    color: Colors.white,
-                    shape: const CircleBorder(),
-                    elevation: 4,
-                    shadowColor: Colors.black26,
-                    child: InkWell(
-                      onTap: _centerOnUser,
-                      customBorder: const CircleBorder(),
-                      child: const SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: Icon(
-                          Icons.my_location_rounded,
-                          color: AppColors.ocean950,
-                          size: 22,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Material(
-                    color: AppColors.ocean950,
-                    borderRadius: BorderRadius.circular(24),
-                    elevation: 4,
-                    shadowColor: Colors.black26,
-                    child: InkWell(
-                      onTap: _call193,
-                      borderRadius: BorderRadius.circular(24),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 11,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.call_rounded,
-                              color: Colors.white,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              AppConfig.emergencyNumber,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
                   Container(
                     decoration: BoxDecoration(
-                      gradient: AppColors.coralAlertGradient,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
-                          color: AppColors.coral600.withValues(alpha: 0.45),
-                        ),
-                      ],
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.hairline),
+                      boxShadow: AppColors.softShadow,
                     ),
                     child: Material(
                       color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(24),
+                      shape: const CircleBorder(),
                       child: InkWell(
-                        onTap: _openSos,
-                        borderRadius: BorderRadius.circular(24),
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 13,
+                        onTap: _centerOnUser,
+                        customBorder: const CircleBorder(),
+                        child: const SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Icon(
+                            LucideIcons.locateFixed,
+                            color: AppColors.ocean950,
+                            size: 20,
                           ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Material(
+                    color: AppColors.ocean950,
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      onTap: _call193,
+                      borderRadius: BorderRadius.circular(12),
+                      child: SizedBox(
+                        height: 40,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                LucideIcons.phone,
+                                color: Colors.white,
+                                size: 16,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                AppConfig.emergencyNumber,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Material(
+                    color: AppColors.coral600,
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      onTap: _openSos,
+                      borderRadius: BorderRadius.circular(12),
+                      child: const SizedBox(
+                        height: 48,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 18),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                Icons.emergency_rounded,
+                                LucideIcons.siren,
                                 color: Colors.white,
-                                size: 20,
+                                size: 18,
                               ),
-                              SizedBox(width: 6),
+                              SizedBox(width: 8),
                               Text(
                                 'SOS',
                                 style: TextStyle(
                                   color: Colors.white,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 14,
-                                  letterSpacing: 0.6,
                                 ),
                               ),
                             ],
@@ -827,10 +843,10 @@ class _PublicMapPageState extends State<PublicMapPage> {
               ),
             ),
 
-            // Google Maps-style draggable bottom sheet
+            // Bottom sheet de áreas próximas
             DraggableScrollableSheet(
-              initialChildSize: 0.16,
-              minChildSize: 0.14,
+              initialChildSize: 0.145,
+              minChildSize: 0.135,
               maxChildSize: 0.56,
               snap: true,
               builder: (context, scrollController) {
@@ -838,13 +854,16 @@ class _PublicMapPageState extends State<PublicMapPage> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(28),
+                      top: Radius.circular(20),
+                    ),
+                    border: Border(
+                      top: BorderSide(color: AppColors.hairline),
                     ),
                     boxShadow: [
                       BoxShadow(
-                        blurRadius: 20,
+                        blurRadius: 16,
                         offset: const Offset(0, -4),
-                        color: Colors.black.withValues(alpha: 0.09),
+                        color: Colors.black.withValues(alpha: 0.04),
                       ),
                     ],
                   ),
@@ -854,10 +873,10 @@ class _PublicMapPageState extends State<PublicMapPage> {
                     children: [
                       Center(
                         child: Container(
-                          width: 40,
+                          width: 36,
                           height: 4,
                           decoration: BoxDecoration(
-                            color: AppColors.ocean200,
+                            color: AppColors.hairlineStrong,
                             borderRadius: BorderRadius.circular(999),
                           ),
                         ),
@@ -872,51 +891,49 @@ class _PublicMapPageState extends State<PublicMapPage> {
                                   : '${ctrl.nearbyBeaches.length} áreas próximas · ${ctrl.stations.length} postos',
                               style: const TextStyle(
                                 fontSize: 15,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: AppColors.ocean950,
+                                fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
                           ),
                           const Icon(
-                            Icons.keyboard_arrow_up_rounded,
-                            color: AppColors.ocean500,
+                            LucideIcons.chevronUp,
+                            size: 18,
+                            color: AppColors.inkMuted,
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       const Wrap(
-                        spacing: 12,
+                        spacing: 14,
                         runSpacing: 6,
                         children: [
                           _LegendChip(
                             color: AppColors.ocean600,
-                            icon: Icons.crop_square_rounded,
                             label: 'Área / Setor',
                           ),
                           _LegendChip(
                             color: AppColors.ocean950,
-                            icon: Icons.support_rounded,
                             label: 'Posto',
                           ),
                           _LegendChip(
                             color: Color(0xFF16A34A),
-                            icon: Icons.flag_rounded,
                             label: 'Bandeira',
                           ),
                           _LegendChip(
                             color: AppColors.coral600,
-                            icon: Icons.warning_rounded,
                             label: 'Risco',
                           ),
                         ],
                       ),
                       if (ctrl.nearbyBeaches.isNotEmpty) ...[
-                        const SizedBox(height: 16),
-                        const Divider(color: AppColors.ocean50, height: 1),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 24),
+                        Divider(color: AppColors.hairline, height: 1),
+                        const SizedBox(height: 8),
                         ...ctrl.nearbyBeaches.take(8).map((beach) {
-                          final km =
-                              (beach.distanceMeters / 1000).toStringAsFixed(1);
+                          final km = (beach.distanceMeters / 1000)
+                              .toStringAsFixed(1);
                           return ListTile(
                             contentPadding: EdgeInsets.zero,
                             leading: Container(
@@ -935,7 +952,7 @@ class _PublicMapPageState extends State<PublicMapPage> {
                             title: Text(
                               beach.name,
                               style: const TextStyle(
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 14,
                                 color: AppColors.ocean950,
                               ),
@@ -973,7 +990,8 @@ class _PublicMapPageState extends State<PublicMapPage> {
       final yi = ring[i].longitude;
       final xj = ring[j].latitude;
       final yj = ring[j].longitude;
-      final intersect = ((yi > point.longitude) != (yj > point.longitude)) &&
+      final intersect =
+          ((yi > point.longitude) != (yj > point.longitude)) &&
           (point.latitude <
               (xj - xi) * (point.longitude - yi) / (yj - yi) + xi);
       if (intersect) inside = !inside;
@@ -1056,32 +1074,38 @@ class _LayerChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: selected ? AppColors.ocean950 : Colors.white,
-      elevation: 2,
-      shadowColor: Colors.black12,
-      shape: const StadiumBorder(),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(
+          color: selected ? AppColors.ocean950 : AppColors.hairlineStrong,
+        ),
+      ),
       child: InkWell(
         onTap: () => onSelected(!selected),
-        customBorder: const StadiumBorder(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 15,
-                color: selected ? Colors.white : AppColors.ocean700,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : AppColors.ocean950,
+        borderRadius: BorderRadius.circular(10),
+        child: SizedBox(
+          height: 36,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 14,
+                  color: selected ? Colors.white : AppColors.ocean800,
                 ),
-              ),
-            ],
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: selected ? Colors.white : AppColors.ocean950,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1092,12 +1116,10 @@ class _LayerChip extends StatelessWidget {
 class _LegendChip extends StatelessWidget {
   const _LegendChip({
     required this.color,
-    required this.icon,
     required this.label,
   });
 
   final Color color;
-  final IconData icon;
   final String label;
 
   @override
@@ -1106,18 +1128,17 @@ class _LegendChip extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 18,
-          height: 18,
+          width: 8,
+          height: 8,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          child: Icon(icon, size: 11, color: Colors.white),
         ),
-        const SizedBox(width: 5),
+        const SizedBox(width: 6),
         Text(
           label,
           style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: AppColors.ocean800,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: AppColors.inkMuted,
           ),
         ),
       ],

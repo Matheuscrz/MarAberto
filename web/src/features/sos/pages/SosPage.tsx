@@ -213,7 +213,7 @@ export function SosPage() {
 
       {phase === "sent" ? (
         <Card className="border-emerald-300 bg-emerald-50">
-          <h2 className="flex items-center gap-2 text-base font-black text-emerald-950">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-emerald-950">
             <CheckCircle2
               aria-hidden="true"
               className="size-5 text-emerald-600"
@@ -256,7 +256,7 @@ export function SosPage() {
         </Card>
       ) : (
         <Card>
-          <h2 className="flex items-center gap-1.5 text-sm font-black text-ocean-950">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ocean-950">
             <Siren aria-hidden="true" className="size-4 text-coral-600" />
             Enviar localização atual
           </h2>
@@ -269,7 +269,7 @@ export function SosPage() {
           {location ? (
             <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-ocean-200 bg-ocean-50 p-2.5 text-center">
               <div>
-                <dt className="text-[10px] font-bold uppercase text-ocean-500">
+                <dt className="text-[11px] font-bold text-ocean-500">
                   Lat
                 </dt>
                 <dd className="font-mono text-xs font-bold text-ocean-950">
@@ -277,7 +277,7 @@ export function SosPage() {
                 </dd>
               </div>
               <div>
-                <dt className="text-[10px] font-bold uppercase text-ocean-500">
+                <dt className="text-[11px] font-bold text-ocean-500">
                   Lon
                 </dt>
                 <dd className="font-mono text-xs font-bold text-ocean-950">
@@ -285,7 +285,7 @@ export function SosPage() {
                 </dd>
               </div>
               <div>
-                <dt className="text-[10px] font-bold uppercase text-ocean-500">
+                <dt className="text-[11px] font-bold text-ocean-500">
                   Precisão
                 </dt>
                 <dd className="text-xs font-bold text-ocean-950">
@@ -310,7 +310,7 @@ export function SosPage() {
                 type="button"
                 onClick={send}
                 disabled={busy || !online}
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-coral-600 px-4 py-2.5 text-sm font-black text-white shadow-md transition hover:bg-coral-500 disabled:opacity-60"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-coral-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-coral-500 disabled:opacity-60"
               >
                 {phase === "sending" ? (
                   <>
@@ -334,7 +334,7 @@ export function SosPage() {
                 type="button"
                 onClick={locate}
                 disabled={busy}
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-ocean-950 px-4 py-2.5 text-sm font-black text-white transition hover:bg-ocean-900 disabled:opacity-60"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-ocean-950 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-ocean-900 disabled:opacity-60"
               >
                 {phase === "locating" ? (
                   <>

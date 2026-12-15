@@ -220,16 +220,16 @@ function ContentCard({ item }: { readonly item: EducationalContentItem }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${badge.tone}`}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ${badge.tone}`}
             >
               <BadgeIcon aria-hidden="true" className="size-3" />
               {badge.label}
             </span>
-            <span className="rounded-md bg-ocean-50 px-2 py-0.5 text-[10px] font-bold text-ocean-700">
+            <span className="rounded-md bg-ocean-50 px-2 py-0.5 text-[11px] font-bold text-ocean-700">
               {sanitizeText(item.category, 60)}
             </span>
           </div>
-          <h2 className="mt-1.5 text-base font-black text-ocean-950">
+          <h2 className="mt-1.5 text-base font-semibold text-ocean-950">
             {sanitizeText(item.title, 160)}
           </h2>
         </div>

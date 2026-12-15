@@ -39,6 +39,29 @@ class _MemorySessionStorage implements SessionStorage {
   }
 }
 
+class _MemoryBiometricAccess implements BiometricAccess {
+  bool enabled = false;
+  bool succeeds = true;
+  int authenticateCount = 0;
+
+  @override
+  Future<bool> isAvailable() async => true;
+
+  @override
+  Future<bool> isEnabled() async => enabled;
+
+  @override
+  Future<void> setEnabled(bool value) async {
+    enabled = value;
+  }
+
+  @override
+  Future<bool> authenticate({required String reason}) async {
+    authenticateCount++;
+    return succeeds;
+  }
+}
+
 class _FakeAuthApi extends OperatorApi {
   _FakeAuthApi() : super(client: ApiClient(baseUrl: 'http://localhost:8080'));
 
@@ -57,10 +80,7 @@ class _FakeAuthApi extends OperatorApi {
     required String password,
   }) async {
     if (requireMfa) {
-      return {
-        'mfaRequired': true,
-        'mfaChallengeToken': 'challenge-123',
-      };
+      return {'mfaRequired': true, 'mfaChallengeToken': 'challenge-123'};
     }
     return {
       'accessToken': _buildJwt(
@@ -143,25 +163,85 @@ void main() {
       expect(isJwtActive('token-invalido'), isFalse);
     });
 
-    test('AuthController salva login no storage e restaura sessão válida', () async {
-      final storage = _MemorySessionStorage();
-      final api = _FakeAuthApi();
-      final auth = AuthController(api: api, storage: storage);
+    test(
+      'AuthController salva login no storage e restaura sessão válida',
+      () async {
+        final storage = _MemorySessionStorage();
+        final api = _FakeAuthApi();
+        final auth = AuthController(api: api, storage: storage);
 
-      final logged = await auth.login(
-        identifier: 'ana@maraberto.org',
-        password: 'secret',
+        final logged = await auth.login(
+          identifier: 'ana@maraberto.org',
+          password: 'secret',
+        );
+        expect(logged, isTrue);
+        expect(auth.isAuthenticated, isTrue);
+        expect(storage.data, isNotNull);
+
+        // Simula reabertura do app com novo AuthController
+        final restoredAuth = AuthController(api: api, storage: storage);
+        final ok = await restoredAuth.restoreSession();
+        expect(ok, isTrue);
+        expect(restoredAuth.isAuthenticated, isTrue);
+        expect(restoredAuth.user?.name, 'Ana Costa');
+      },
+    );
+
+    test(
+      'biometria cancelada mantém sessão salva e permite tentar de novo',
+      () async {
+        final storage = _MemorySessionStorage()
+          ..data = StoredSession(
+            accessToken: _buildJwt(
+              exp: DateTime.now().toUtc().add(const Duration(hours: 1)),
+            ),
+            user: const OperatorUser(
+              id: 'op-1',
+              name: 'Ana Costa',
+              role: 'LIFEGUARD',
+              badgeNumber: 'GV-101',
+              mustChangePassword: false,
+              email: 'ana@maraberto.org',
+              mfaEnabled: false,
+            ),
+          );
+        final biometric = _MemoryBiometricAccess()
+          ..enabled = true
+          ..succeeds = false;
+        final auth = AuthController(
+          api: _FakeAuthApi(),
+          storage: storage,
+          biometricAccess: biometric,
+        );
+
+        expect(await auth.restoreSession(), isFalse);
+        expect(auth.biometricLocked, isTrue);
+        expect(storage.data, isNotNull);
+
+        biometric.succeeds = true;
+        expect(await auth.restoreSession(), isTrue);
+        expect(auth.biometricLocked, isFalse);
+        expect(auth.session?.displayName, 'Ana Costa');
+        expect(biometric.authenticateCount, 2);
+      },
+    );
+
+    test('ativar biometria exige confirmação e pode ser desativada', () async {
+      final biometric = _MemoryBiometricAccess();
+      final auth = AuthController(
+        api: _FakeAuthApi(),
+        storage: _MemorySessionStorage(),
+        biometricAccess: biometric,
       );
-      expect(logged, isTrue);
-      expect(auth.isAuthenticated, isTrue);
-      expect(storage.data, isNotNull);
+      await auth.login(identifier: 'ana@maraberto.org', password: 'secret');
 
-      // Simula reabertura do app com novo AuthController
-      final restoredAuth = AuthController(api: api, storage: storage);
-      final ok = await restoredAuth.restoreSession();
-      expect(ok, isTrue);
-      expect(restoredAuth.isAuthenticated, isTrue);
-      expect(restoredAuth.user?.name, 'Ana Costa');
+      expect(await auth.setBiometricEnabled(true), isTrue);
+      expect(auth.biometricEnabled, isTrue);
+      expect(biometric.authenticateCount, 1);
+
+      expect(await auth.setBiometricEnabled(false), isTrue);
+      expect(auth.biometricEnabled, isFalse);
+      expect(biometric.authenticateCount, 1);
     });
 
     test('AuthController descarta sessão expirada ou revogada (401)', () async {
@@ -208,53 +288,93 @@ void main() {
   });
 
   group('LoginPage', () {
-    testWidgets('valida campos vazios e exibe etapa MFA com dispositivo confiável',
-        (tester) async {
-      final storage = _MemorySessionStorage();
-      final api = _FakeAuthApi()..requireMfa = true;
-      final auth = AuthController(api: api, storage: storage);
-
-      await tester.pumpWidget(
-        MaterialApp(home: LoginPage(auth: auth)),
+    testWidgets('sessão biométrica permite tentar novamente ou usar senha', (
+      tester,
+    ) async {
+      final storage = _MemorySessionStorage()
+        ..data = StoredSession(
+          accessToken: _buildJwt(
+            exp: DateTime.now().toUtc().add(const Duration(hours: 1)),
+          ),
+          user: const OperatorUser(
+            id: 'op-1',
+            name: 'Ana Costa',
+            role: 'LIFEGUARD',
+            badgeNumber: 'GV-101',
+            mustChangePassword: false,
+            email: 'ana@maraberto.org',
+            mfaEnabled: false,
+          ),
+        );
+      final biometric = _MemoryBiometricAccess()
+        ..enabled = true
+        ..succeeds = false;
+      final auth = AuthController(
+        api: _FakeAuthApi(),
+        storage: storage,
+        biometricAccess: biometric,
       );
+      await auth.restoreSession();
+
+      await tester.pumpWidget(MaterialApp(home: LoginPage(auth: auth)));
       await tester.pumpAndSettle();
+      expect(find.text('Sessão salva neste aparelho'), findsOneWidget);
 
-      // Submit vazio mostra erro
-      await tester.tap(find.text('Entrar'));
-      await tester.pump();
-      expect(find.text('Informe usuário e senha para entrar.'), findsOneWidget);
-
-      // Preenche usuário/senha e avança para MFA
-      await tester.enterText(
-        find.byType(TextField).at(0),
-        'ana@maraberto.org',
-      );
-      await tester.enterText(find.byType(TextField).at(1), 'SenhaForte123');
-      await tester.tap(find.text('Entrar'));
+      await tester.tap(find.text('Entrar com senha'));
       await tester.pumpAndSettle();
-
-      expect(auth.mfaPending, isTrue);
-      expect(find.text('000000'), findsOneWidget);
-
-      // Marca dispositivo confiável e envia código
-      await tester.tap(find.byType(CheckboxListTile));
-      await tester.enterText(find.byType(TextField).first, '123456');
-      await tester.tap(find.text('Confirmar código'));
-      await tester.pumpAndSettle();
-
-      expect(api.lastTrustDevice, isTrue);
-      expect(auth.isAuthenticated, isTrue);
+      expect(find.text('Entrar na operação'), findsOneWidget);
+      expect(find.text('Entrar'), findsOneWidget);
     });
 
-    testWidgets('abre diálogo de recuperação de senha e envia e-mail',
-        (tester) async {
+    testWidgets(
+      'valida campos vazios e exibe etapa MFA com dispositivo confiável',
+      (tester) async {
+        final storage = _MemorySessionStorage();
+        final api = _FakeAuthApi()..requireMfa = true;
+        final auth = AuthController(api: api, storage: storage);
+
+        await tester.pumpWidget(MaterialApp(home: LoginPage(auth: auth)));
+        await tester.pumpAndSettle();
+
+        // Submit vazio mostra erro
+        await tester.tap(find.text('Entrar'));
+        await tester.pump();
+        expect(
+          find.text('Informe usuário e senha para entrar.'),
+          findsOneWidget,
+        );
+
+        // Preenche usuário/senha e avança para MFA
+        await tester.enterText(
+          find.byType(TextField).at(0),
+          'ana@maraberto.org',
+        );
+        await tester.enterText(find.byType(TextField).at(1), 'SenhaForte123');
+        await tester.tap(find.text('Entrar'));
+        await tester.pumpAndSettle();
+
+        expect(auth.mfaPending, isTrue);
+        expect(find.text('000000'), findsOneWidget);
+
+        // Marca dispositivo confiável e envia código
+        await tester.tap(find.byType(CheckboxListTile));
+        await tester.enterText(find.byType(TextField).first, '123456');
+        await tester.tap(find.text('Confirmar código'));
+        await tester.pumpAndSettle();
+
+        expect(api.lastTrustDevice, isTrue);
+        expect(auth.isAuthenticated, isTrue);
+      },
+    );
+
+    testWidgets('abre diálogo de recuperação de senha e envia e-mail', (
+      tester,
+    ) async {
       final storage = _MemorySessionStorage();
       final api = _FakeAuthApi();
       final auth = AuthController(api: api, storage: storage);
 
-      await tester.pumpWidget(
-        MaterialApp(home: LoginPage(auth: auth)),
-      );
+      await tester.pumpWidget(MaterialApp(home: LoginPage(auth: auth)));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Esqueci minha senha'));

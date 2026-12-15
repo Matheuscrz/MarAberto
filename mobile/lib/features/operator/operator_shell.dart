@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app/theme.dart';
 import 'package:mobile/core/location/location_service.dart';
@@ -46,7 +47,7 @@ class _OperatorShellState extends State<OperatorShell> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
-          backgroundColor: AppColors.sand50,
+          backgroundColor: AppColors.surfaceCanvas,
           body: SafeArea(
             child: ProfilePage(
               auth: widget.auth,
@@ -69,7 +70,7 @@ class _OperatorShellState extends State<OperatorShell> {
         final session = widget.auth.session;
         if (session == null) {
           return Scaffold(
-            backgroundColor: AppColors.sand50,
+            backgroundColor: AppColors.surfaceCanvas,
             body: EmptyState(
               icon: Icons.lock_outline_rounded,
               title: 'Sessão encerrada',
@@ -132,35 +133,35 @@ class _OperatorShellState extends State<OperatorShell> {
         ];
 
         return Scaffold(
-          backgroundColor: AppColors.sand50,
+          backgroundColor: AppColors.surfaceCanvas,
           body: IndexedStack(index: _index, children: pages),
           bottomNavigationBar: ModernNavBar(
             selectedIndex: _index,
             onSelected: (value) => setState(() => _index = value),
             items: const [
               ModernNavItem(
-                icon: Icons.sos_outlined,
-                selectedIcon: Icons.sos_rounded,
+                icon: LucideIcons.siren,
+                selectedIcon: LucideIcons.siren,
                 label: 'SOS',
               ),
               ModernNavItem(
-                icon: Icons.flag_outlined,
-                selectedIcon: Icons.flag_rounded,
+                icon: LucideIcons.flag,
+                selectedIcon: LucideIcons.flag,
                 label: 'Bandeira',
               ),
               ModernNavItem(
-                icon: Icons.warning_amber_outlined,
-                selectedIcon: Icons.warning_amber_rounded,
+                icon: LucideIcons.triangleAlert,
+                selectedIcon: LucideIcons.triangleAlert,
                 label: 'Riscos',
               ),
               ModernNavItem(
-                icon: Icons.assignment_outlined,
-                selectedIcon: Icons.assignment_rounded,
+                icon: LucideIcons.clipboardList,
+                selectedIcon: LucideIcons.clipboardList,
                 label: 'Ocorr.',
               ),
               ModernNavItem(
-                icon: Icons.support_outlined,
-                selectedIcon: Icons.support_rounded,
+                icon: LucideIcons.lifeBuoy,
+                selectedIcon: LucideIcons.lifeBuoy,
                 label: 'Postos',
               ),
             ],
@@ -201,7 +202,7 @@ class _MustChangePasswordScreenState extends State<_MustChangePasswordScreen> {
   Widget build(BuildContext context) {
     final session = widget.auth.session;
     return Scaffold(
-      backgroundColor: AppColors.sand50,
+      backgroundColor: AppColors.surfaceCanvas,
       body: SafeArea(
         child: Center(
           child: Padding(
@@ -228,7 +229,7 @@ class _MustChangePasswordScreenState extends State<_MustChangePasswordScreen> {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 17,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: AppColors.ocean950,
                     ),
                   ),

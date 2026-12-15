@@ -1,86 +1,108 @@
 # AGENTS.md — Contexto Operacional do Projeto MarAberto
 
-> **Regra 0 (Higiene de Contexto):** Este arquivo deve permanecer **curto, direto e estritamente operacional**. **Não** registre histórico de entregas passadas, changelogs ou explicações longas aqui — todo histórico vai para `ai-memory`, especificações para `docs/Requirements.md` e `docs/Architecture.md`, e decisões para `docs/adr/`. **Use sempre o `ai-memory` já configurado no ambiente e acessível via cli** para persistir e consultar contexto contínuo de trabalho em vez de inflar este arquivo. Se o código divergir deste documento, **confie no código** e atualize ambos no mesmo PR.
+> **Regra 0 (Higiene de Contexto):** Este arquivo deve permanecer **curto, direto e estritamente operacional**. **Não** registre histórico de entregas passadas, changelogs ou `.md` auxiliares (`PLAN.md`, `TODO.md`, `NOTES.md`). Todo histórico vai para `ai-memory` ou `CHANGELOG.md`, especificações para `docs/Requirements.md` e `docs/Architecture.md`, e decisões para `docs/adr/`. Se o código divergir deste documento, **confie no código** e atualize ambos no mesmo PR.
 
-## Visão Geral e Escopo (v1)
+---
+
+## 1. Memória Centralizada (`ai-memory`) & Leitura Econômica
+
+O MCP/CLI `ai-memory` é a **fonte única de verdade** entre sessões e ferramentas (Claude, Codex, OpenCode, AGY).
+
+1. **Início da sessão:** Consulte o `ai-memory` antes de agir para recuperar contexto, issue ativa, mini plano e decisões recentes (ex.: `notes/plano-observabilidade-sos-48.md`).
+2. **Antes de codar:** Registre um **mini plano enxuto** (objetivo, arquivos afetados, critérios de aceite) no `ai-memory` vinculado à issue.
+3. **Checkpoint / Pausa / Decisão:** Atualize o `ai-memory` ao concluir etapas, tomar decisões ou pausar (feito, pendente, próximos passos).
+4. **Logs e arquivos:** Nunca despeje logs completos no contexto (`grep`, `tail -n 30`, `ERROR`/`WARN`). Leia arquivos de forma seletiva (`offset`/`limit`, `grep`).
+
+---
+
+## 2. Visão Geral, Stack e Arquitetura
 
 - **MarAberto** (`Praias-Seguras`): plataforma open source de segurança balnear multi-instalação (forks por estado). Ferramenta de apoio operacional; **não substitui o 193**.
-- **Unidade territorial**: Área de banho (`BEACH`, `RIVER`, `DAM`, `LAGOON`) dividida em `beach_sectors` via importação KML/QGIS (ADR-016, ADR-021). Zero dado regional fixo no código.
-- **Fora da v1**: aba `/mares` removida da navegação, do PWA e do app (rota redireciona para o mapa); `features/tides` e o módulo `tides` ficam inativos. RF03/RF31 voltam no **R2**, com provider validado.
-- **App Mobile**: Aplicativo nativo em Flutter (`mobile/`) para público (banhista) e guarda-vidas (`LIFEGUARD`), com FCM, alarme nativo de SOS e sessão JWT cifrada no Android KeyStore. Capacitor foi descomissionado; `web/` atua exclusivamente como Web/PWA (inclusive `/gestao` e `/admin`).
+- **Unidade territorial:** Área de banho (`BEACH`, `RIVER`, `DAM`, `LAGOON`) dividida em `beach_sectors` via importação KML/QGIS (ADR-016, ADR-021). Zero dado regional fixo no código.
+- **Fora da v1:** Rota `/mares` redireciona para o mapa; `features/tides` e módulo `tides` permanecem inativos até o **R2** (RF03/RF31).
+- **Backend (`backend/`):** Java 21, Spring Boot 3.3.13, **Spring Modulith 1.2.13** (ADR-011), Virtual Threads, Gradle, PostgreSQL 16 + PostGIS, Flyway (`ddl-auto: validate`, **próxima migration: `V41`**), Redis (opcional no boot, nunca fonte da verdade), RabbitMQ (opcional), S3 (Garage).
+  - **Módulos (`com.maraberto.*`):** `identity`, `region`, `beaches`, `operations`, `emergency`, `occurrences`, `safety`, `tides` (inativo), `content`, `occupancy`, `media`, `realtime`, `audit`, `analytics`, `shared`.
+  - **Fronteira estrita:** Módulos importam apenas pacotes `api/` públicos de outros módulos (`ModularityTests`).
+- **Frontend (`web/`):** Vite 8, React 19, TypeScript 6, Tailwind 4, MapLibre GL + PMTiles, STOMP/WebSocket. Web/PWA exclusivo (inclui `/gestao` e `/admin`). Feature-Based (ADR-015): `app/`, `shared/`, `features/` (cross-feature apenas via `index.ts`).
+- **Mobile (`mobile/`):** App nativo Flutter (ADR-031; Capacitor descomissionado) para público e `LIFEGUARD`, com FCM, alarme nativo de SOS e sessão JWT cifrada no Android KeyStore.
 
-## Stack e Arquitetura
+---
 
-- **Backend (`backend/`)**: Java 21, Spring Boot 3.3.13, **Spring Modulith 1.2.13** (ADR-011), Virtual Threads, Gradle, PostgreSQL 16 + PostGIS, Flyway (`ddl-auto: validate`, **próxima migration: `V41`**), Redis (opcional no boot, nunca fonte da verdade), RabbitMQ (opcional), S3 (Garage).
-  - **Módulos (`com.maraberto.*`)**: `identity`, `region`, `beaches`, `operations`, `emergency`, `occurrences`, `safety`, `tides` (inativo), `content`, `occupancy`, `media`, `realtime`, `audit`, `analytics`, `shared`.
-  - **Fronteira estrita**: Módulos importam apenas pacotes `api/` públicos de outros módulos (`ModularityTests`).
-- **Frontend (`web/`)**: Vite 8, React 19, TypeScript 6, Tailwind 4, MapLibre GL + PMTiles, STOMP/WebSocket.
-  - **Feature-Based (ADR-015)**: `app/`, `shared/`, `features/`. Importação cross-feature apenas via `index.ts` conforme regras do ESLint.
+## 3. Regras de Domínio e Telas (Estado Alvo)
 
-## Regras de Domínio e Telas (Estado Alvo)
+- **Operacional (`/operador`):**
+  - **SOS:** Filas (aberta e em atendimento) ordenadas do mais recente para o mais antigo (`created_at DESC` / `acknowledged_at DESC`, empate por `id`) no backend **e reaplicadas no cliente** web/mobile (fila, atendimento e alerta). Permitir encerrar atendimento no próprio card do SOS com formulário enxuto (desfecho + relato) via `SosCallCloser` (ADR-013); ficha completa continua para CIOSP/vítima.
+  - **Plantão e Bases Móveis (ADR-028, substitui ADR-025):** Plantão abre **sem estrutura** (posição do aparelho obrigatória, raio padrão no SOS) ou vinculado a posto fixo/base móvel **ativa**. Base móvel é estrutura própria (nome e fotos), aparece no mapa enquanto ativa e **não desativa ao encerrar o turno**. Base ativa sem plantão aberto além de `maraberto.operations.mobile-bases.idle-timeout` (padrão `PT24H`) desativa automaticamente com auditoria e pode ser reativada (ADR-033). Lease renovado a cada 60 s (`PT15M` timeout), só com aba visível.
+  - **Ocorrências:** Paginação por cursor (`occurred_at DESC, number DESC`) e filtros (situação, CIOSP, `from`/`to`) no servidor; encerramento (`V20`) fecha o SOS na mesma transação.
+- **Coordenação (`/gestao`):**
+  - **Home (Mapa de Situação - ADR-026):** Tela cheia com camadas alternáveis **em memória** (`useState`, sem storage): guarda-vidas em plantão, postos/bases ativos, sinalizações vigentes, **áreas não mapeadas** (ADR-029) e ocorrências ativas/CIOSP pendente. Pins e lista lateral clicáveis (`flyTo` + `StationSheet`/`SignalSheet`/`UnmappedSignalSheet`/`OccurrenceSheet`). Equipe a cada 15 s; posição do plantão (ponto único, sem histórico) a cada 60 s. Se `beaches` vazia, exibir convite para `/gestao/importar`.
+  - **Equipe (`/gestao/equipe`):** Dados reais de `GET /api/v1/management/team` (`COORDINATOR`/`ADMIN`, `Cache-Control: no-store`), com posição/`stale`, lease e contadores do dia. Encerrar plantão remove o guarda-vidas da lista e do mapa.
+  - **Abas:** Analytics (`/gestao/analytics` — cobertura vs. demanda, mapas de calor RF16, tempo de resposta SOS, ocorrências, histórico de bandeiras e curva de lotação via `/api/v1/management/analytics/**`), Importar mapa (`/gestao/importar`), Equipe, Postos (`/gestao/postos` — `/api/v1/operations/stations`, abas Ativos/Inativos/Todos, tipo, busca e cursor), CMS Aprender (`/gestao/aprender` — CRUD YouTube e materiais), Ocorrências e Triagem (`unmapped_signals` + link Google Maps).
+- **Administração (`/admin`):**
+  - **Usuários (ADR-027):** CRUD sem exclusão física, ativação/desativação e reset gerando **senha temporária** com troca obrigatória (`must_change_password = true`) no primeiro login.
+  - **Logs e Auditoria:** Tela pesquisável (`traceId`, ator, ação, período) sobre `audit_log` append-only.
+- **Público (`/`):**
+  - **Ocupação (`occupancy`):** Envio anônimo após consentimento explícito na UI (1 amostra/15 min em memória, `k >= 5` para exibir nível).
+  - **Mapa dinâmico & Aprender (`/aprender`):** Bandeiras e postos atualizam sem reload; vídeos via facade `youtube-nocookie.com` (sem iframe antes do clique).
+- **Escopo Ativo (`v1.2.0`):** SOS rápido (`<= 3 s`) + feedback/refinamento via `clientRequestId` (ADR-001), precisão GPS na seleção, Foreground Service de plantão Android + iOS background, recalibração de ocupação com observação de campo (`V36`), pausa de polling em background e `FLAG_SECURE`.
 
-- **Operacional (`/operador`)**:
-  - **SOS**: Listas (fila aberta e em atendimento) ordenadas **do mais recente para o mais antigo** (`created_at DESC` / `acknowledged_at DESC`, empate por `id`) no backend **e reaplicadas no cliente** web/mobile (fila, atendimento e alerta). Permitir **encerrar atendimento no próprio card do SOS** com formulário enxuto (desfecho + relato), usando o mesmo `close` da ocorrência (`SosCallCloser`, ADR-013); a ficha completa continua para CIOSP/vítima.
-  - **Plantão e Bases Móveis (ADR-028, substitui a ADR-025)**: O plantão pode ser aberto **sem estrutura** (posição do aparelho obrigatória, raio padrão no SOS) ou vinculado a um posto fixo/base móvel **ativa**. A base móvel é estrutura própria, cadastrada com nome e fotos, aparece no mapa enquanto ativa e **não é desativada ao encerrar o turno**. Base ativa **sem nenhum plantão aberto** além de `maraberto.operations.mobile-bases.idle-timeout` (padrão `PT24H`) é desativada automaticamente com motivo/auditoria e pode ser reativada (ADR-033). Lease renovado a cada 60 s (`PT15M` timeout), só com a aba visível.
-  - **Ocorrências**: Paginação por cursor (`occurred_at DESC, number DESC`) e filtros de situação, CIOSP e período (`from`/`to`) aplicados no servidor; encerramento (`V20`) fecha o SOS na mesma transação.
-- **Coordenação (`/gestao`)**:
-  - **Home (Mapa de Situação - ADR-026)**: Mapa de tela cheia com camadas alternáveis **em memória** (`useState`, sem storage): guarda-vidas em plantão, postos/bases ativos, sinalizações vigentes, **áreas não mapeadas** (alertas de sinalização em triagem, ADR-029) e ocorrências ativas/CIOSP pendente. Todo pin e cada item da lista lateral são clicáveis (`flyTo` + ficha `StationSheet`/`SignalSheet`/`UnmappedSignalSheet`/`OccurrenceSheet`). Equipe consultada a cada 15 s; posição do plantão (ponto único, sem histórico) a cada 60 s. Se `beaches` estiver vazia, exibir convite para `/gestao/importar`.
-  - **Equipe (`/gestao/equipe`)**: dados reais de `GET /api/v1/management/team` (`COORDINATOR`/`ADMIN`, `Cache-Control: no-store`), com posição/`stale`, lease e contadores do dia. Encerrar o plantão remove o guarda-vidas da lista e do mapa.
-  - **Abas**: Analytics (`/gestao/analytics` — cobertura vs. demanda, mapas de calor em grade RF16, tempo de resposta SOS, ocorrências, histórico de bandeiras e curva de lotação via `/api/v1/management/analytics/**`), Importar mapa (`/gestao/importar`), Equipe, Postos (`/gestao/postos` — leitura e ativação/desativação de estruturas via `/api/v1/operations/stations`, com abas Ativos/Inativos/Todos, tipo, busca e paginação por cursor), CMS Aprender (`/gestao/aprender` — CRUD de vídeos YouTube e materiais de divulgação), Ocorrências e Triagem (`unmapped_signals`, com link para o ponto exato no Google Maps).
-- **Administração (`/admin`)**:
-  - **Usuários (ADR-027)**: CRUD sem exclusão física, ativação/desativação e reset gerando **senha temporária** com troca obrigatória (`must_change_password = true`) no primeiro login.
-  - **Logs e Auditoria**: Tela pesquisável (`traceId`, ator, ação, período) sobre `audit_log` append-only.
-- **Público (`/`)**:
-  - **Ocupação (`occupancy`)**: Envio anônimo da posição do banhista após consentimento explícito na UI (1 amostra por janela de 15 min em memória, `k >= 5` para exibir nível).
-  - **Mapa dinâmico**: Novas sinalizações e postos atualizam o mapa público já aberto sem reload.
-  - **Aprender (`/aprender`)**: Exibe vídeos (facade `youtube-nocookie.com` sem iframe antes do clique) e informações cadastradas pela Coordenação.
+---
 
-## Convenções de Engenharia, Segurança e Qualidade
+## 4. Convenções de Engenharia, Segurança e Observabilidade
 
-- **Consistência e Idempotência**: Zero _dual write_ — publicações assíncronas usam Transactional Outbox (`AFTER_COMMIT` + sweeper). Idempotência obrigatória via constraints `UNIQUE` / `client_request_id`.
-- **Banco e Virtual Threads**: `FOR UPDATE SKIP LOCKED` em filas/jobs; `VIEW`s para leituras operacionais e `MATERIALIZED VIEW` (`REFRESH CONCURRENTLY`) para agregações de mapa; distâncias sempre em metros via `geography`. Evitar `synchronized` em I/O (preferir `ReentrantLock`).
-- **Segurança & LGPD (ADR-012)**:
+- **Consistência e Banco:** Zero _dual write_ — eventos assíncronos usam Transactional Outbox (`AFTER_COMMIT` + sweeper). Idempotência via `UNIQUE` / `client_request_id`. Filas/jobs com `FOR UPDATE SKIP LOCKED`; `VIEW`s para leituras operacionais e `MATERIALIZED VIEW` (`REFRESH CONCURRENTLY`) para agregações de mapa; distâncias em metros via `geography`. Evitar `synchronized` em I/O (usar `ReentrantLock`).
+- **Segurança & LGPD (ADR-012 / ADR-030):**
   - `@Sanitized` obrigatório em todo campo texto de DTO de request.
   - PII (CPF, dados de vítima) cifrado com AES-256-GCM + HMAC (`BlindIndexer`). **Nunca** gravar PII ou coordenadas de operador em logs, outbox, métricas ou `localStorage`/`sessionStorage`.
-  - Access token só em memória; refresh em cookie `HttpOnly; Secure; SameSite=Strict`; errors em RFC 9457 (`application/problem+json`).
-- **Observabilidade**: Logs estruturados com `traceId` (MDC/Micrometer). `/actuator/health` e `/actuator/info` públicos; demais `/actuator/**` exigem `ADMIN`; Swagger desligado em `prod`.
-- **Frontend/MapLibre**: Nunca aplicar `transform`, `scale` ou `transition` no elemento raiz do marcador MapLibre (usar elemento filho). Overlays acessíveis via `useOverlay` (`<dialog open>`, `<output>`).
-- **Git & Qualidade**: Commits em **pt-BR** (Conventional Commits); classes em inglês; **nunca commitar ou mesclar sem aval explícito**. Manter `./gradlew check`, `npm run lint` e `npm run build` verdes e zero issues críticas no SonarQube.
+  - Access token só em memória; refresh em cookie `HttpOnly; Secure; SameSite=Strict`; erros em RFC 9457 (`application/problem+json`).
+  - Containers endurecidos (`nginx-unprivileged`, non-root, `HEALTHCHECK`, `limit_req`, HSTS).
+- **Observabilidade (ADR-032):** Logs JSON (`app`, `audit`, `security`, `sos`) com `traceId` (requisição/job) e `correlationId` (operação SOS até ACK: outbox → RabbitMQ → STOMP/Push). Retenção: **14 dias** (app/SOS) e **30 dias** (auditoria/segurança). `/actuator/health`, `/actuator/info` e `/actuator/prometheus` (apenas rede interna, nunca exposto pelo Nginx) são públicos; demais `/actuator/**` exigem `ADMIN`; Swagger desligado em `prod`.
+- **Frontend/MapLibre:** Nunca aplicar `transform`, `scale` ou `transition` no elemento raiz do marcador MapLibre (usar elemento filho). Overlays acessíveis via `useOverlay` (`<dialog open>`, `<output>`).
 
-## Fluxo de Pull Requests (obrigatório)
+---
 
-- Trabalhe sempre em uma branch própria da issue/fatia; nunca direto na `developer` ou `main`.
-- Abra PR da branch da issue para **`developer`** e acompanhe o CI.
-- A PR **`developer` → `main`** é única e permanente: **não mesclar na `main` até o backlog estar concluído**. Sempre que houver entrega nova na `developer`, atualizar o título e a descrição dessa PR com tudo o que entrou (issues, ADRs, migrations, correções) e usar `Closes #<issue>` para as issues que serão fechadas na release.
-- Nunca mesclar uma PR sem aval explícito do usuário.
+## 5. Economia de Memória e Limites de Recursos (16 GB + WSL)
 
-## Economia de Memória nos Builds
+O host possui **16 GB de RAM compartilhados com o WSL**, rodando simultaneamente Docker, Java/Gradle, Node e Flutter.
 
-- O desktop tem 16 GB compartilhados com o WSL: **não rodar builds pesados em paralelo**.
-- Preferir validações focadas: `./gradlew compileJava compileTestJava`, `test --tests "Classe"`, `npm run lint`, `npm run build`, `flutter test test/arquivo_test.dart` e `dart analyze arquivo.dart`.
-- No Gradle usar `--no-daemon --max-workers=1` (heap já limitado em `gradle.properties`/`org.gradle.jvmargs`); evitar `clean check` e builds Android completos sem necessidade.
-- Rodar backend, web e mobile em sequência, nunca ao mesmo tempo.
+1. **Zero builds paralelos:** Nunca execute `./gradlew`, `npm run build` e `flutter` ao mesmo tempo. Rode backend, web e mobile **em sequência** e encerre dev servers/containers temporários ao concluir.
+2. **Validações focadas:** Prefira `./gradlew compileJava compileTestJava`, `./gradlew test --tests "Classe"`, `npm run lint`, `npm run build`, `flutter test test/arquivo_test.dart` e `dart analyze arquivo.dart`. Evite `clean check` e builds Android completos sem necessidade.
+3. **Tetos por stack (obrigatório em configs locais e scripts):**
+   - **Gradle (`gradle.properties` + CLI):** Use `--no-daemon --max-workers=1`. Mantenha `-Xmx1024m -XX:MaxMetaspaceSize=384m` e `org.gradle.parallel=false`.
+   - **Node (`web/package.json`):** Limite heap via `NODE_OPTIONS="--max-old-space-size=1024"` (ou `1536` em build) e limite workers de teste (`--maxWorkers=2` / `maxThreads=2`).
+   - **Flutter (`mobile/`):** Limite heap via `DART_VM_OPTIONS="--old_gen_heap_size=1024"`.
+   - **Docker Compose (dev):** Todo serviço local deve declarar `mem_limit` (ex.: `256m`–`512m` para Postgres/Redis/RabbitMQ/Garage; `512m`–`1g` para app) e `cpus`. Nunca suba containers sem limite de memória.
 
-## Backlog Ativo (Release v1 Concluída)
+---
 
-| Fatia  | Escopo                                                                                                                                               | Migrations               |
-| :----- | :--------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------- |
-| **12** | ✅ Atualização dinâmica de bandeiras/postos no mapa público + módulo `content` (CMS Aprender na gestão + tela `/aprender`)                           | `V26`                    |
-| **13** | ✅ Usuários reais (senha temporária obrigatória), trilha de auditoria (ADR-027), bootstrap `admin`/`admin`, blacklist JWT + revalidação de `active`, AAD por coluna e MFA TOTP opcional | `V24`, `V25`, `V28`      |
-| **14** | ✅ Coleta anônima de amostras de ocupação no mapa público + perfil RabbitMQ e Web Push (VAPID/FCM)                                                   | `V27`                    |
-| **15** | ✅ Containers endurecidos (`nginx-unprivileged`, `HEALTHCHECK`, `limit_req`, HSTS), CI frontend, RNF18, ADR-030 (JWT HS256), testes k6 (`perf/k6/`) e docs (`backend/ARCHITECTURE.md`, `web/ARCHITECTURE.md`) | — |
-| **v1.1.0** | ✅ App Flutter nativo (`mobile/`, ADR-031), descomissionamento do Capacitor, auditoria de segurança/performance pós-v1.1.0 (Boot 3.3.13, `V34`/`V35`, idempotência HTTP) | `V30`–`V35` |
-| **v1.2.0** | 🚧 SOS rápido (<= 3 s) + feedback/refinamento via `clientRequestId` (ADR-001), precisão GPS na seleção, Foreground Service de plantão Android + iOS background, recalibração de ocupação com observação de campo (`V36`), pausa de polling em background e `FLAG_SECURE` | `V36` |
+## 6. Segurança de Dependências e Imagens (CVE Gate)
 
-## Observabilidade (plano ativo)
+Popularidade não garante segurança (ex.: CVEs críticos em Nginx e Axios). **Toda** biblioteca (`build.gradle`, `package.json`, `pubspec.yaml`), GitHub Action ou imagem Docker deve ser auditada **antes** de ser adicionada ou atualizada:
 
-- **Plano:** ai-memory (`notes/plano-observabilidade-sos-48.md`); **decisão:** ADR-032 (`docs/adr/032-observabilidade-sos-metricas-logs-correlacao.md`).
-- `traceId` identifica cada requisição/job; `correlationId` identifica a operação do SOS e é propagado da abertura até o ACK (outbox → RabbitMQ → STOMP/Push).
-- Logs JSON em canais `app`, `audit`, `security` e `sos`; métricas Micrometer/Prometheus. Retenção: **14 dias** para app/SOS e **30 dias** para auditoria/segurança.
-- `/actuator/prometheus` é liberado sem JWT, mas o Nginx nunca projeta `/actuator`; a exposição é apenas pela rede interna. Porta de management separada é endurecimento futuro, não padrão.
+1. **Pinning obrigatório:** Versão exata no Gradle (nunca `+`/`latest`), lockfiles sincronizados (`package-lock.json`, `pubspec.lock`) e imagens Docker com tag imutável específica (preferencialmente `@sha256:...`, nunca `latest`).
+2. **Auditoria pré-commit:**
+   - **Java:** `osv-scanner --lockfile backend/gradle.lockfile` ou `./gradlew dependencyCheckAnalyze`.
+   - **Node:** `npm audit --audit-level=high` e `osv-scanner --lockfile web/package-lock.json`.
+   - **Flutter/Dart:** `osv-scanner --lockfile mobile/pubspec.lock`.
+   - **Docker:** `trivy image --severity HIGH,CRITICAL <imagem>`.
+   - **Fallback (sem scanner no ambiente):** Consulte via `fetch` as bases [OSV](https://osv.dev/), [GitHub Advisory Database](https://github.com/advisories) e [NVD](https://nvd.nist.gov/) para a versão exata antes de prosseguir.
+3. **Critério de bloqueio:** Bloqueie qualquer CVE `HIGH`/`CRITICAL` com correção disponível ou explorável. Sem correção e não explorável, registre exceção formal no `ai-memory` + issue com CVE/GHSA, justificativa, mitigação e prazo.
 
-## Onde Consultar Detalhes
+---
 
-- `docs/Requirements.md` e `docs/Architecture.md` — requisitos e arquitetura detalhada.
-- `docs/adr/001`–`031` — decisões arquiteturais.
-- `CHANGELOG.md` e `docs/security-audit/relatorio-auditoria-v1.1.0.md` — histórico de entregas e auditoria.
+## 7. Fluxo Git, PRs e Qualidade
+
+- **Commits e Código:** Commits em **pt-BR** (Conventional Commits); classes em inglês. Manter `./gradlew check`, `npm run lint`, `npm run build` verdes e zero issues críticas no SonarQube.
+- **Branches:** Trabalhe sempre em branch própria da issue/fatia a partir de `developer`; nunca direto na `developer` ou `main`.
+- **PRs:**
+  - Abra PR da branch da issue para **`developer`** e acompanhe o CI.
+  - A PR **`developer` → `main`** é única e permanente: **não mesclar na `main` até o backlog estar concluído**. A cada entrega na `developer`, atualize título e descrição dessa PR com o acumulado (issues, ADRs, migrations, correções) e `Closes #<issue>`.
+  - **Nunca commitar ou mesclar uma PR sem aval explícito do usuário.**
+
+---
+
+## 8. Referências Rápidas
+
+- `docs/Requirements.md` e `docs/Architecture.md` (`backend/ARCHITECTURE.md`, `web/ARCHITECTURE.md`) — requisitos e arquitetura.
+- `docs/adr/001`–`033` — decisões arquiteturais.
+- `CHANGELOG.md` e `docs/security-audit/relatorio-auditoria-v1.1.0.md` — histórico de entregas (`v1.0`–`v1.1.0`) e auditoria.

@@ -31,7 +31,7 @@ export function PrivacyPolicyPage() {
       />
 
       <Card>
-        <h2 className="flex items-center gap-1.5 text-sm font-black text-ocean-950">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ocean-950">
           <ShieldAlert aria-hidden="true" className="size-4 text-coral-600" />
           1. Finalidade e aviso operacional
         </h2>
@@ -45,7 +45,7 @@ export function PrivacyPolicyPage() {
       </Card>
 
       <Card>
-        <h2 className="flex items-center gap-1.5 text-sm font-black text-ocean-950">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ocean-950">
           <MapPin aria-hidden="true" className="size-4 text-ocean-600" />
           2. Localização no mapa público
         </h2>
@@ -71,7 +71,7 @@ export function PrivacyPolicyPage() {
       </Card>
 
       <Card>
-        <h2 className="flex items-center gap-1.5 text-sm font-black text-ocean-950">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ocean-950">
           <Siren aria-hidden="true" className="size-4 text-coral-600" />
           3. Chamado de SOS cidadão
         </h2>
@@ -86,7 +86,7 @@ export function PrivacyPolicyPage() {
       </Card>
 
       <Card>
-        <h2 className="flex items-center gap-1.5 text-sm font-black text-ocean-950">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ocean-950">
           <KeyRound aria-hidden="true" className="size-4 text-ocean-600" />
           4. Acesso operacional e notificações
         </h2>
@@ -111,7 +111,7 @@ export function PrivacyPolicyPage() {
       </Card>
 
       <Card>
-        <h2 className="flex items-center gap-1.5 text-sm font-black text-ocean-950">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ocean-950">
           <ShieldCheck aria-hidden="true" className="size-4 text-emerald-600" />
           5. Declaração de Segurança dos Dados (Google Play)
         </h2>
@@ -144,7 +144,7 @@ export function PrivacyPolicyPage() {
       </Card>
 
       <Card>
-        <h2 className="flex items-center gap-1.5 text-sm font-black text-ocean-950">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ocean-950">
           <Bell aria-hidden="true" className="size-4 text-ocean-600" />
           6. Permissões do aparelho e terceiros
         </h2>
@@ -167,7 +167,7 @@ export function PrivacyPolicyPage() {
       </Card>
 
       <Card>
-        <h2 className="flex items-center gap-1.5 text-sm font-black text-ocean-950">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ocean-950">
           <Lock aria-hidden="true" className="size-4 text-ocean-600" />
           7. Retenção, exclusão e direitos do titular (LGPD)
         </h2>
