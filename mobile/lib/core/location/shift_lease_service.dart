@@ -49,17 +49,44 @@ class ShiftLeaseService {
   }
 }
 
-/// Controle de `FLAG_SECURE` no Android para telas com PII ou segredos MFA.
+/// Controle de `FLAG_SECURE` e área de transferência sensível no Android.
 class WindowSecurity {
   static const MethodChannel _channel =
       MethodChannel('org.maraberto.app/window_security');
+  static int _secureDepth = 0;
 
   static Future<void> setSecure(bool enabled) async {
+    if (enabled) {
+      _secureDepth++;
+    } else if (_secureDepth > 0) {
+      _secureDepth--;
+    }
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    final shouldBeSecure = _secureDepth > 0;
     try {
-      await _channel.invokeMethod<void>('setSecure', {'enabled': enabled});
+      await _channel.invokeMethod<void>('setSecure', {'enabled': shouldBeSecure});
     } on MissingPluginException {
       // Ignora em testes unitários.
     } catch (_) {}
+  }
+
+  /// Copia texto sensível (segredo TOTP, códigos de recuperação) marcando
+  /// `ClipDescription.EXTRA_IS_SENSITIVE` no Android 13+ para ocultar preview.
+  static Future<void> copySensitive(
+    String text, {
+    String label = 'Segredo',
+  }) async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        final ok = await _channel.invokeMethod<bool>('copySensitive', {
+          'text': text,
+          'label': label,
+        });
+        if (ok == true) return;
+      } on MissingPluginException {
+        // Fallback para testes unitários / plataformas sem canal nativo.
+      } catch (_) {}
+    }
+    await Clipboard.setData(ClipboardData(text: text));
   }
 }

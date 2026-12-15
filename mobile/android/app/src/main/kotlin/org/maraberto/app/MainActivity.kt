@@ -2,12 +2,16 @@ package org.maraberto.app
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.CancellationSignal
+import android.os.PersistableBundle
 import android.provider.MediaStore
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -211,18 +215,40 @@ class MainActivity : FlutterActivity() {
     private fun registerWindowSecurityChannel(messenger: BinaryMessenger) {
         MethodChannel(messenger, windowSecurityChannelName)
             .setMethodCallHandler { call, result ->
-                if (call.method == "setSecure") {
-                    val enabled = call.argument<Boolean>("enabled") ?: false
-                    runOnUiThread {
-                        if (enabled) {
-                            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                        } else {
-                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                when (call.method) {
+                    "setSecure" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        runOnUiThread {
+                            if (enabled) {
+                                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            } else {
+                                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            }
                         }
+                        result.success(true)
                     }
-                    result.success(true)
-                } else {
-                    result.notImplemented()
+                    "copySensitive" -> {
+                        val text = call.argument<String>("text").orEmpty()
+                        val label = call.argument<String>("label").orEmpty().ifBlank { "Segredo" }
+                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        if (clipboard == null) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        val clip = ClipData.newPlainText(label, text)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            clip.description.extras = PersistableBundle().apply {
+                                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                            }
+                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                            clip.description.extras = PersistableBundle().apply {
+                                putBoolean("android.content.extra.IS_SENSITIVE", true)
+                            }
+                        }
+                        clipboard.setPrimaryClip(clip)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
                 }
             }
     }

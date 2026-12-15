@@ -1,3 +1,4 @@
+import java.io.File
 import java.io.FileInputStream
 import java.util.Properties
 
@@ -36,11 +37,66 @@ val isReleaseTaskRequested = gradle.startParameter.taskNames.any {
     it.contains("Release", ignoreCase = true)
 }
 
+fun readBuildParam(propName: String, envName: String): String? =
+    (project.findProperty(propName) as String?)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv(envName)?.trim()?.takeIf { it.isNotEmpty() }
+
+val pinDomain = readBuildParam("pinDomain", "MARABERTO_PIN_DOMAIN")
+val pinPrimary = readBuildParam("pinPrimary", "MARABERTO_PIN_PRIMARY")
+val pinBackup = readBuildParam("pinBackup", "MARABERTO_PIN_BACKUP")
+val pinExpiration = readBuildParam("pinExpiration", "MARABERTO_PIN_EXPIRATION") ?: "2028-01-01"
+val allowUnpinnedRelease = readBuildParam("allowUnpinnedRelease", "MARABERTO_ALLOW_UNPINNED_RELEASE")
+    ?.equals("true", ignoreCase = true) == true
+val enablePinningInDebug = readBuildParam("enablePinningInDebug", "MARABERTO_ENABLE_PINNING_IN_DEBUG")
+    ?.equals("true", ignoreCase = true) == true
+val hasPinConfig = !pinDomain.isNullOrBlank() && !pinPrimary.isNullOrBlank() && !pinBackup.isNullOrBlank()
+
+if (hasPinConfig && pinPrimary == pinBackup) {
+    throw org.gradle.api.GradleException(
+        "Configuração de certificate pinning inválida: pinPrimary e pinBackup devem ser distintos para permitir rotação segura."
+    )
+}
+
 if (isReleaseTaskRequested && !hasReleaseSigning) {
     throw org.gradle.api.GradleException(
         "Build de release Android bloqueado: configure mobile/android/key.properties " +
             "ou as variáveis ANDROID_KEYSTORE_FILE, ANDROID_KEYSTORE_PASSWORD, " +
             "ANDROID_KEY_ALIAS e ANDROID_KEY_PASSWORD. Assinatura com chave de debug não é permitida em release."
+    )
+}
+
+if (isReleaseTaskRequested && !hasPinConfig && !allowUnpinnedRelease) {
+    throw org.gradle.api.GradleException(
+        "Build de release Android bloqueado: configure MARABERTO_PIN_DOMAIN, MARABERTO_PIN_PRIMARY e MARABERTO_PIN_BACKUP " +
+            "(ou -PpinDomain / -PpinPrimary / -PpinBackup). Para builds de homologação sem domínio fixo, use -PallowUnpinnedRelease=true."
+    )
+}
+
+fun writePinnedNetworkSecurityConfig(targetBuildType: String) {
+    val xmlDir = layout.buildDirectory.dir("generated/res/pinning/$targetBuildType/xml").get().asFile
+    xmlDir.mkdirs()
+    val safeDomain = pinDomain!!.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    val safeExpiration = pinExpiration.replace("\"", "")
+    val xmlFile = File(xmlDir, "network_security_config.xml")
+    xmlFile.writeText(
+        """
+        <?xml version="1.0" encoding="utf-8"?>
+        <network-security-config>
+            <base-config cleartextTrafficPermitted="false">
+                <trust-anchors>
+                    <certificates src="system" />
+                </trust-anchors>
+            </base-config>
+            <domain-config>
+                <domain includeSubdomains="true">$safeDomain</domain>
+                <pin-set expiration="$safeExpiration">
+                    <pin digest="SHA-256">$pinPrimary</pin>
+                    <pin digest="SHA-256">$pinBackup</pin>
+                </pin-set>
+            </domain-config>
+        </network-security-config>
+        """.trimIndent() + "\n",
+        Charsets.UTF_8,
     )
 }
 
@@ -89,6 +145,19 @@ android {
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
+            )
+        }
+    }
+
+    if (hasPinConfig) {
+        writePinnedNetworkSecurityConfig("release")
+        sourceSets.getByName("release").res.srcDir(
+            layout.buildDirectory.dir("generated/res/pinning/release").get().asFile
+        )
+        if (enablePinningInDebug) {
+            writePinnedNetworkSecurityConfig("debug")
+            sourceSets.getByName("debug").res.setSrcDirs(
+                listOf(layout.buildDirectory.dir("generated/res/pinning/debug").get().asFile)
             )
         }
     }

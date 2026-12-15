@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app/theme.dart';
 import 'package:mobile/core/format.dart';
+import 'package:mobile/core/location/shift_lease_service.dart';
 import 'package:mobile/core/models/operator_models.dart';
 import 'package:mobile/core/services/operator_api.dart';
 import 'package:mobile/features/auth/auth_controller.dart';
@@ -176,59 +176,68 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _showRecoveryCodes(List<String> codes) async {
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text(
-          'Códigos de recuperação',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Guarde estes códigos em local seguro. Cada um funciona uma única vez e não serão exibidos novamente.',
-              style: TextStyle(fontSize: 13, height: 1.4),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.sand50,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.sand200),
+    await WindowSecurity.setSecure(true);
+    try {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          title: const Text(
+            'Códigos de recuperação',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Guarde estes códigos em local seguro. Cada um funciona uma única vez e não serão exibidos novamente.',
+                style: TextStyle(fontSize: 13, height: 1.4),
               ),
-              child: Text(
-                codes.join('\n'),
-                style: const TextStyle(
-                  fontSize: 13,
-                  height: 1.6,
-                  fontWeight: FontWeight.w600,
-                  fontFamily: 'monospace',
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.sand50,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.sand200),
+                ),
+                child: Text(
+                  codes.join('\n'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.6,
+                    fontWeight: FontWeight.w600,
+                    fontFamily: 'monospace',
+                  ),
                 ),
               ),
+            ],
+          ),
+          actions: [
+            TextButton.icon(
+              onPressed: () async {
+                await WindowSecurity.copySensitive(
+                  codes.join('\n'),
+                  label: 'Códigos de recuperação MFA',
+                );
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
+              icon: const Icon(Icons.copy_rounded, size: 16),
+              label: const Text('Copiar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Guardei os códigos'),
             ),
           ],
         ),
-        actions: [
-          TextButton.icon(
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: codes.join('\n')));
-              if (ctx.mounted) Navigator.of(ctx).pop();
-            },
-            icon: const Icon(Icons.copy_rounded, size: 16),
-            label: const Text('Copiar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Guardei os códigos'),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      await WindowSecurity.setSecure(false);
+    }
   }
 
   Future<void> _revokeTrustedDevices() async {
@@ -654,7 +663,14 @@ class _MfaSetupDialogState extends State<_MfaSetupDialog> {
   List<String>? _codes;
 
   @override
+  void initState() {
+    super.initState();
+    WindowSecurity.setSecure(true);
+  }
+
+  @override
   void dispose() {
+    WindowSecurity.setSecure(false);
     _codeCtrl.dispose();
     super.dispose();
   }
@@ -724,8 +740,10 @@ class _MfaSetupDialogState extends State<_MfaSetupDialog> {
                 ),
               ),
               TextButton.icon(
-                onPressed: () =>
-                    Clipboard.setData(ClipboardData(text: widget.setup.secret)),
+                onPressed: () => WindowSecurity.copySensitive(
+                  widget.setup.secret,
+                  label: 'Chave secreta MFA',
+                ),
                 icon: const Icon(Icons.copy_rounded, size: 15),
                 label: const Text('Copiar chave'),
               ),
@@ -794,7 +812,10 @@ class _MfaSetupDialogState extends State<_MfaSetupDialog> {
         ] else ...[
           TextButton.icon(
             onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: codes.join('\n')));
+              await WindowSecurity.copySensitive(
+                codes.join('\n'),
+                label: 'Códigos de recuperação MFA',
+              );
             },
             icon: const Icon(Icons.copy_rounded, size: 15),
             label: const Text('Copiar'),
