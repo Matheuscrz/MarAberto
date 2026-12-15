@@ -12,7 +12,7 @@ class SosAlarm {
   static const MethodChannel _channel =
       MethodChannel('org.maraberto.app/sos_alarm');
 
-  static bool get isSupported => Platform.isAndroid;
+  static bool get isSupported => Platform.isAndroid || Platform.isIOS;
 
   /// Pede a permissão de notificação (Android 13+). Seguro para chamar mais de
   /// uma vez.

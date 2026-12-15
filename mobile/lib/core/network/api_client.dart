@@ -31,7 +31,9 @@ class ApiClient {
 
   final String baseUrl;
   final HttpClient _http = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 8);
+    ..connectionTimeout = const Duration(seconds: 8)
+    ..idleTimeout = const Duration(seconds: 30)
+    ..maxConnectionsPerHost = 6;
 
   String? _accessToken;
   VoidCallback? onUnauthorized;
