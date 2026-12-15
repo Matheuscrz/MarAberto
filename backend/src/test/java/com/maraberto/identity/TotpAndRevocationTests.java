@@ -2,11 +2,19 @@ package com.maraberto.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.maraberto.identity.domain.OperationalUserFieldConverters;
 import com.maraberto.identity.infra.security.JwtProperties;
 import com.maraberto.identity.infra.security.TokenRevocationService;
 import com.maraberto.identity.infra.security.TotpGenerator;
+import com.maraberto.shared.redis.RedisAvailabilityGuard;
 import com.maraberto.shared.security.crypto.EncryptedStringConverter;
 import com.maraberto.shared.security.crypto.FieldEncryptor;
 import com.maraberto.shared.security.crypto.SensitiveDataProtector;
@@ -18,6 +26,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.ResultSetExtractor;
 
 class TotpAndRevocationTests {
 
@@ -59,6 +69,36 @@ class TotpAndRevocationTests {
         service.revokeAllForUser(userId, Instant.now());
         assertThat(service.isRevoked("jti-2", userId, issuedAt)).isTrue();
         assertThat(service.isRevoked("jti-3", userId, Instant.now().plusSeconds(5))).isFalse();
+    }
+
+    @Test
+    void tokenRevocationServiceUsesDatabaseFallbackAcrossReplicasWhenRedisUnavailable() {
+        JwtProperties props = new JwtProperties();
+        props.setAccessTokenTtl(Duration.ofMinutes(15));
+
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        StaticListableBeanFactory factory = new StaticListableBeanFactory();
+        factory.addBean("jdbcTemplate", jdbc);
+
+        ObjectProvider<StringRedisTemplate> emptyRedis = factory.getBeanProvider(StringRedisTemplate.class);
+        ObjectProvider<JdbcTemplate> jdbcProvider = factory.getBeanProvider(JdbcTemplate.class);
+
+        TokenRevocationService replicaA = new TokenRevocationService(
+                emptyRedis, jdbcProvider, props, new RedisAvailabilityGuard(Duration.ofSeconds(15)), true);
+        TokenRevocationService replicaB = new TokenRevocationService(
+                emptyRedis, jdbcProvider, props, new RedisAvailabilityGuard(Duration.ofSeconds(15)), true);
+
+        replicaA.revokeToken("jti-shared", Instant.now().plusSeconds(300));
+        verify(jdbc).update(contains("INSERT INTO identity_revoked_tokens"), any(Object[].class));
+
+        when(jdbc.query(contains("FROM identity_revoked_tokens"), any(ResultSetExtractor.class), any(Object[].class)))
+                .thenReturn(1);
+        assertThat(replicaB.isRevoked("jti-shared", UUID.randomUUID(), Instant.now().minusSeconds(5))).isTrue();
+
+        TokenRevocationService disabledFallback = new TokenRevocationService(
+                emptyRedis, jdbcProvider, props, new RedisAvailabilityGuard(Duration.ofSeconds(15)), false);
+        disabledFallback.revokeToken("jti-disabled", Instant.now().plusSeconds(300));
+        verify(jdbc, never()).update(contains("jti-disabled"), anyString(), any());
     }
 
     @Test
