@@ -20,6 +20,14 @@
 	<string>O MarAberto usa sua localização para mostrar áreas de banho próximas e enviar sua posição em caso de SOS.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Para guarda-vidas em plantão, o MarAberto mantém a posição atualizada em segundo plano para garantir o despacho correto de chamados SOS.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>O MarAberto usa a câmera para anexar fotos de sinalizações, postos de guarda-vidas e bases móveis.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>O MarAberto acessa suas fotos apenas quando você escolhe anexar uma imagem a uma sinalização ou posto.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Use Face ID para desbloquear com segurança sua sessão de guarda-vidas no MarAberto.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

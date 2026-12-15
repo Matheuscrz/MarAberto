@@ -57,7 +57,13 @@ class NativeBiometricAccess implements BiometricAccess {
 
   @override
   Future<void> setEnabled(bool enabled) async {
-    await _channel.invokeMethod<void>('setEnabled', {'enabled': enabled});
+    try {
+      await _channel.invokeMethod<void>('setEnabled', {'enabled': enabled});
+    } on MissingPluginException {
+      // Testes/desktop sem canal nativo.
+    } on PlatformException {
+      // Ignora falha de persistência de preferência biométrica.
+    }
   }
 
   @override
@@ -109,7 +115,7 @@ bool isJwtActive(
   return expiry.isAfter(clock.add(leeway));
 }
 
-/// Armazena o JWT cifrado no Android KeyStore via MethodChannel nativo.
+/// Armazena o JWT cifrado no Android KeyStore / iOS Keychain via MethodChannel nativo.
 class NativeSessionStorage implements SessionStorage {
   const NativeSessionStorage();
 

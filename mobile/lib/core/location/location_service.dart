@@ -76,6 +76,26 @@ class LocationService {
     return LocationSettings(accuracy: accuracy, timeLimit: timeLimit);
   }
 
+  /// Instantaneous last-known OS fix (no active GPS wait) to center the map
+  /// immediately on cold start before a fresh fix completes.
+  Future<DevicePosition?> readLastKnownPosition() async {
+    if (_cachedPosition != null) return _cachedPosition;
+    try {
+      final access = await _ensureAccess(requestIfDenied: false);
+      if (access != LocationAccessStatus.granted) return null;
+      final lastKnown = await Geolocator.getLastKnownPosition();
+      if (lastKnown == null) return null;
+      final pos = DevicePosition(
+        latitude: lastKnown.latitude,
+        longitude: lastKnown.longitude,
+        accuracyMeters: lastKnown.accuracy,
+      );
+      return pos;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Economic GPS read for public map and nearby beaches (30 km radius).
   ///
   /// Reuses in-memory cache within [cacheTtl] and prefers `getLastKnownPosition()`
@@ -83,7 +103,7 @@ class LocationService {
   Future<LocationReadResult> readCoarsePosition({
     bool requestIfDenied = false,
     Duration cacheTtl = const Duration(seconds: 60),
-    Duration timeout = const Duration(seconds: 4),
+    Duration timeout = const Duration(seconds: 3),
   }) async {
     final access = await _ensureAccess(requestIfDenied: requestIfDenied);
     if (access != LocationAccessStatus.granted) {

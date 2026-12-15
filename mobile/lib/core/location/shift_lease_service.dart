@@ -49,11 +49,17 @@ class ShiftLeaseService {
   }
 }
 
-/// Controle de `FLAG_SECURE` e área de transferência sensível no Android.
+/// Controle de privacidade de tela (`FLAG_SECURE` no Android / blur no app
+/// switcher no iOS) e área de transferência sensível.
 class WindowSecurity {
   static const MethodChannel _channel =
       MethodChannel('org.maraberto.app/window_security');
   static int _secureDepth = 0;
+
+  static bool get _isSupportedPlatform =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   static Future<void> setSecure(bool enabled) async {
     if (enabled) {
@@ -61,7 +67,7 @@ class WindowSecurity {
     } else if (_secureDepth > 0) {
       _secureDepth--;
     }
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    if (!_isSupportedPlatform) return;
     final shouldBeSecure = _secureDepth > 0;
     try {
       await _channel.invokeMethod<void>('setSecure', {'enabled': shouldBeSecure});
@@ -71,12 +77,13 @@ class WindowSecurity {
   }
 
   /// Copia texto sensível (segredo TOTP, códigos de recuperação) marcando
-  /// `ClipDescription.EXTRA_IS_SENSITIVE` no Android 13+ para ocultar preview.
+  /// `ClipDescription.EXTRA_IS_SENSITIVE` no Android 13+ e `localOnly` +
+  /// expiração no iOS (`UIPasteboard`).
   static Future<void> copySensitive(
     String text, {
     String label = 'Segredo',
   }) async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    if (_isSupportedPlatform) {
       try {
         final ok = await _channel.invokeMethod<bool>('copySensitive', {
           'text': text,

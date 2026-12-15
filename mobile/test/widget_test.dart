@@ -63,7 +63,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: SystemAboutPage()),
     );
-    expect(find.textContaining('1.2.0'), findsOneWidget);
+    expect(find.textContaining('1.4.0'), findsOneWidget);
     expect(find.textContaining('MIT'), findsWidgets);
     expect(find.textContaining('193'), findsWidgets);
   });
