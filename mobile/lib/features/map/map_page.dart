@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -49,15 +50,24 @@ class PublicMapPage extends StatefulWidget {
 class _PublicMapPageState extends State<PublicMapPage> {
   final MapController _mapController = MapController();
   final TextEditingController _searchController = TextEditingController();
+  final ValueNotifier<String> _searchQuery = ValueNotifier('');
+  late final NetworkTileProvider _tileProvider;
   bool _mapReady = false;
   bool _centeredOnUser = false;
   bool _showBeaches = false;
-  String _searchQuery = '';
   int _lastFocusToken = 0;
+
+  List<Polygon> _cachedPolygons = const [];
+  List<Marker> _cachedMarkers = const [];
 
   @override
   void initState() {
     super.initState();
+    _tileProvider = NetworkTileProvider(
+      abortObsoleteRequests: true,
+      silenceExceptions: true,
+    );
+    _rebuildMapOverlays();
     widget.controller.addListener(_onControllerUpdated);
     widget.focusRequests?.addListener(_onExternalFocusRequested);
     WidgetsBinding.instance.addPostFrameCallback(
@@ -69,8 +79,10 @@ class _PublicMapPageState extends State<PublicMapPage> {
   void dispose() {
     widget.focusRequests?.removeListener(_onExternalFocusRequested);
     widget.controller.removeListener(_onControllerUpdated);
+    unawaited(_tileProvider.dispose());
     _mapController.dispose();
     _searchController.dispose();
+    _searchQuery.dispose();
     super.dispose();
   }
 
@@ -87,7 +99,176 @@ class _PublicMapPageState extends State<PublicMapPage> {
   }
 
   void _onControllerUpdated() {
+    _rebuildMapOverlays();
     _tryCenterOnUser();
+  }
+
+  void _rebuildMapOverlays() {
+    final ctrl = widget.controller;
+    final polygons = <Polygon>[];
+    final selectedSectorPolygons = <Polygon>[];
+    for (final beach in ctrl.nearbyBeaches) {
+      final isBeachSelected = ctrl.selectedBeachId == beach.id;
+      if (!_showBeaches && !isBeachSelected) continue;
+      final mapData = ctrl.beachMaps[beach.id];
+      if (mapData == null) continue;
+      for (final ring in mapData.rings) {
+        polygons.add(
+          Polygon(
+            points: ring,
+            color: AppColors.ocean400.withValues(
+              alpha: isBeachSelected ? 0.18 : 0.10,
+            ),
+            borderColor: isBeachSelected
+                ? AppColors.ocean800
+                : AppColors.ocean600,
+            borderStrokeWidth: isBeachSelected ? 2.5 : 1.5,
+          ),
+        );
+      }
+      for (final sector in mapData.sectors) {
+        final isSectorSelected = ctrl.selectedSectorId == sector.id;
+        for (final ring in sector.rings) {
+          final poly = Polygon(
+            points: ring,
+            color:
+                (isSectorSelected ? AppColors.ocean600 : AppColors.ocean500)
+                    .withValues(alpha: isSectorSelected ? 0.42 : 0.14),
+            borderColor: isSectorSelected
+                ? AppColors.ocean950
+                : AppColors.ocean700,
+            borderStrokeWidth: isSectorSelected ? 3.5 : 1.5,
+          );
+          if (isSectorSelected) {
+            selectedSectorPolygons.add(poly);
+          } else {
+            polygons.add(poly);
+          }
+        }
+      }
+    }
+    polygons.addAll(selectedSectorPolygons);
+    if (ctrl.showRiskZones) {
+      for (final zone in ctrl.riskZones) {
+        for (final ring in zone.rings) {
+          polygons.add(
+            Polygon(
+              points: ring,
+              color: zone.strokeColor.withValues(alpha: 0.22),
+              borderColor: zone.strokeColor,
+              borderStrokeWidth: 2.5,
+            ),
+          );
+        }
+      }
+    }
+
+    final markers = <Marker>[];
+
+    if (ctrl.showStations) {
+      for (final station in ctrl.stations) {
+        markers.add(
+          Marker(
+            point: LatLng(station.latitude, station.longitude),
+            width: 44,
+            height: 52,
+            alignment: Alignment.topCenter,
+            child: GestureDetector(
+              onTap: () => showStationSheet(
+                context,
+                station: station,
+                api: widget.api,
+              ),
+              child: _MapPin(
+                color: station.isMobile
+                    ? AppColors.ocean500
+                    : AppColors.ocean950,
+                icon: station.isMobile
+                    ? Icons.local_shipping_rounded
+                    : Icons.support_rounded,
+              ),
+            ),
+          ),
+        );
+      }
+    }
+
+    if (ctrl.showFlags) {
+      for (final signal in ctrl.flags) {
+        markers.add(
+          Marker(
+            point: LatLng(signal.latitude, signal.longitude),
+            width: 44,
+            height: 52,
+            alignment: Alignment.topCenter,
+            child: GestureDetector(
+              onTap: () =>
+                  showFlagSheet(context, signal: signal, api: widget.api),
+              child: _MapPin(
+                color: signal.flag.color,
+                icon: Icons.flag_rounded,
+              ),
+            ),
+          ),
+        );
+      }
+    }
+
+    if (ctrl.showUnmapped) {
+      for (final alert in ctrl.unmappedSignals) {
+        markers.add(
+          Marker(
+            point: LatLng(alert.latitude, alert.longitude),
+            width: 44,
+            height: 52,
+            alignment: Alignment.topCenter,
+            child: GestureDetector(
+              onTap: () => showUnmappedSignalSheet(
+                context,
+                signal: alert,
+                api: widget.api,
+              ),
+              child: _MapPin(
+                color: alert.flag.color,
+                icon: Icons.warning_rounded,
+              ),
+            ),
+          ),
+        );
+      }
+    }
+
+    if (ctrl.position != null) {
+      markers.add(
+        Marker(
+          point: LatLng(ctrl.position!.latitude, ctrl.position!.longitude),
+          width: 42,
+          height: 42,
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFF2563EB).withValues(alpha: 0.18),
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                color: const Color(0xFF2563EB),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 3),
+                boxShadow: const [
+                  BoxShadow(blurRadius: 6, color: Colors.black26),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    _cachedPolygons = polygons;
+    _cachedMarkers = markers;
   }
 
   void _tryCenterOnUser() {
@@ -218,178 +399,8 @@ class _PublicMapPageState extends State<PublicMapPage> {
       listenable: widget.controller,
       builder: (context, _) {
         final ctrl = widget.controller;
-        final polygons = <Polygon>[];
-        final selectedSectorPolygons = <Polygon>[];
-        for (final beach in ctrl.nearbyBeaches) {
-          final isBeachSelected = ctrl.selectedBeachId == beach.id;
-          if (!_showBeaches && !isBeachSelected) continue;
-          final mapData = ctrl.beachMaps[beach.id];
-          if (mapData == null) continue;
-          for (final ring in mapData.rings) {
-            polygons.add(
-              Polygon(
-                points: ring,
-                color: AppColors.ocean400.withValues(
-                  alpha: isBeachSelected ? 0.18 : 0.10,
-                ),
-                borderColor: isBeachSelected
-                    ? AppColors.ocean800
-                    : AppColors.ocean600,
-                borderStrokeWidth: isBeachSelected ? 2.5 : 1.5,
-              ),
-            );
-          }
-          for (final sector in mapData.sectors) {
-            final isSectorSelected = ctrl.selectedSectorId == sector.id;
-            for (final ring in sector.rings) {
-              final poly = Polygon(
-                points: ring,
-                color:
-                    (isSectorSelected ? AppColors.ocean600 : AppColors.ocean500)
-                        .withValues(alpha: isSectorSelected ? 0.42 : 0.14),
-                borderColor: isSectorSelected
-                    ? AppColors.ocean950
-                    : AppColors.ocean700,
-                borderStrokeWidth: isSectorSelected ? 3.5 : 1.5,
-              );
-              if (isSectorSelected) {
-                selectedSectorPolygons.add(poly);
-              } else {
-                polygons.add(poly);
-              }
-            }
-          }
-        }
-        polygons.addAll(selectedSectorPolygons);
-        if (ctrl.showRiskZones) {
-          for (final zone in ctrl.riskZones) {
-            for (final ring in zone.rings) {
-              polygons.add(
-                Polygon(
-                  points: ring,
-                  color: zone.strokeColor.withValues(alpha: 0.22),
-                  borderColor: zone.strokeColor,
-                  borderStrokeWidth: 2.5,
-                ),
-              );
-            }
-          }
-        }
-
-        final markers = <Marker>[];
-
-        if (ctrl.showStations) {
-          for (final station in ctrl.stations) {
-            markers.add(
-              Marker(
-                point: LatLng(station.latitude, station.longitude),
-                width: 44,
-                height: 52,
-                alignment: Alignment.topCenter,
-                child: GestureDetector(
-                  onTap: () => showStationSheet(
-                    context,
-                    station: station,
-                    api: widget.api,
-                  ),
-                  child: _MapPin(
-                    color: station.isMobile
-                        ? AppColors.ocean500
-                        : AppColors.ocean950,
-                    icon: station.isMobile
-                        ? Icons.local_shipping_rounded
-                        : Icons.support_rounded,
-                  ),
-                ),
-              ),
-            );
-          }
-        }
-
-        if (ctrl.showFlags) {
-          for (final signal in ctrl.flags) {
-            markers.add(
-              Marker(
-                point: LatLng(signal.latitude, signal.longitude),
-                width: 44,
-                height: 52,
-                alignment: Alignment.topCenter,
-                child: GestureDetector(
-                  onTap: () =>
-                      showFlagSheet(context, signal: signal, api: widget.api),
-                  child: _MapPin(
-                    color: signal.flag.color,
-                    icon: Icons.flag_rounded,
-                  ),
-                ),
-              ),
-            );
-          }
-        }
-
-        if (ctrl.showUnmapped) {
-          for (final alert in ctrl.unmappedSignals) {
-            markers.add(
-              Marker(
-                point: LatLng(alert.latitude, alert.longitude),
-                width: 44,
-                height: 52,
-                alignment: Alignment.topCenter,
-                child: GestureDetector(
-                  onTap: () => showUnmappedSignalSheet(
-                    context,
-                    signal: alert,
-                    api: widget.api,
-                  ),
-                  child: _MapPin(
-                    color: alert.flag.color,
-                    icon: Icons.warning_rounded,
-                  ),
-                ),
-              ),
-            );
-          }
-        }
-
-        if (ctrl.position != null) {
-          markers.add(
-            Marker(
-              point: LatLng(ctrl.position!.latitude, ctrl.position!.longitude),
-              width: 42,
-              height: 42,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.18),
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: Container(
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 3),
-                    boxShadow: const [
-                      BoxShadow(blurRadius: 6, color: Colors.black26),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
-
-        final searchMatches = _searchQuery.trim().isEmpty
-            ? const <BeachSummary>[]
-            : ctrl.nearbyBeaches
-                  .where(
-                    (b) => b.name.toLowerCase().contains(
-                      _searchQuery.trim().toLowerCase(),
-                    ),
-                  )
-                  .take(4)
-                  .toList();
+        final polygons = _cachedPolygons;
+        final markers = _cachedMarkers;
 
         return Stack(
           children: [
@@ -441,6 +452,15 @@ class _PublicMapPageState extends State<PublicMapPage> {
                 TileLayer(
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'org.maraberto.app',
+                  tileProvider: _tileProvider,
+                  keepBuffer: 2,
+                  panBuffer: 1,
+                  maxNativeZoom: 19,
+                  evictErrorTileStrategy:
+                      EvictErrorTileStrategy.notVisibleRespectMargin,
+                  tileDisplay: const TileDisplay.fadeIn(
+                    duration: Duration(milliseconds: 120),
+                  ),
                 ),
                 if (polygons.isNotEmpty) PolygonLayer(polygons: polygons),
                 if (markers.isNotEmpty) MarkerLayer(markers: markers),
@@ -474,8 +494,7 @@ class _PublicMapPageState extends State<PublicMapPage> {
                           Expanded(
                             child: TextField(
                               controller: _searchController,
-                              onChanged: (v) =>
-                                  setState(() => _searchQuery = v),
+                              onChanged: (v) => _searchQuery.value = v,
                               decoration: const InputDecoration(
                                 hintText: 'Buscar praia, rio ou área',
                                 border: InputBorder.none,
@@ -492,18 +511,25 @@ class _PublicMapPageState extends State<PublicMapPage> {
                               ),
                             ),
                           ),
-                          if (_searchQuery.isNotEmpty)
-                            IconButton(
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _searchQuery = '');
-                              },
-                              icon: const Icon(
-                                LucideIcons.x,
-                                size: 18,
-                                color: AppColors.inkMuted,
-                              ),
-                            ),
+                          ValueListenableBuilder<String>(
+                            valueListenable: _searchQuery,
+                            builder: (context, query, _) {
+                              if (query.isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              return IconButton(
+                                onPressed: () {
+                                  _searchController.clear();
+                                  _searchQuery.value = '';
+                                },
+                                icon: const Icon(
+                                  LucideIcons.x,
+                                  size: 18,
+                                  color: AppColors.inkMuted,
+                                ),
+                              );
+                            },
+                          ),
                           ListenableBuilder(
                             listenable: widget.authController,
                             builder: (context, _) {
@@ -537,50 +563,67 @@ class _PublicMapPageState extends State<PublicMapPage> {
                         ],
                       ),
                     ),
-                    if (searchMatches.isNotEmpty)
-                      Container(
-                        margin: const EdgeInsets.only(top: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.ocean100),
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: searchMatches
-                              .map(
-                                (b) => ListTile(
-                                  dense: true,
-                                  leading: const Icon(
-                                    Icons.waves_rounded,
-                                    color: AppColors.ocean600,
-                                    size: 20,
-                                  ),
-                                  title: Text(
-                                    b.name,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.ocean950,
+                    ValueListenableBuilder<String>(
+                      valueListenable: _searchQuery,
+                      builder: (context, query, _) {
+                        final trimmed = query.trim().toLowerCase();
+                        final searchMatches = trimmed.isEmpty
+                            ? const <BeachSummary>[]
+                            : ctrl.nearbyBeaches
+                                  .where(
+                                    (b) =>
+                                        b.name.toLowerCase().contains(trimmed),
+                                  )
+                                  .take(4)
+                                  .toList();
+                        if (searchMatches.isEmpty) {
+                          return const SizedBox.shrink();
+                        }
+                        return Container(
+                          margin: const EdgeInsets.only(top: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.ocean100),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: searchMatches
+                                .map(
+                                  (b) => ListTile(
+                                    dense: true,
+                                    leading: const Icon(
+                                      Icons.waves_rounded,
+                                      color: AppColors.ocean600,
+                                      size: 20,
                                     ),
-                                  ),
-                                  subtitle: Text(
-                                    '${b.kindLabel} · ${b.municipality}',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.ocean700,
+                                    title: Text(
+                                      b.name,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.ocean950,
+                                      ),
                                     ),
+                                    subtitle: Text(
+                                      '${b.kindLabel} · ${b.municipality}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.ocean700,
+                                      ),
+                                    ),
+                                    onTap: () {
+                                      _searchController.clear();
+                                      _searchQuery.value = '';
+                                      FocusScope.of(context).unfocus();
+                                      _focusBeach(b);
+                                    },
                                   ),
-                                  onTap: () {
-                                    _searchController.clear();
-                                    setState(() => _searchQuery = '');
-                                    FocusScope.of(context).unfocus();
-                                    _focusBeach(b);
-                                  },
-                                ),
-                              )
-                              .toList(),
-                        ),
-                      ),
+                                )
+                                .toList(),
+                          ),
+                        );
+                      },
+                    ),
                     const SizedBox(height: 8),
                     ShaderMask(
                       shaderCallback: (bounds) => const LinearGradient(
@@ -649,8 +692,17 @@ class _PublicMapPageState extends State<PublicMapPage> {
                               label: 'Praias',
                               icon: LucideIcons.waves,
                               selected: _showBeaches,
-                              onSelected: (v) =>
-                                  setState(() => _showBeaches = v),
+                              onSelected: (v) {
+                                setState(() {
+                                  _showBeaches = v;
+                                  _rebuildMapOverlays();
+                                });
+                                if (v) {
+                                  unawaited(
+                                    widget.controller.loadAllNearbyBeachMaps(),
+                                  );
+                                }
+                              },
                             ),
                             const SizedBox(width: 8),
                             _LayerChip(

@@ -65,12 +65,19 @@ function parseNotification(body: string): SosNotification | null {
 export function connectSosRealtime(
   options: SosRealtimeOptions,
 ): SosRealtimeHandle {
+  let stopped = false;
+  let consecutiveFailures = 0;
+
   const client = new Client({
     brokerURL: brokerUrl(),
     reconnectDelay: RECONNECT_DELAY_MS,
     heartbeatIncoming: HEARTBEAT_MS,
     heartbeatOutgoing: HEARTBEAT_MS,
     beforeConnect: () => {
+      if (stopped) {
+        void client.deactivate();
+        return;
+      }
       const token = currentAccessToken();
       if (!token) {
         void client.deactivate();
@@ -80,6 +87,9 @@ export function connectSosRealtime(
       client.connectHeaders = { Authorization: `Bearer ${token}` };
     },
     onConnect: () => {
+      if (stopped) return;
+      consecutiveFailures = 0;
+      client.reconnectDelay = RECONNECT_DELAY_MS;
       options.onStateChange?.("live");
       client.subscribe(SOS_SUBSCRIPTION, (message: IMessage) => {
         const notification = parseNotification(message.body);
@@ -88,8 +98,18 @@ export function connectSosRealtime(
         }
       });
     },
-    onWebSocketClose: () => options.onStateChange?.("connecting"),
-    onStompError: () => options.onStateChange?.("connecting"),
+    onWebSocketClose: () => {
+      if (stopped) return;
+      consecutiveFailures = Math.min(consecutiveFailures + 1, 5);
+      client.reconnectDelay = RECONNECT_DELAY_MS * Math.pow(2, consecutiveFailures - 1);
+      options.onStateChange?.("connecting");
+    },
+    onStompError: () => {
+      if (stopped) return;
+      consecutiveFailures = Math.min(consecutiveFailures + 1, 5);
+      client.reconnectDelay = RECONNECT_DELAY_MS * Math.pow(2, consecutiveFailures - 1);
+      options.onStateChange?.("connecting");
+    },
   });
 
   options.onStateChange?.("connecting");
@@ -97,6 +117,7 @@ export function connectSosRealtime(
 
   return {
     stop: () => {
+      stopped = true;
       options.onStateChange?.("offline");
       void client.deactivate();
     },

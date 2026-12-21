@@ -8,6 +8,7 @@ import {
   DEFAULT_MAP_BOUNDS,
   DEFAULT_MAP_CENTER,
   buildMapStyle,
+  ensurePmtilesProtocol,
 } from "@/features/map/lib/map-style";
 
 setWorkerUrl(maplibreWorkerUrl);
@@ -75,82 +76,93 @@ export function RiskZonePolygonPicker({
     const container = containerRef.current;
     if (!container || mapRef.current) return;
 
-    const pmtilesUrl = import.meta.env.VITE_PMTILES_URL as string | undefined;
-    const map = new MlMap({
-      container,
-      style: buildMapStyle(pmtilesUrl),
-      ...(DEFAULT_MAP_BOUNDS
-        ? {
-            bounds: DEFAULT_MAP_BOUNDS,
-            fitBoundsOptions: { padding: 32, animate: false },
-          }
-        : {
-            center: DEFAULT_MAP_CENTER,
-            zoom: 12,
-          }),
-      attributionControl: false,
-    });
-    mapRef.current = map;
+    let cancelled = false;
+    let map: MlMap | null = null;
 
-    map.on("load", () => {
-      map.addSource("picker-beach", { type: "geojson", data: EMPTY_COLLECTION });
-      map.addLayer({
-        id: "picker-beach-fill",
-        type: "fill",
-        source: "picker-beach",
-        paint: { "fill-color": "#228aa8", "fill-opacity": 0.08 },
+    void (async () => {
+      const pmtilesUrl = import.meta.env.VITE_PMTILES_URL as string | undefined;
+      await ensurePmtilesProtocol(pmtilesUrl);
+      if (cancelled) return;
+
+      const instance = new MlMap({
+        container,
+        style: buildMapStyle(pmtilesUrl),
+        ...(DEFAULT_MAP_BOUNDS
+          ? {
+              bounds: DEFAULT_MAP_BOUNDS,
+              fitBoundsOptions: { padding: 32, animate: false },
+            }
+          : {
+              center: DEFAULT_MAP_CENTER,
+              zoom: 12,
+            }),
+        attributionControl: false,
       });
-      map.addLayer({
-        id: "picker-beach-line",
-        type: "line",
-        source: "picker-beach",
-        paint: { "line-color": "#0d2836", "line-width": 2, "line-opacity": 0.6 },
+      map = instance;
+      mapRef.current = instance;
+
+      instance.on("load", () => {
+        if (cancelled) return;
+        instance.addSource("picker-beach", { type: "geojson", data: EMPTY_COLLECTION });
+        instance.addLayer({
+          id: "picker-beach-fill",
+          type: "fill",
+          source: "picker-beach",
+          paint: { "fill-color": "#228aa8", "fill-opacity": 0.08 },
+        });
+        instance.addLayer({
+          id: "picker-beach-line",
+          type: "line",
+          source: "picker-beach",
+          paint: { "line-color": "#0d2836", "line-width": 2, "line-opacity": 0.6 },
+        });
+
+        instance.addSource("picker-zone", { type: "geojson", data: EMPTY_COLLECTION });
+        instance.addLayer({
+          id: "picker-zone-fill",
+          type: "fill",
+          source: "picker-zone",
+          paint: { "fill-color": color, "fill-opacity": 0.28 },
+        });
+        instance.addLayer({
+          id: "picker-zone-line",
+          type: "line",
+          source: "picker-zone",
+          paint: { "line-color": color, "line-width": 2.5 },
+        });
+
+        instance.addSource("picker-points", { type: "geojson", data: EMPTY_COLLECTION });
+        instance.addLayer({
+          id: "picker-points-circle",
+          type: "circle",
+          source: "picker-points",
+          paint: {
+            "circle-radius": 5,
+            "circle-color": "#ffffff",
+            "circle-stroke-color": color,
+            "circle-stroke-width": 2.5,
+          },
+        });
+
+        setReady(true);
       });
 
-      map.addSource("picker-zone", { type: "geojson", data: EMPTY_COLLECTION });
-      map.addLayer({
-        id: "picker-zone-fill",
-        type: "fill",
-        source: "picker-zone",
-        paint: { "fill-color": color, "fill-opacity": 0.28 },
+      instance.on("click", (event) => {
+        const next: RingPoint[] = [
+          ...draftRef.current,
+          [
+            Number(event.lngLat.lng.toFixed(6)),
+            Number(event.lngLat.lat.toFixed(6)),
+          ],
+        ];
+        setDraftPoints(next);
+        onChangeRef.current(polygonFromPoints(next));
       });
-      map.addLayer({
-        id: "picker-zone-line",
-        type: "line",
-        source: "picker-zone",
-        paint: { "line-color": color, "line-width": 2.5 },
-      });
-
-      map.addSource("picker-points", { type: "geojson", data: EMPTY_COLLECTION });
-      map.addLayer({
-        id: "picker-points-circle",
-        type: "circle",
-        source: "picker-points",
-        paint: {
-          "circle-radius": 5,
-          "circle-color": "#ffffff",
-          "circle-stroke-color": color,
-          "circle-stroke-width": 2.5,
-        },
-      });
-
-      setReady(true);
-    });
-
-    map.on("click", (event) => {
-      const next: RingPoint[] = [
-        ...draftRef.current,
-        [
-          Number(event.lngLat.lng.toFixed(6)),
-          Number(event.lngLat.lat.toFixed(6)),
-        ],
-      ];
-      setDraftPoints(next);
-      onChangeRef.current(polygonFromPoints(next));
-    });
+    })();
 
     return () => {
-      map.remove();
+      cancelled = true;
+      map?.remove();
       mapRef.current = null;
       setReady(false);
     };

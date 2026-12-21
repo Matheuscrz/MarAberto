@@ -10,8 +10,8 @@ services:
       # permitiria forjar o IP e escapar do rate limit e do lockout do login.
       FORWARD_HEADERS_STRATEGY: native
       # Permite WebSocket STOMP e requisições vindas da URL pública do túnel
-      REALTIME_ALLOWED_ORIGINS: ${REALTIME_ALLOWED_ORIGINS:-http://localhost,http://127.0.0.1,https://postal-shine-labels-purchasing.trycloudflare.com}
-      SECURITY_ALLOWED_ORIGINS: ${SECURITY_ALLOWED_ORIGINS:-http://localhost,http://127.0.0.1,https://postal-shine-labels-purchasing.trycloudflare.com,https://localhost,capacitor://localhost}
+      REALTIME_ALLOWED_ORIGINS: ${REALTIME_ALLOWED_ORIGINS:-http://localhost,http://127.0.0.1,https://civilization-potential-gentle-favourite.trycloudflare.com}
+      SECURITY_ALLOWED_ORIGINS: ${SECURITY_ALLOWED_ORIGINS:-http://localhost,http://127.0.0.1,https://civilization-potential-gentle-favourite.trycloudflare.com,https://localhost,capacitor://localhost}
       # O túnel é público: contas `@maraberto.dev` (senha `demo1234`) e postos
       # demo ficam desativados por padrão (opt-in explícito via .env).
       IDENTITY_DEV_SEED: ${IDENTITY_DEV_SEED:-false}
@@ -26,7 +26,7 @@ services:
       - ./web/nginx.tunnel.conf:/etc/nginx/conf.d/default.conf:ro
 
   tunnel:
-    image: cloudflare/cloudflared:latest
+    image: cloudflare/cloudflared:2025.4.0
     container_name: maraberto-tunnel
     command: tunnel --no-autoupdate --url ${TUNNEL_TARGET_URL:-http://web:8080}
     depends_on:

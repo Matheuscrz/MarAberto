@@ -18,6 +18,7 @@ com.fasterxml:classmate:1.7.0=compileClasspath,productionRuntimeClasspath,runtim
 com.github.docker-java:docker-java-api:3.7.1=testCompileClasspath,testRuntimeClasspath
 com.github.docker-java:docker-java-transport-zerodep:3.7.1=testCompileClasspath,testRuntimeClasspath
 com.github.docker-java:docker-java-transport:3.7.1=testCompileClasspath,testRuntimeClasspath
+com.github.librepdf:openpdf:3.0.8=compileClasspath,productionRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.google.code.findbugs:jsr305:3.0.2=testCompileClasspath,testRuntimeClasspath
 com.google.code.gson:gson:2.10.1=compileClasspath,productionRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.googlecode.owasp-java-html-sanitizer:owasp-java-html-sanitizer:20261107.1=compileClasspath,productionRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath

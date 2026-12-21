@@ -79,7 +79,13 @@ public class IdempotencyStore {
     }
 
     @Scheduled(fixedDelayString = "PT1H")
+    @org.springframework.transaction.annotation.Transactional
     public void purgeExpired() {
+        Boolean acquired = jdbc.queryForObject(
+                "SELECT pg_try_advisory_xact_lock(730105)", new MapSqlParameterSource(), Boolean.class);
+        if (!Boolean.TRUE.equals(acquired)) {
+            return;
+        }
         jdbc.update("DELETE FROM idempotency_keys WHERE expires_at < NOW()", new MapSqlParameterSource());
     }
 

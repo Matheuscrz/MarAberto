@@ -14,7 +14,7 @@ ext['postgresql.version'] = '42.7.15'
 ext['logback.version'] = '1.5.38'
 ext['jackson-bom.version'] = '2.17.3'
 group = 'com.maraberto'
-version = '0.0.1-SNAPSHOT'
+version = '1.4.5'
 
 java {
     toolchain {
@@ -99,6 +99,10 @@ dependencies {
 
     // Segurança: sanitização de HTML/entrada vinda da web
     implementation 'com.googlecode.owasp-java-html-sanitizer:owasp-java-html-sanitizer:20261107.1'
+
+    // Geração de PDF dos relatórios da coordenação (issue #131, ADR-035).
+    // Licença dupla LGPL-2.1/MPL-2.0; dependências transitivas são opcionais.
+    implementation 'com.github.librepdf:openpdf:3.0.8'
 
     // Testes Unitários e Testes de Arquitetura
     testImplementation 'org.springframework.boot:spring-boot-starter-test'

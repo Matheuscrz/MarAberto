@@ -98,6 +98,32 @@ class MainActivity : FlutterActivity() {
                         SecureSessionStore.clear(applicationContext)
                         result.success(true)
                     }
+                    "readEncrypted" -> {
+                        val key = call.argument<String>("key").orEmpty()
+                        result.success(
+                            if (key.isBlank()) null
+                            else SecureSessionStore.readBlob(applicationContext, key),
+                        )
+                    }
+                    "writeEncrypted" -> {
+                        val key = call.argument<String>("key").orEmpty()
+                        val payload = call.argument<String>("payload")
+                        if (key.isNotBlank()) {
+                            if (payload.isNullOrEmpty()) {
+                                SecureSessionStore.deleteBlob(applicationContext, key)
+                            } else {
+                                SecureSessionStore.writeBlob(applicationContext, key, payload)
+                            }
+                        }
+                        result.success(true)
+                    }
+                    "deleteEncrypted" -> {
+                        val key = call.argument<String>("key").orEmpty()
+                        if (key.isNotBlank()) {
+                            SecureSessionStore.deleteBlob(applicationContext, key)
+                        }
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -107,9 +133,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(messenger, biometricChannelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "isAvailable" -> result.success(
-                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P,
-                    )
+                    "isAvailable" -> result.success(isBiometricAvailable())
                     "isEnabled" -> result.success(
                         getSharedPreferences(BIOMETRIC_PREFS, Context.MODE_PRIVATE)
                             .getBoolean(BIOMETRIC_ENABLED, false),
@@ -129,6 +153,25 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun isBiometricAvailable(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val manager = getSystemService(android.hardware.biometrics.BiometricManager::class.java)
+            if (manager != null) {
+                val status = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    manager.canAuthenticate(
+                        android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG,
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    manager.canAuthenticate()
+                }
+                return status == android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS
+            }
+        }
+        return packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
     }
 
     private fun authenticateBiometric(reason: String, result: MethodChannel.Result) {
@@ -246,6 +289,21 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                         clipboard.setPrimaryClip(clip)
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                            {
+                                try {
+                                    val current = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+                                    if (current == text) {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                            clipboard.clearPrimaryClip()
+                                        } else {
+                                            clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+                                        }
+                                    }
+                                } catch (_: Exception) {}
+                            },
+                            120_000L,
+                        )
                         result.success(true)
                     }
                     else -> result.notImplemented()
@@ -430,6 +488,14 @@ private object SecureSessionStore {
     }
 
     fun write(context: Context, payload: String) {
+        writeBlob(context, KEY_PAYLOAD, payload)
+    }
+
+    fun read(context: Context): String? {
+        return readBlob(context, KEY_PAYLOAD)
+    }
+
+    fun writeBlob(context: Context, key: String, payload: String) {
         try {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
@@ -439,19 +505,19 @@ private object SecureSessionStore {
                 Base64.encodeToString(encrypted, Base64.NO_WRAP)
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
-                .putString(KEY_PAYLOAD, combined)
+                .putString(key, combined)
                 .apply()
         } catch (_: Exception) {
-            clear(context)
+            deleteBlob(context, key)
         }
     }
 
-    fun read(context: Context): String? {
+    fun readBlob(context: Context, key: String): String? {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_PAYLOAD, null) ?: return null
+            .getString(key, null) ?: return null
         val parts = raw.split(':', limit = 2)
         if (parts.size != 2) {
-            clear(context)
+            deleteBlob(context, key)
             return null
         }
         return try {
@@ -461,15 +527,19 @@ private object SecureSessionStore {
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
             String(cipher.doFinal(data), Charsets.UTF_8)
         } catch (_: Exception) {
-            clear(context)
+            deleteBlob(context, key)
             null
         }
     }
 
-    fun clear(context: Context) {
+    fun deleteBlob(context: Context, key: String) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .remove(KEY_PAYLOAD)
+            .remove(key)
             .apply()
+    }
+
+    fun clear(context: Context) {
+        deleteBlob(context, KEY_PAYLOAD)
     }
 }

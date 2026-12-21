@@ -53,7 +53,6 @@ public class MediaService implements MediaCatalog {
         this.bucket = bucket;
     }
 
-    @Transactional
     public MediaView upload(UUID ownerId, byte[] content) {
         if (content == null || content.length == 0) {
             throw new InvalidImageException();
@@ -66,18 +65,26 @@ public class MediaService implements MediaCatalog {
         String objectKey = objectKey();
         storage.put(bucket, objectKey, image.contentType(), image.content());
 
-        MediaAsset asset = repository.insert(
-                objectKey,
-                image.contentType(),
-                image.content().length,
-                image.widthPx(),
-                image.heightPx(),
-                sha256(image.content()),
-                ownerId);
-        return view(asset);
+        try {
+            MediaAsset asset = repository.insert(
+                    objectKey,
+                    image.contentType(),
+                    image.content().length,
+                    image.widthPx(),
+                    image.heightPx(),
+                    sha256(image.content()),
+                    ownerId);
+            return view(asset);
+        } catch (RuntimeException exception) {
+            try {
+                storage.delete(bucket, objectKey);
+            } catch (RuntimeException ignored) {
+                // Melhor esforço para evitar objeto órfão no storage.
+            }
+            throw exception;
+        }
     }
 
-    @Transactional(readOnly = true)
     public StoredMedia load(UUID mediaId) {
         MediaAsset asset = repository.findById(mediaId)
                 .orElseThrow(() -> new MediaNotFoundException(mediaId));

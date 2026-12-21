@@ -36,6 +36,11 @@ const ACTION_LABEL: Readonly<Record<string, string>> = {
   OCCURRENCE_CLOSED: "Ocorrência encerrada",
   OCCURRENCE_EDITED: "Ocorrência editada",
   PERSON_REVEALED: "Dados da vítima revelados",
+  ANALYTICS_REPORT_REQUESTED: "Relatório PDF solicitado",
+  ANALYTICS_REPORT_GENERATED: "Relatório PDF gerado",
+  ANALYTICS_REPORT_FAILED: "Falha ao gerar relatório PDF",
+  ANALYTICS_REPORT_DOWNLOADED: "Relatório PDF baixado",
+  ANALYTICS_REPORT_EXPIRED: "Relatório PDF expirado",
 };
 
 const ENTITY_LABEL: Readonly<Record<string, string>> = {
@@ -45,6 +50,7 @@ const ENTITY_LABEL: Readonly<Record<string, string>> = {
   UNMAPPED_SIGNAL: "Sinalização",
   BATHING_AREA_IMPORT: "Importação",
   SHIFT: "Plantão",
+  ANALYTICS_REPORT: "Relatório PDF",
 };
 
 /**

@@ -60,6 +60,6 @@ public class ApiSecurityHeadersFilter extends OncePerRequestFilter {
     }
 
     private boolean isSecure(HttpServletRequest request) {
-        return request.isSecure() || "https".equalsIgnoreCase(request.getHeader("X-Forwarded-Proto"));
+        return request.isSecure();
     }
 }

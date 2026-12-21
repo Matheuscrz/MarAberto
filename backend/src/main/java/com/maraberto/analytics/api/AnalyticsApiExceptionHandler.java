@@ -1,5 +1,8 @@
 package com.maraberto.analytics.api;
 
+import com.maraberto.analytics.domain.AnalyticsReportNotReadyException;
+import com.maraberto.analytics.domain.AnalyticsReportNotFoundException;
+import com.maraberto.analytics.domain.AnalyticsReportRateLimitException;
 import com.maraberto.analytics.domain.InvalidAnalyticsQueryException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -50,6 +53,47 @@ public class AnalyticsApiExceptionHandler extends ResponseEntityExceptionHandler
                 "Consulta analítica inválida",
                 exception.getMessage(),
                 request), new HttpHeaders());
+    }
+
+    @ExceptionHandler(AnalyticsReportNotFoundException.class)
+    public ResponseEntity<Object> handleReportNotFound(
+            AnalyticsReportNotFoundException exception,
+            WebRequest request) {
+        return response(problem(
+                HttpStatus.NOT_FOUND,
+                "https://maraberto.org/problems/analytics-report-not-found",
+                "Relatório não encontrado",
+                exception.getMessage(),
+                request), new HttpHeaders());
+    }
+
+    @ExceptionHandler(AnalyticsReportNotReadyException.class)
+    public ResponseEntity<Object> handleReportNotReady(
+            AnalyticsReportNotReadyException exception,
+            WebRequest request) {
+        return response(problem(
+                exception.expired() ? HttpStatus.GONE : HttpStatus.CONFLICT,
+                exception.expired()
+                        ? "https://maraberto.org/problems/analytics-report-expired"
+                        : "https://maraberto.org/problems/analytics-report-not-ready",
+                exception.expired() ? "Relatório expirado" : "Relatório ainda não está pronto",
+                exception.getMessage(),
+                request), new HttpHeaders());
+    }
+
+    @ExceptionHandler(AnalyticsReportRateLimitException.class)
+    public ResponseEntity<Object> handleReportRateLimited(
+            AnalyticsReportRateLimitException exception,
+            WebRequest request) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.RETRY_AFTER, Long.toString(exception.retryAfterSeconds()));
+        headers.set(HttpHeaders.CACHE_CONTROL, "no-store");
+        return response(problem(
+                HttpStatus.TOO_MANY_REQUESTS,
+                "https://maraberto.org/problems/rate-limit-exceeded",
+                "Limite de relatórios excedido",
+                exception.getMessage(),
+                request), headers);
     }
 
     private ResponseEntity<Object> response(ProblemDetail problem, HttpHeaders headers) {

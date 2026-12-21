@@ -24,16 +24,13 @@ export function BackendUnavailableBanner() {
   const visible = status === "unavailable" && online;
 
   useEffect(() => {
-    if (status !== "unavailable") {
+    if (!visible) {
       return;
     }
     let cancelled = false;
 
-    // Qualquer resposta marca disponível no próprio cliente HTTP; a chamada
-    // aqui é só o empurrão periódico para descobrir a volta do servidor sem
-    // depender de outra tela estar consultando.
     const probe = () => {
-      if (cancelled) {
+      if (cancelled || document.hidden) {
         return;
       }
       void apiRequest<unknown>("/api/v1/flags", { method: "GET" }).catch(() => {
@@ -43,11 +40,16 @@ export function BackendUnavailableBanner() {
 
     probe();
     const timer = window.setInterval(probe, PROBE_INTERVAL_MS);
+    const onVisible = () => {
+      if (!document.hidden) probe();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [status]);
+  }, [visible]);
 
   if (!visible) {
     return null;

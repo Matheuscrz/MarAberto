@@ -46,7 +46,7 @@ class _LearnPageState extends State<LearnPage> {
 
   Future<void> _openExternal(String url) async {
     final uri = Uri.tryParse(url);
-    if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) {
+    if (uri != null && uri.scheme == 'https') {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
@@ -200,7 +200,8 @@ class _ContentCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (item.youtubeId != null)
+          if (item.youtubeId != null &&
+              _LearnPageState._youtubeIdPattern.hasMatch(item.youtubeId!))
             InkWell(
               onTap: onWatchVideo,
               child: Stack(

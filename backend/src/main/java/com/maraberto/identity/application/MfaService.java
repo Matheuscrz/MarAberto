@@ -28,7 +28,11 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.OptionalLong;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +59,7 @@ public class MfaService {
     private final TrustedDeviceService trustedDeviceService;
     private final AuditTrail auditTrail;
     private final SecureRandom random = new SecureRandom();
+    private final ConcurrentMap<UUID, Long> lastUsedTotpStep = new ConcurrentHashMap<>();
 
     public MfaService(
             OperationalUserRepository users,
@@ -235,8 +240,22 @@ public class MfaService {
             return false;
         }
         Instant now = Instant.now();
-        if (totpGenerator.verifyCode(user.getTotpSecret(), rawCode, now)) {
-            return true;
+        OptionalLong matchedStep = totpGenerator.findMatchingStep(user.getTotpSecret(), rawCode, now);
+        if (matchedStep.isPresent()) {
+            long step = matchedStep.getAsLong();
+            AtomicBoolean accepted = new AtomicBoolean(false);
+            lastUsedTotpStep.compute(user.getId(), (ignored, previous) -> {
+                if (previous != null && step <= previous) {
+                    return previous;
+                }
+                accepted.set(true);
+                return step;
+            });
+            if (lastUsedTotpStep.size() > 5000) {
+                long staleCutoff = (now.getEpochSecond() / 30L) - 10L;
+                lastUsedTotpStep.entrySet().removeIf(entry -> entry.getValue() < staleCutoff);
+            }
+            return accepted.get();
         }
         String hash = hashRecoveryCode(rawCode);
         return recoveryCodes.findByUserIdAndCodeHashAndUsedAtIsNull(user.getId(), hash)

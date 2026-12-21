@@ -1,15 +1,19 @@
 package com.maraberto.realtime.infra;
 
 import com.maraberto.realtime.domain.PushSubscription;
+import jakarta.annotation.PreDestroy;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.Security;
 import nl.martijndwars.webpush.Notification;
 import nl.martijndwars.webpush.PushService;
-import org.apache.http.HttpResponse;
 import org.apache.http.client.config.RequestConfig;
+import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClients;
+import org.apache.http.impl.conn.PoolingHttpClientConnectionManager;
+import org.apache.http.util.EntityUtils;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,6 +36,7 @@ public class WebPushSender {
     private final PushProperties pushProperties;
     private final PushSubscriptionRepository repository;
     private final WebPushEndpointValidator endpointValidator;
+    private final CloseableHttpClient httpClient;
     private volatile PushService pushService;
 
     public WebPushSender(
@@ -41,6 +46,29 @@ public class WebPushSender {
         this.pushProperties = pushProperties;
         this.repository = repository;
         this.endpointValidator = endpointValidator;
+        PoolingHttpClientConnectionManager cm = new PoolingHttpClientConnectionManager();
+        cm.setMaxTotal(32);
+        cm.setDefaultMaxPerRoute(16);
+        RequestConfig requestConfig = RequestConfig.custom()
+                .setConnectTimeout(5_000)
+                .setSocketTimeout(10_000)
+                .setConnectionRequestTimeout(5_000)
+                .setRedirectsEnabled(false)
+                .build();
+        this.httpClient = HttpClients.custom()
+                .setConnectionManager(cm)
+                .setDefaultRequestConfig(requestConfig)
+                .disableRedirectHandling()
+                .build();
+    }
+
+    @PreDestroy
+    void closeHttpClient() {
+        try {
+            httpClient.close();
+        } catch (IOException ignored) {
+            // Encerramento do contexto.
+        }
     }
 
     public void send(PushSubscription subscription, String jsonPayload) {
@@ -55,8 +83,7 @@ public class WebPushSender {
                     subscription.p256dh(),
                     subscription.auth(),
                     jsonPayload.getBytes(StandardCharsets.UTF_8));
-            HttpResponse response = executeWithoutRedirects(service, notification);
-            int statusCode = response.getStatusLine().getStatusCode();
+            int statusCode = executeWithoutRedirects(service, notification);
             if (statusCode >= 300 && statusCode < 400) {
                 throw new IllegalStateException("Redirecionamento recusado no envio Web Push: HTTP " + statusCode);
             }
@@ -75,20 +102,13 @@ public class WebPushSender {
         }
     }
 
-    private HttpResponse executeWithoutRedirects(PushService service, Notification notification)
+    private int executeWithoutRedirects(PushService service, Notification notification)
             throws Exception {
         var request = service.preparePost(notification, nl.martijndwars.webpush.Encoding.AES128GCM);
-        RequestConfig requestConfig = RequestConfig.custom()
-                .setConnectTimeout(5_000)
-                .setSocketTimeout(10_000)
-                .setConnectionRequestTimeout(5_000)
-                .setRedirectsEnabled(false)
-                .build();
-        try (CloseableHttpClient client = HttpClients.custom()
-                .setDefaultRequestConfig(requestConfig)
-                .disableRedirectHandling()
-                .build()) {
-            return client.execute(request);
+        try (CloseableHttpResponse response = httpClient.execute(request)) {
+            int statusCode = response.getStatusLine().getStatusCode();
+            EntityUtils.consumeQuietly(response.getEntity());
+            return statusCode;
         }
     }
 

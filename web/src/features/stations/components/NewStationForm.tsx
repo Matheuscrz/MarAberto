@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
   Camera,
@@ -55,6 +55,20 @@ export function NewStationForm({ beaches, onCreated }: NewStationFormProps) {
   const [feedback, setFeedback] = useState<
     { readonly kind: "ok" | "error"; readonly text: string } | null
   >(null);
+  const submittingRef = useRef(false);
+  const photosRef = useRef<readonly PickedPhoto[]>(photos);
+
+  useEffect(() => {
+    photosRef.current = photos;
+  }, [photos]);
+
+  useEffect(() => {
+    return () => {
+      for (const photo of photosRef.current) {
+        URL.revokeObjectURL(photo.previewUrl);
+      }
+    };
+  }, []);
 
   const effectiveBeachId = beachId || beaches[0]?.id || "";
 
@@ -104,6 +118,7 @@ export function NewStationForm({ beaches, onCreated }: NewStationFormProps) {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submittingRef.current) return;
     if (!name.trim()) {
       setFeedback({ kind: "error", text: "Informe o nome da estrutura." });
       return;
@@ -123,6 +138,7 @@ export function NewStationForm({ beaches, onCreated }: NewStationFormProps) {
       return;
     }
 
+    submittingRef.current = true;
     setBusy(true);
     setFeedback(null);
     try {
@@ -153,6 +169,7 @@ export function NewStationForm({ beaches, onCreated }: NewStationFormProps) {
     } catch (error) {
       setFeedback({ kind: "error", text: stationErrorMessage(error) });
     } finally {
+      submittingRef.current = false;
       setBusy(false);
       setProgress(null);
     }

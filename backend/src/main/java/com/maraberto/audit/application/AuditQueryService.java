@@ -64,51 +64,61 @@ public class AuditQueryService {
         AuditCursor after = AuditCursor.decode(cursor);
 
         MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("actorId", actorId, Types.OTHER)
-                .addValue("action", blankToNull(action), Types.VARCHAR)
-                .addValue("entityType", blankToNull(entityType), Types.VARCHAR)
-                .addValue("entityId", blankToNull(entityId), Types.VARCHAR)
-                .addValue("traceId", blankToNull(traceId), Types.VARCHAR)
-                .addValue("from", from == null ? null : Timestamp.from(from),
-                        Types.TIMESTAMP_WITH_TIMEZONE)
-                .addValue("to", to == null ? null : Timestamp.from(to),
-                        Types.TIMESTAMP_WITH_TIMEZONE)
-                .addValue("cursorAt",
-                        after == null ? null : Timestamp.from(after.occurredAt()),
-                        Types.TIMESTAMP_WITH_TIMEZONE)
-                .addValue("cursorId", after == null ? null : after.id(), Types.BIGINT)
                 .addValue("limit", size + 1, Types.INTEGER);
+        StringBuilder sql = new StringBuilder("""
+                SELECT id,
+                       occurred_at,
+                       actor_id,
+                       actor_role,
+                       action,
+                       entity_type,
+                       entity_id,
+                       trace_id,
+                       detail::text AS detail
+                  FROM audit_log
+                 WHERE 1 = 1
+                """);
+        if (actorId != null) {
+            sql.append(" AND actor_id = :actorId");
+            params.addValue("actorId", actorId, Types.OTHER);
+        }
+        String cleanAction = blankToNull(action);
+        if (cleanAction != null) {
+            sql.append(" AND action = :action");
+            params.addValue("action", cleanAction, Types.VARCHAR);
+        }
+        String cleanEntityType = blankToNull(entityType);
+        if (cleanEntityType != null) {
+            sql.append(" AND entity_type = :entityType");
+            params.addValue("entityType", cleanEntityType, Types.VARCHAR);
+        }
+        String cleanEntityId = blankToNull(entityId);
+        if (cleanEntityId != null) {
+            sql.append(" AND entity_id = :entityId");
+            params.addValue("entityId", cleanEntityId, Types.VARCHAR);
+        }
+        String cleanTraceId = blankToNull(traceId);
+        if (cleanTraceId != null) {
+            sql.append(" AND trace_id = :traceId");
+            params.addValue("traceId", cleanTraceId, Types.VARCHAR);
+        }
+        if (from != null) {
+            sql.append(" AND occurred_at >= :from");
+            params.addValue("from", Timestamp.from(from), Types.TIMESTAMP_WITH_TIMEZONE);
+        }
+        if (to != null) {
+            sql.append(" AND occurred_at < :to");
+            params.addValue("to", Timestamp.from(to), Types.TIMESTAMP_WITH_TIMEZONE);
+        }
+        if (after != null) {
+            sql.append(" AND (occurred_at, id) < (:cursorAt, :cursorId)");
+            params.addValue("cursorAt", Timestamp.from(after.occurredAt()), Types.TIMESTAMP_WITH_TIMEZONE);
+            params.addValue("cursorId", after.id(), Types.BIGINT);
+        }
+        sql.append(" ORDER BY occurred_at DESC, id DESC LIMIT :limit");
 
-        List<AuditEntryView> rows = new ArrayList<>(jdbc.query("""
-                        SELECT id,
-                               occurred_at,
-                               actor_id,
-                               actor_role,
-                               action,
-                               entity_type,
-                               entity_id,
-                               trace_id,
-                               detail::text AS detail
-                          FROM audit_log
-                         WHERE (CAST(:actorId AS uuid) IS NULL OR actor_id = CAST(:actorId AS uuid))
-                           AND (CAST(:action AS text) IS NULL OR action = CAST(:action AS text))
-                           AND (CAST(:entityType AS text) IS NULL
-                                OR entity_type = CAST(:entityType AS text))
-                           AND (CAST(:entityId AS text) IS NULL
-                                OR entity_id = CAST(:entityId AS text))
-                           AND (CAST(:traceId AS text) IS NULL
-                                OR trace_id = CAST(:traceId AS text))
-                           AND (CAST(:from AS timestamptz) IS NULL
-                                OR occurred_at >= CAST(:from AS timestamptz))
-                           AND (CAST(:to AS timestamptz) IS NULL
-                                OR occurred_at < CAST(:to AS timestamptz))
-                           AND (CAST(:cursorAt AS timestamptz) IS NULL
-                                OR (occurred_at, id) < (
-                                    CAST(:cursorAt AS timestamptz),
-                                    CAST(:cursorId AS bigint)))
-                         ORDER BY occurred_at DESC, id DESC
-                         LIMIT :limit
-                        """,
+        List<AuditEntryView> rows = new ArrayList<>(jdbc.query(
+                sql.toString(),
                 params,
                 (rs, rowNum) -> map(rs)));
 

@@ -47,6 +47,11 @@ public final class AuditActions {
     public static final String RISK_ZONE_STATUS_CHANGED = "RISK_ZONE_STATUS_CHANGED";
     public static final String RISK_ZONE_CONFIRMED = "RISK_ZONE_CONFIRMED";
     public static final String RISK_ZONE_DELETED = "RISK_ZONE_DELETED";
+    public static final String ANALYTICS_REPORT_REQUESTED = "ANALYTICS_REPORT_REQUESTED";
+    public static final String ANALYTICS_REPORT_GENERATED = "ANALYTICS_REPORT_GENERATED";
+    public static final String ANALYTICS_REPORT_FAILED = "ANALYTICS_REPORT_FAILED";
+    public static final String ANALYTICS_REPORT_DOWNLOADED = "ANALYTICS_REPORT_DOWNLOADED";
+    public static final String ANALYTICS_REPORT_EXPIRED = "ANALYTICS_REPORT_EXPIRED";
 
     private AuditActions() {
     }

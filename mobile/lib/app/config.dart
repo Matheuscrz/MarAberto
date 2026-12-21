@@ -6,9 +6,21 @@ class AppConfig {
   AppConfig._();
 
   static const String _envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
+  static const String _envPinPrimary = String.fromEnvironment('PIN_CERT_SHA256_PRIMARY');
+  static const String _envPinBackup = String.fromEnvironment('PIN_CERT_SHA256_BACKUP');
+
+  /// Hashes SHA-256 (Base64) dos certificados DER permitidos para a API.
+  /// Quando configurados via `--dart-define`, o `ApiClient` impõe pinning
+  /// diretamente no handshake TLS (`dart:io` `HttpClient`) no Android e no iOS.
+  static Set<String> get pinnedCertSha256s {
+    final pins = <String>{};
+    if (_envPinPrimary.trim().isNotEmpty) pins.add(_envPinPrimary.trim());
+    if (_envPinBackup.trim().isNotEmpty) pins.add(_envPinBackup.trim());
+    return Set.unmodifiable(pins);
+  }
   static const String appVersion = String.fromEnvironment(
     'APP_VERSION',
-    defaultValue: '1.2.0',
+    defaultValue: '1.4.5',
   );
   static const String emergencyNumber = String.fromEnvironment(
     'EMERGENCY_NUMBER',

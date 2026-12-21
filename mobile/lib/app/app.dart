@@ -52,14 +52,22 @@ class _MarAbertoAppState extends State<MarAbertoApp>
     WidgetsBinding.instance.addObserver(this);
     _ownsAuth = widget.authController == null;
     _authController = widget.authController ?? AuthController();
-    unawaited(_authController.restoreSession());
     _mapController = PublicMapController(
       api: _api,
       locationService: _locationService,
     )..initialize();
-    _offlineSync = OfflineSyncService();
-    unawaited(_offlineSync.initialize());
-    unawaited(_offlineSync.sync());
+    _offlineSync = OfflineSyncService(
+      publicApi: _api,
+      operatorApi: _authController.api,
+    );
+    unawaited(
+      _authController.restoreSession().whenComplete(() {
+        if (!mounted) return;
+        _syncMapPollingState();
+        unawaited(_offlineSync.initialize(syncIfPending: true));
+      }),
+    );
+    _authController.addListener(_syncMapPollingState);
     _occupancySampler = OccupancySampler(
       api: _api,
       locationService: _locationService,
@@ -67,8 +75,15 @@ class _MarAbertoAppState extends State<MarAbertoApp>
     );
   }
 
+  void _syncMapPollingState() {
+    final publicVisible = !_authController.isAuthenticated || _showPublicView;
+    final mapTabVisible = _tabIndex == 0 || _tabIndex == 1;
+    _mapController.setActive(publicVisible && mapTabVisible);
+  }
+
   @override
   void dispose() {
+    _authController.removeListener(_syncMapPollingState);
     WidgetsBinding.instance.removeObserver(this);
     _offlineSync.dispose();
     _occupancySampler.dispose();
@@ -119,7 +134,10 @@ class _MarAbertoAppState extends State<MarAbertoApp>
         builder: (context, _) {
           final publicShell = _RootShell(
             tabIndex: _tabIndex,
-            onTabChanged: (i) => setState(() => _tabIndex = i),
+            onTabChanged: (i) {
+              setState(() => _tabIndex = i);
+              _syncMapPollingState();
+            },
             mapController: _mapController,
             api: _api,
             locationService: _locationService,
@@ -137,9 +155,19 @@ class _MarAbertoAppState extends State<MarAbertoApp>
                 OperatorShell(
                   auth: _authController,
                   locationService: _locationService,
-                  onOpenPublicMap: () => setState(() => _showPublicView = true),
-                  onIncomingCall: () => setState(() => _showPublicView = false),
-                  onLoggedOut: () => setState(() => _showPublicView = false),
+                  offlineSync: _offlineSync,
+                  onOpenPublicMap: () {
+                    setState(() => _showPublicView = true);
+                    _syncMapPollingState();
+                  },
+                  onIncomingCall: () {
+                    setState(() => _showPublicView = false);
+                    _syncMapPollingState();
+                  },
+                  onLoggedOut: () {
+                    setState(() => _showPublicView = false);
+                    _syncMapPollingState();
+                  },
                 ),
               ],
             );
@@ -181,19 +209,32 @@ class _RootShell extends StatefulWidget {
 }
 
 class _RootShellState extends State<_RootShell> {
+  final Set<int> _loadedTabs = {0};
+
   @override
   void initState() {
     super.initState();
+    _loadedTabs.add(widget.tabIndex);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _maybePromptOccupancyConsent();
     });
   }
 
+  @override
+  void didUpdateWidget(covariant _RootShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _loadedTabs.add(widget.tabIndex);
+  }
+
   Future<void> _maybePromptOccupancyConsent() async {
     if (!mounted || widget.occupancySampler.promptShownThisSession) return;
+    final alreadyDecided = await widget.occupancySampler.loadSavedConsent();
+    if (!mounted || alreadyDecided || widget.occupancySampler.promptShownThisSession) {
+      return;
+    }
     widget.occupancySampler.markPromptShown();
-    await Future<void>.delayed(const Duration(milliseconds: 650));
-    if (!mounted) return;
+    await Future<void>.delayed(const Duration(milliseconds: 1800));
+    if (!mounted || widget.occupancySampler.hasDecided) return;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -224,17 +265,29 @@ class _RootShellState extends State<_RootShell> {
         onOpenLogin: () => widget.onOpenLogin(context),
         focusRequests: widget.mapFocus,
       ),
-      BeachesPage(
-        mapController: widget.mapController,
-        onOpenOnMap: widget.onOpenBeachOnMap,
-      ),
-      LearnPage(api: widget.api),
-      const SystemAboutPage(),
-      AboutPage(
-        authController: widget.authController,
-        occupancySampler: widget.occupancySampler,
-        onOpenLogin: () => widget.onOpenLogin(context),
-      ),
+      if (_loadedTabs.contains(1))
+        BeachesPage(
+          mapController: widget.mapController,
+          onOpenOnMap: widget.onOpenBeachOnMap,
+        )
+      else
+        const SizedBox.shrink(),
+      if (_loadedTabs.contains(2))
+        LearnPage(api: widget.api)
+      else
+        const SizedBox.shrink(),
+      if (_loadedTabs.contains(3))
+        const SystemAboutPage()
+      else
+        const SizedBox.shrink(),
+      if (_loadedTabs.contains(4))
+        AboutPage(
+          authController: widget.authController,
+          occupancySampler: widget.occupancySampler,
+          onOpenLogin: () => widget.onOpenLogin(context),
+        )
+      else
+        const SizedBox.shrink(),
     ];
 
     return Scaffold(
@@ -346,7 +399,7 @@ class _OccupancyConsentSheet extends StatelessWidget {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    '100% anônimo: sem cadastro, sem histórico e exibido apenas com k ≥ 5 pessoas.',
+                    '100% anônimo: sem cadastro e sem histórico de localização.',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,

@@ -40,6 +40,10 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
   String? selectedSectorId;
 
   Timer? _pollTimer;
+  bool _refreshing = false;
+  bool _loadingBeachMaps = false;
+  bool _active = true;
+  bool _disposed = false;
 
   DevicePosition? get position => _position;
   LocationAccessStatus? get locationStatus => _locationStatus;
@@ -54,12 +58,43 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> initialize() async {
+    // Centra o mapa imediatamente na última posição conhecida do SO (sem
+    // esperar o fix de GPS nem o round-trip HTTP) para evitar baixar tiles do
+    // país inteiro em zoom 4.5 antes de pular para a área do usuário.
+    if (_position == null) {
+      final quick = await _locationService.readLastKnownPosition();
+      if (quick != null && _position == null) {
+        _position = quick;
+        notifyListeners();
+      }
+    }
     await refresh(requestPermission: true);
     _startPolling();
   }
 
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  /// Pausa o polling quando o mapa público não está visível (ex.: console do
+  /// operador ou abas Aprender/Sobre/Conta), economizando bateria e dados.
+  void setActive(bool active) {
+    if (_active == active) return;
+    _active = active;
+    if (!active) {
+      _pollTimer?.cancel();
+      _pollTimer = null;
+    } else if (!_disposed) {
+      unawaited(refresh(requestPermission: false));
+      _startPolling();
+    }
+  }
+
   void _startPolling() {
     _pollTimer?.cancel();
+    if (!_active || _disposed) return;
     _pollTimer = Timer.periodic(
       const Duration(seconds: 30),
       (_) => refresh(requestPermission: false),
@@ -69,8 +104,10 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      refresh(requestPermission: false);
-      _startPolling();
+      if (_active) {
+        refresh(requestPermission: false);
+        _startPolling();
+      }
     } else {
       _pollTimer?.cancel();
       _pollTimer = null;
@@ -78,6 +115,8 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> refresh({bool requestPermission = false}) async {
+    if (_refreshing) return;
+    _refreshing = true;
     try {
       final loc = await _locationService.readCoarsePosition(
         requestIfDenied: requestPermission,
@@ -89,7 +128,7 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
         if (!hadPosition) {
           // Notifica imediatamente para o mapa centralizar no usuário sem
           // esperar o round-trip HTTP das camadas.
-          notifyListeners();
+          _safeNotify();
         }
       }
 
@@ -115,12 +154,12 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
       riskZones = results[3] as List<RiskZoneFeature>;
       nearbyBeaches = results[4] as List<BeachSummary>;
       _errorMessage = null;
-      await _loadMissingBeachMaps();
     } catch (error) {
       _errorMessage = error.toString();
     } finally {
+      _refreshing = false;
       _loading = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
@@ -145,19 +184,40 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _loadMissingBeachMaps() async {
+  /// Carrega sob demanda as geometrias das praias próximas em pequenos lotes
+  /// (evita dezenas de downloads de GeoJSON no startup quando a camada "Praias"
+  /// está desligada).
+  Future<void> loadAllNearbyBeachMaps() async {
+    if (_loadingBeachMaps) return;
     final missing =
         nearbyBeaches.where((b) => !beachMaps.containsKey(b.id)).toList();
     if (missing.isEmpty) return;
-    await Future.wait(
-      missing.map((b) async {
-        try {
-          beachMaps[b.id] = await _api.fetchBeachMap(b.id);
-        } catch (_) {
-          // Ignore beaches without published map geometry
+    _loadingBeachMaps = true;
+    try {
+      const batchSize = 3;
+      for (var i = 0; i < missing.length; i += batchSize) {
+        final batch = missing.sublist(
+          i,
+          i + batchSize > missing.length ? missing.length : i + batchSize,
+        );
+        var loadedAny = false;
+        await Future.wait(
+          batch.map((b) async {
+            try {
+              beachMaps[b.id] = await _api.fetchBeachMap(b.id);
+              loadedAny = true;
+            } catch (_) {
+              // Ignore beaches without published map geometry
+            }
+          }),
+        );
+        if (loadedAny) {
+          notifyListeners();
         }
-      }),
-    );
+      }
+    } finally {
+      _loadingBeachMaps = false;
+    }
   }
 
   void toggleLayer({
@@ -175,6 +235,7 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _disposed = true;
     _pollTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();

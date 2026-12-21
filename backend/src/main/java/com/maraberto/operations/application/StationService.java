@@ -175,20 +175,9 @@ public class StationService {
                                status_note,
                                photo_urls
                           FROM station_catalog
-                         WHERE (:active IS NULL OR active = :active)
-                           AND (:kind IS NULL OR kind = :kind)
-                           AND (:q IS NULL OR name ILIKE :q)
-                           AND (
-                               :unrestricted = TRUE
-                               OR beach_id IS NULL
-                               OR NOT EXISTS (
-                                   SELECT 1 FROM user_beach_scopes ubs WHERE ubs.user_id = :requesterId
-                               )
-                               OR beach_id IN (
-                                   SELECT ubs.beach_id FROM user_beach_scopes ubs WHERE ubs.user_id = :requesterId
-                               )
-                           )
+                         WHERE 1 = 1
                         """);
+        appendStationFilters(sql, params, requesterId, unrestricted, active, kind, term);
         if (after != null) {
             // Keyset explícito (e não comparação de linha) para o driver
             // inferir o tipo de cada parâmetro sem depender de cast implícito.
@@ -220,31 +209,47 @@ public class StationService {
 
     private long countStations(
             UUID requesterId, boolean unrestricted, Boolean active, StationKind kind, String term) {
-        Long total = jdbc.queryForObject("""
-                        SELECT COUNT(*)
-                          FROM station_catalog
-                         WHERE (:active IS NULL OR active = :active)
-                           AND (:kind IS NULL OR kind = :kind)
-                           AND (:q IS NULL OR name ILIKE :q)
-                           AND (
-                               :unrestricted = TRUE
-                               OR beach_id IS NULL
-                               OR NOT EXISTS (
-                                   SELECT 1 FROM user_beach_scopes ubs WHERE ubs.user_id = :requesterId
-                               )
-                               OR beach_id IN (
-                                   SELECT ubs.beach_id FROM user_beach_scopes ubs WHERE ubs.user_id = :requesterId
-                               )
-                           )
-                        """,
-                new MapSqlParameterSource()
-                        .addValue("active", active, Types.BOOLEAN)
-                        .addValue("kind", kind == null ? null : kind.name(), Types.VARCHAR)
-                        .addValue("q", term == null ? null : "%" + term + "%", Types.VARCHAR)
-                        .addValue("requesterId", requesterId, Types.OTHER)
-                        .addValue("unrestricted", unrestricted, Types.BOOLEAN),
-                Long.class);
-        return total == null ? 0 : total;
+        MapSqlParameterSource params = new MapSqlParameterSource();
+        StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM station_catalog WHERE 1 = 1");
+        appendStationFilters(sql, params, requesterId, unrestricted, active, kind, term);
+        Long total = jdbc.queryForObject(sql.toString(), params, Long.class);
+        return total == null ? 0L : total;
+    }
+
+    private static void appendStationFilters(
+            StringBuilder sql,
+            MapSqlParameterSource params,
+            UUID requesterId,
+            boolean unrestricted,
+            Boolean active,
+            StationKind kind,
+            String term) {
+        if (active != null) {
+            sql.append(" AND active = :active");
+            params.addValue("active", active, Types.BOOLEAN);
+        }
+        if (kind != null) {
+            sql.append(" AND kind = :kind");
+            params.addValue("kind", kind.name(), Types.VARCHAR);
+        }
+        if (term != null) {
+            sql.append(" AND maraberto_unaccent(lower(name)) LIKE maraberto_unaccent(lower(:q))");
+            params.addValue("q", "%" + term + "%", Types.VARCHAR);
+        }
+        if (!unrestricted) {
+            sql.append("""
+                     AND (
+                         beach_id IS NULL
+                         OR NOT EXISTS (
+                             SELECT 1 FROM user_beach_scopes ubs WHERE ubs.user_id = :requesterId
+                         )
+                         OR beach_id IN (
+                             SELECT ubs.beach_id FROM user_beach_scopes ubs WHERE ubs.user_id = :requesterId
+                         )
+                     )
+                    """);
+            params.addValue("requesterId", requesterId, Types.OTHER);
+        }
     }
 
     private static int clampLimit(int limit) {
