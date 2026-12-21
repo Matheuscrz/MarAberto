@@ -190,6 +190,27 @@ export async function apiRequest<T>(
   return (await response.json()) as T;
 }
 
+/** Mesmo cliente para respostas binárias (ex.: PDF de relatório). */
+export async function apiRequestBlob(
+  path: string,
+  init: RequestInit = {},
+  timeoutMs = 30000,
+): Promise<Blob> {
+  const response = await sendRequest(
+    path,
+    {
+      ...init,
+      headers: {
+        Accept: "application/pdf",
+        ...(init.headers ?? {}),
+      },
+    },
+    timeoutMs,
+    true,
+  );
+  return await response.blob();
+}
+
 /** Mesmo cliente para respostas sem corpo (ex.: `204 No Content` no logout). */
 export async function apiRequestVoid(
   path: string,

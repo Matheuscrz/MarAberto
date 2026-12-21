@@ -3,8 +3,11 @@ import {
   Activity,
   AlertTriangle,
   BarChart3,
+  Download,
+  FileText,
   Flag,
   Flame,
+  Loader2,
   RefreshCw,
   ShieldAlert,
   Siren,
@@ -30,15 +33,25 @@ import {
   type OccurrencesAnalytics,
   type SosResponseAnalytics,
 } from "@/features/management/api/analytics";
+import {
+  createAnalyticsReport,
+  downloadAnalyticsReport,
+  fetchAnalyticsReports,
+  isReportInProgress,
+  type AnalyticsReport,
+  type ReportStatus,
+} from "@/features/management/api/reports";
 import type { BathingAreaOption } from "@/features/management/types";
 import { ApiError } from "@/shared/lib/api-client";
+import { formatDateTime } from "@/shared/lib/format";
 
 type AnalyticsTab =
   | "overview"
   | "heatmap"
   | "sos"
   | "occurrences"
-  | "flags-occupancy";
+  | "flags-occupancy"
+  | "reports";
 
 type RangePreset = 7 | 30 | 90 | 365;
 
@@ -59,6 +72,7 @@ const TABS: readonly {
   { id: "sos", label: "Resposta SOS", icon: Siren },
   { id: "occurrences", label: "Ocorrências", icon: Activity },
   { id: "flags-occupancy", label: "Bandeiras e lotação", icon: Flag },
+  { id: "reports", label: "Relatórios PDF", icon: FileText },
 ];
 
 const HEATMAP_LAYERS: readonly {
@@ -134,6 +148,90 @@ const OCCUPANCY_LABELS: Record<string, { readonly label: string; readonly color:
 };
 
 const WEEKDAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+const REPORT_STATUS_META: Readonly<
+  Record<ReportStatus, { readonly label: string; readonly badge: string }>
+> = {
+  PENDING: {
+    label: "Em fila",
+    badge: "border-ocean-200 bg-ocean-50 text-ocean-800",
+  },
+  PROCESSING: {
+    label: "Gerando",
+    badge: "border-sky-200 bg-sky-50 text-sky-800",
+  },
+  READY: {
+    label: "Pronto",
+    badge: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  },
+  FAILED: {
+    label: "Falhou",
+    badge: "border-red-200 bg-red-50 text-red-800",
+  },
+  EXPIRED: {
+    label: "Expirado",
+    badge: "border-ocean-200 bg-ocean-50 text-ocean-600",
+  },
+};
+
+function formatBytes(bytes: number | null): string {
+  if (bytes === null || bytes === undefined || Number.isNaN(bytes)) {
+    return "—";
+  }
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function reportErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof ApiError ? error.message : fallback;
+}
+
+const REPORT_MAX_RANGE_DAYS = 366;
+
+function toDateInputValue(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function resolveReportWindow(
+  fromDate: string,
+  toDate: string,
+): { readonly from: string; readonly to: string; readonly error: string | null } {
+  if (!fromDate || !toDate) {
+    return { from: "", to: "", error: "Informe a data inicial e a data final." };
+  }
+  const from = new Date(`${fromDate}T00:00:00`);
+  const toExclusive = new Date(`${toDate}T00:00:00`);
+  if (Number.isNaN(from.getTime()) || Number.isNaN(toExclusive.getTime())) {
+    return { from: "", to: "", error: "Datas inválidas. Use o formato de data do navegador." };
+  }
+  toExclusive.setDate(toExclusive.getDate() + 1);
+  if (!(from.getTime() < toExclusive.getTime())) {
+    return {
+      from: "",
+      to: "",
+      error: "A data inicial deve ser anterior ou igual à data final.",
+    };
+  }
+  const rangeDays = (toExclusive.getTime() - from.getTime()) / 86_400_000;
+  if (rangeDays > REPORT_MAX_RANGE_DAYS) {
+    return {
+      from: "",
+      to: "",
+      error: `O período máximo para um relatório é de ${REPORT_MAX_RANGE_DAYS} dias.`,
+    };
+  }
+  return { from: from.toISOString(), to: toExclusive.toISOString(), error: null };
+}
+
+function formatPeriodEnd(iso: string): string {
+  const end = new Date(iso);
+  if (Number.isNaN(end.getTime())) return iso;
+  return formatDateTime(new Date(end.getTime() - 1).toISOString());
+}
 
 function formatSeconds(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined || Number.isNaN(seconds)) {
@@ -241,6 +339,8 @@ async function fetchTabPayload(
       ]);
       return { flagsData, occCurve };
     }
+    case "reports":
+      return {};
   }
 }
 
@@ -271,6 +371,16 @@ export function ManagementAnalyticsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Relatórios PDF assíncronos (issue #131)
+  const [reports, setReports] = useState<readonly AnalyticsReport[]>([]);
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [reportsError, setReportsError] = useState<string | null>(null);
+  const [requestingReport, setRequestingReport] = useState(false);
+  const [downloadingReportId, setDownloadingReportId] = useState<string | null>(null);
+  const [reportsRefreshTick, setReportsRefreshTick] = useState(0);
+  const [customReportFromDate, setCustomReportFromDate] = useState<string | null>(null);
+  const [customReportToDate, setCustomReportToDate] = useState<string | null>(null);
+
   useEffect(() => {
     let cancelled = false;
     fetchBathingAreaOptions()
@@ -297,6 +407,23 @@ export function ManagementAnalyticsPage() {
     // refreshTick força recálculo da janela [from, to] ao clicar em Atualizar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rangeDays, beachId, refreshTick]);
+
+  // Enquanto a coordenação não escolher datas próprias, o relatório acompanha a
+  // janela selecionada na tela. Ao editar as datas, o período passa a ser livre.
+  const queryReportFromDate = useMemo(
+    () => toDateInputValue(new Date(queryParams.from)),
+    [queryParams.from],
+  );
+  const queryReportToDate = useMemo(
+    () => toDateInputValue(new Date(new Date(queryParams.to).getTime() - 1)),
+    [queryParams.to],
+  );
+  const reportFromDate = customReportFromDate ?? queryReportFromDate;
+  const reportToDate = customReportToDate ?? queryReportToDate;
+  const reportWindow = useMemo(
+    () => resolveReportWindow(reportFromDate, reportToDate),
+    [reportFromDate, reportToDate],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -343,6 +470,96 @@ export function ManagementAnalyticsPage() {
       window.clearTimeout(startId);
     };
   }, [activeTab, queryParams, heatmapLayer, heatmapNature, cellMeters]);
+
+  useEffect(() => {
+    if (activeTab !== "reports") {
+      return;
+    }
+    let cancelled = false;
+    let timer: number | undefined;
+    const load = async (showLoading: boolean) => {
+      if (showLoading) setReportsLoading(true);
+      try {
+        const list = await fetchAnalyticsReports();
+        if (cancelled) return;
+        setReports(list);
+        setReportsError(null);
+        if (list.some((item) => isReportInProgress(item.status))) {
+          timer = window.setTimeout(() => void load(false), 4000);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setReportsError(
+            reportErrorMessage(err, "Não foi possível carregar os relatórios."),
+          );
+        }
+      } finally {
+        if (!cancelled && showLoading) setReportsLoading(false);
+      }
+    };
+    void load(true);
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [activeTab, reportsRefreshTick]);
+
+  const handleRequestReport = async () => {
+    if (reportWindow.error) {
+      setReportsError(reportWindow.error);
+      return;
+    }
+    setRequestingReport(true);
+    setReportsError(null);
+    try {
+      const created = await createAnalyticsReport({
+        from: reportWindow.from,
+        to: reportWindow.to,
+        beachId: queryParams.beachId,
+        tz: queryParams.tz,
+        granularity: queryParams.granularity,
+        heatmapLayer,
+        heatmapNature:
+          heatmapLayer === "OCCURRENCES" && heatmapNature ? heatmapNature : undefined,
+        cellMeters,
+      });
+      setReports((previous) => [
+        created,
+        ...previous.filter((item) => item.id !== created.id),
+      ]);
+      setReportsRefreshTick((tick) => tick + 1);
+    } catch (err) {
+      setReportsError(
+        reportErrorMessage(err, "Não foi possível solicitar o relatório."),
+      );
+    } finally {
+      setRequestingReport(false);
+    }
+  };
+
+  const handleDownloadReport = async (report: AnalyticsReport) => {
+    setDownloadingReportId(report.id);
+    setReportsError(null);
+    try {
+      const blob = await downloadAnalyticsReport(report.id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = report.filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setReportsRefreshTick((tick) => tick + 1);
+    } catch (err) {
+      setReportsError(
+        reportErrorMessage(err, "Não foi possível baixar o relatório."),
+      );
+      setReportsRefreshTick((tick) => tick + 1);
+    } finally {
+      setDownloadingReportId(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -527,6 +744,30 @@ export function ManagementAnalyticsPage() {
       {activeTab === "flags-occupancy" && (
         <FlagsOccupancySection flags={flagsData} occupancy={occCurve} loading={loading} />
       )}
+
+      {activeTab === "reports" && (
+        <ReportsSection
+          reports={reports}
+          loading={reportsLoading}
+          error={reportsError}
+          requesting={requestingReport}
+          downloadingId={downloadingReportId}
+          reportFromDate={reportFromDate}
+          reportToDate={reportToDate}
+          reportRangeError={reportWindow.error}
+          onReportFromDateChange={(value) => {
+            setCustomReportFromDate(value);
+            setCustomReportToDate(reportToDate);
+          }}
+          onReportToDateChange={(value) => {
+            setCustomReportFromDate(reportFromDate);
+            setCustomReportToDate(value);
+          }}
+          onRequest={() => void handleRequestReport()}
+          onDownload={(report) => void handleDownloadReport(report)}
+          onRefresh={() => setReportsRefreshTick((tick) => tick + 1)}
+        />
+      )}
     </div>
   );
 }
@@ -551,6 +792,214 @@ function kpiTone(tone: KpiData["tone"]): string {
  * peso a tudo. Aqui a leitura tem um foco — o número que a coordenação olha
  * primeiro — e os demais viram uma lista de instrumento, alinhada à direita.
  */
+
+function ReportsSection({
+  reports,
+  loading,
+  error,
+  requesting,
+  downloadingId,
+  reportFromDate,
+  reportToDate,
+  reportRangeError,
+  onReportFromDateChange,
+  onReportToDateChange,
+  onRequest,
+  onDownload,
+  onRefresh,
+}: {
+  readonly reports: readonly AnalyticsReport[];
+  readonly loading: boolean;
+  readonly error: string | null;
+  readonly requesting: boolean;
+  readonly downloadingId: string | null;
+  readonly reportFromDate: string;
+  readonly reportToDate: string;
+  readonly reportRangeError: string | null;
+  readonly onReportFromDateChange: (value: string) => void;
+  readonly onReportToDateChange: (value: string) => void;
+  readonly onRequest: () => void;
+  readonly onDownload: (report: AnalyticsReport) => void;
+  readonly onRefresh: () => void;
+}) {
+  return (
+    <section className="space-y-4 rounded-2xl border border-ocean-200 bg-white p-5 shadow-xs">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div>
+          <h2 className="text-base font-semibold text-ocean-950">
+            Relatórios PDF
+          </h2>
+          <p className="mt-1 max-w-3xl text-sm text-ocean-700">
+            Gere um PDF completo com todos os blocos analíticos (resumo, resposta SOS,
+            ocorrências, cobertura, mapa de calor, bandeiras e lotação) para o período,
+            a área e a camada do mapa de calor selecionados. A geração é assíncrona e
+            não bloqueia o atendimento; o arquivo fica disponível enquanto não expirar.
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-ocean-200 bg-white px-3 py-2 text-xs font-medium text-ocean-800 hover:bg-ocean-50 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            Atualizar lista
+          </button>
+          <button
+            type="button"
+            onClick={onRequest}
+            disabled={requesting || reportRangeError !== null}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-ocean-700 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-ocean-800 disabled:opacity-60"
+          >
+            {requesting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <FileText className="h-3.5 w-3.5" />
+            )}
+            {requesting ? "Solicitando…" : "Gerar relatório PDF"}
+          </button>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-ocean-200 bg-ocean-50/60 p-4">
+        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div>
+            <h3 className="text-sm font-semibold text-ocean-950">Período do relatório</h3>
+            <p className="mt-0.5 max-w-2xl text-xs text-ocean-700">
+              Escolha a data inicial e a data final, inclusivas, para analisar uma campanha,
+              um mês, um ano ou outro intervalo. Enquanto as datas não forem alteradas, o
+              relatório acompanha o período selecionado no topo da tela.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="flex flex-col gap-1 text-[11px] font-medium text-ocean-700">
+              Data inicial
+              <input
+                type="date"
+                value={reportFromDate}
+                onChange={(e) => onReportFromDateChange(e.target.value)}
+                className="rounded-lg border border-ocean-200 bg-white px-3 py-1.5 text-xs text-ocean-800 focus:border-ocean-600 focus:outline-none"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-[11px] font-medium text-ocean-700">
+              Data final
+              <input
+                type="date"
+                value={reportToDate}
+                onChange={(e) => onReportToDateChange(e.target.value)}
+                className="rounded-lg border border-ocean-200 bg-white px-3 py-1.5 text-xs text-ocean-800 focus:border-ocean-600 focus:outline-none"
+              />
+            </label>
+          </div>
+        </div>
+        {reportRangeError && (
+          <p role="alert" className="mt-2 text-xs font-medium text-red-700">
+            {reportRangeError}
+          </p>
+        )}
+      </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {reports.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-ocean-200 bg-ocean-50/60 px-4 py-6 text-center text-sm text-ocean-700">
+          {loading
+            ? "Carregando relatórios…"
+            : "Nenhum relatório solicitado ainda. Escolha o período e a área acima e clique em “Gerar relatório PDF”."}
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-ocean-200 text-left text-xs">
+            <caption className="sr-only">
+              Relatórios PDF solicitados e estado de geração
+            </caption>
+            <thead>
+              <tr className="text-[11px] font-semibold uppercase tracking-wide text-ocean-600">
+                <th scope="col" className="px-3 py-2">Solicitado em</th>
+                <th scope="col" className="px-3 py-2">Escopo e período</th>
+                <th scope="col" className="px-3 py-2">Status</th>
+                <th scope="col" className="px-3 py-2 text-right">Tamanho</th>
+                <th scope="col" className="px-3 py-2">Expira em</th>
+                <th scope="col" className="px-3 py-2 text-right">Ação</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-ocean-100">
+              {reports.map((report) => {
+                const meta = REPORT_STATUS_META[report.status];
+                // O download autenticado responde 410 se o arquivo já expirou;
+                // a lista é recarregada em seguida para refletir o estado real.
+                const canDownload =
+                  report.status === "READY" && report.downloadUrl !== null;
+                return (
+                  <tr key={report.id} className="align-top">
+                    <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-ocean-700">
+                      {formatDateTime(report.createdAt)}
+                    </td>
+                    <td className="px-3 py-2.5 text-ocean-800">
+                      <div className="font-medium text-ocean-950">{report.scopeLabel}</div>
+                      <div className="mt-0.5 text-[11px] tabular-nums text-ocean-600">
+                        {formatDateTime(report.periodFrom)} — {formatPeriodEnd(report.periodTo)}
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5">
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${meta.badge}`}
+                      >
+                        {meta.label}
+                      </span>
+                      {report.status === "FAILED" && report.errorMessage && (
+                        <div className="mt-1 max-w-[220px] text-[11px] text-red-700">
+                          {report.errorMessage}
+                        </div>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-ocean-700">
+                      {formatBytes(report.sizeBytes)}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-ocean-700">
+                      {report.expiresAt ? formatDateTime(report.expiresAt) : "—"}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                      {canDownload ? (
+                        <button
+                          type="button"
+                          onClick={() => onDownload(report)}
+                          disabled={downloadingId === report.id}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-ocean-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-ocean-800 hover:bg-ocean-50 disabled:opacity-50"
+                        >
+                          {downloadingId === report.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Download className="h-3.5 w-3.5" />
+                          )}
+                          {downloadingId === report.id ? "Baixando…" : "Baixar PDF"}
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-ocean-600">
+                          {isReportInProgress(report.status) ? "Aguardando geração" : "—"}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function KpiBoard({
   primary,
   secondary,

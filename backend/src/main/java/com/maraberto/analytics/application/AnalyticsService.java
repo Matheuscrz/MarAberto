@@ -188,7 +188,7 @@ public class AnalyticsService {
             HeatmapLayer layer,
             String nature,
             Integer cellMeters) {
-        HeatmapLayer effectiveLayer = layer != null ? layer : HeatmapLayer.OCCURRENCES;
+        HeatmapLayer effectiveLayer = resolveLayer(layer);
         String normalizedNature = normalizeNature(nature);
         int effectiveCell = resolveCellMeters(cellMeters);
 
@@ -239,7 +239,7 @@ public class AnalyticsService {
         }
     }
 
-    private TimeGranularity effectiveGranularity(AnalyticsFilter filter, TimeGranularity requested) {
+    public TimeGranularity effectiveGranularity(AnalyticsFilter filter, TimeGranularity requested) {
         if (requested != null) {
             return requested;
         }
@@ -253,7 +253,7 @@ public class AnalyticsService {
         return TimeGranularity.WEEK;
     }
 
-    private int resolveCellMeters(Integer requested) {
+    public int resolveCellMeters(Integer requested) {
         int value = requested != null ? requested : properties.getHeatmapDefaultCellMeters();
         if (value < properties.getHeatmapMinCellMeters() || value > properties.getHeatmapMaxCellMeters()) {
             throw new InvalidAnalyticsQueryException(
@@ -266,7 +266,11 @@ public class AnalyticsService {
         return value;
     }
 
-    private String normalizeNature(String nature) {
+    public HeatmapLayer resolveLayer(HeatmapLayer requested) {
+        return requested != null ? requested : HeatmapLayer.OCCURRENCES;
+    }
+
+    public String normalizeNature(String nature) {
         if (nature == null || nature.isBlank()) {
             return null;
         }

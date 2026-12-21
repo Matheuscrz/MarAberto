@@ -333,6 +333,28 @@ maraberto:
     occupancy-moderate-threshold: ${OCCUPANCY_MODERATE_THRESHOLD:10}
     occupancy-high-threshold: ${OCCUPANCY_HIGH_THRESHOLD:25}
     occupancy-extreme-threshold: ${OCCUPANCY_EXTREME_THRESHOLD:50}
+    # Relatórios PDF assíncronos da coordenação (issue #131 / ADR-035).
+    # O PDF vai para o mesmo Garage da mídia, sob um prefixo próprio.
+    report-bucket: ${ANALYTICS_REPORT_BUCKET:${GARAGE_BUCKET:media-public}}
+    report-prefix: ${ANALYTICS_REPORT_PREFIX:analytics-reports}
+    report-retention: ${ANALYTICS_REPORT_RETENTION:P30D}
+    report-terminal-retention: ${ANALYTICS_REPORT_TERMINAL_RETENTION:P7D}
+    report-worker-enabled: ${ANALYTICS_REPORT_WORKER_ENABLED:true}
+    report-worker-delay: ${ANALYTICS_REPORT_WORKER_DELAY:PT15S}
+    report-worker-initial-delay: ${ANALYTICS_REPORT_WORKER_INITIAL_DELAY:PT10S}
+    report-batch-size: ${ANALYTICS_REPORT_BATCH_SIZE:1}
+    report-max-attempts: ${ANALYTICS_REPORT_MAX_ATTEMPTS:3}
+    report-statement-timeout: ${ANALYTICS_REPORT_STATEMENT_TIMEOUT:PT20S}
+    report-snapshot-timeout: ${ANALYTICS_REPORT_SNAPSHOT_TIMEOUT:PT60S}
+    report-stale-processing: ${ANALYTICS_REPORT_STALE_PROCESSING:PT15M}
+    report-max-pdf-bytes: ${ANALYTICS_REPORT_MAX_PDF_BYTES:20971520}
+    report-pdf-max-heatmap-cells: ${ANALYTICS_REPORT_PDF_MAX_HEATMAP_CELLS:200}
+    report-pdf-max-series-points: ${ANALYTICS_REPORT_PDF_MAX_SERIES_POINTS:400}
+    report-cleanup-delay: ${ANALYTICS_REPORT_CLEANUP_DELAY:PT10M}
+    report-cleanup-initial-delay: ${ANALYTICS_REPORT_CLEANUP_INITIAL_DELAY:PT3M}
+    mv-refresh-enabled: ${ANALYTICS_MV_REFRESH_ENABLED:true}
+    mv-refresh-delay: ${ANALYTICS_MV_REFRESH_DELAY:PT5M}
+    mv-refresh-initial-delay: ${ANALYTICS_MV_REFRESH_INITIAL_DELAY:PT1M}
   flags:
     # Validade padrão da sinalização (RN01). O lançamento pode pedir de 0,5 h
     # a 24 h; sem pedido explícito, vale este prazo. Depois dele a bandeira
