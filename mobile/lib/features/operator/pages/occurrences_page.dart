@@ -19,6 +19,8 @@ class OccurrencesPage extends StatefulWidget {
     required this.locationService,
     required this.initials,
     required this.onOpenProfile,
+    this.syncService,
+    this.isActive = true,
     this.onOpenPublicMap,
   });
 
@@ -26,6 +28,8 @@ class OccurrencesPage extends StatefulWidget {
   final LocationService locationService;
   final String initials;
   final VoidCallback onOpenProfile;
+  final OfflineSyncService? syncService;
+  final bool isActive;
   final VoidCallback? onOpenPublicMap;
 
   @override
@@ -44,20 +48,46 @@ class _OccurrencesPageState extends State<OccurrencesPage>
   String? _error;
   Timer? _poll;
   int _tabIndex = 0;
-  final OfflineSyncService _offlineSync = OfflineSyncService();
+  late final OfflineSyncService _offlineSync;
+  late final bool _ownsOfflineSync;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _ownsOfflineSync = widget.syncService == null;
+    _offlineSync = widget.syncService ?? OfflineSyncService(operatorApi: widget.api);
     _load();
-    _poll = Timer.periodic(const Duration(seconds: 30), (_) => _load(quiet: true));
+    if (widget.isActive) {
+      _startPoll();
+    }
     _loadBeaches();
+  }
+
+  void _startPoll() {
+    _poll?.cancel();
+    _poll = Timer.periodic(const Duration(seconds: 30), (_) => _load(quiet: true));
+  }
+
+  @override
+  void didUpdateWidget(covariant OccurrencesPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive != oldWidget.isActive) {
+      if (widget.isActive) {
+        _load(quiet: true);
+        _startPoll();
+      } else {
+        _poll?.cancel();
+        _poll = null;
+      }
+    }
   }
 
   @override
   void dispose() {
-    _offlineSync.dispose();
+    if (_ownsOfflineSync) {
+      _offlineSync.dispose();
+    }
     _poll?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();

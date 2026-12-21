@@ -52,7 +52,6 @@ class _MarAbertoAppState extends State<MarAbertoApp>
     WidgetsBinding.instance.addObserver(this);
     _ownsAuth = widget.authController == null;
     _authController = widget.authController ?? AuthController();
-    unawaited(_authController.restoreSession());
     _mapController = PublicMapController(
       api: _api,
       locationService: _locationService,
@@ -61,7 +60,14 @@ class _MarAbertoAppState extends State<MarAbertoApp>
       publicApi: _api,
       operatorApi: _authController.api,
     );
-    unawaited(_offlineSync.initialize(syncIfPending: true));
+    unawaited(
+      _authController.restoreSession().whenComplete(() {
+        if (!mounted) return;
+        _syncMapPollingState();
+        unawaited(_offlineSync.initialize(syncIfPending: true));
+      }),
+    );
+    _authController.addListener(_syncMapPollingState);
     _occupancySampler = OccupancySampler(
       api: _api,
       locationService: _locationService,
@@ -69,8 +75,15 @@ class _MarAbertoAppState extends State<MarAbertoApp>
     );
   }
 
+  void _syncMapPollingState() {
+    final publicVisible = !_authController.isAuthenticated || _showPublicView;
+    final mapTabVisible = _tabIndex == 0 || _tabIndex == 1;
+    _mapController.setActive(publicVisible && mapTabVisible);
+  }
+
   @override
   void dispose() {
+    _authController.removeListener(_syncMapPollingState);
     WidgetsBinding.instance.removeObserver(this);
     _offlineSync.dispose();
     _occupancySampler.dispose();
@@ -121,7 +134,10 @@ class _MarAbertoAppState extends State<MarAbertoApp>
         builder: (context, _) {
           final publicShell = _RootShell(
             tabIndex: _tabIndex,
-            onTabChanged: (i) => setState(() => _tabIndex = i),
+            onTabChanged: (i) {
+              setState(() => _tabIndex = i);
+              _syncMapPollingState();
+            },
             mapController: _mapController,
             api: _api,
             locationService: _locationService,
@@ -139,9 +155,19 @@ class _MarAbertoAppState extends State<MarAbertoApp>
                 OperatorShell(
                   auth: _authController,
                   locationService: _locationService,
-                  onOpenPublicMap: () => setState(() => _showPublicView = true),
-                  onIncomingCall: () => setState(() => _showPublicView = false),
-                  onLoggedOut: () => setState(() => _showPublicView = false),
+                  offlineSync: _offlineSync,
+                  onOpenPublicMap: () {
+                    setState(() => _showPublicView = true);
+                    _syncMapPollingState();
+                  },
+                  onIncomingCall: () {
+                    setState(() => _showPublicView = false);
+                    _syncMapPollingState();
+                  },
+                  onLoggedOut: () {
+                    setState(() => _showPublicView = false);
+                    _syncMapPollingState();
+                  },
                 ),
               ],
             );

@@ -47,96 +47,120 @@ const ProfilePage = lazy(() =>
   })),
 );
 const BeachesPage = lazy(() =>
-  import("@/features/beaches").then((m) => ({ default: m.BeachesPage })),
+  import("@/features/beaches/pages/BeachesPage").then((m) => ({
+    default: m.BeachesPage,
+  })),
 );
 const BeachDetailPage = lazy(() =>
-  import("@/features/beaches").then((m) => ({ default: m.BeachDetailPage })),
+  import("@/features/beaches/pages/BeachDetailPage").then((m) => ({
+    default: m.BeachDetailPage,
+  })),
 );
 const RiskZonesManagementPage = lazy(() =>
-  import("@/features/beaches").then((m) => ({
+  import("@/features/beaches/pages/RiskZonesManagementPage").then((m) => ({
     default: m.RiskZonesManagementPage,
   })),
 );
 const SosPage = lazy(() =>
-  import("@/features/sos").then((m) => ({ default: m.SosPage })),
+  import("@/features/sos/pages/SosPage").then((m) => ({ default: m.SosPage })),
 );
 const LifeguardsPage = lazy(() =>
-  import("@/features/stations").then((m) => ({ default: m.LifeguardsPage })),
+  import("@/features/stations/pages/LifeguardsPage").then((m) => ({
+    default: m.LifeguardsPage,
+  })),
 );
 const LearnPage = lazy(() =>
-  import("@/features/learn").then((m) => ({ default: m.LearnPage })),
+  import("@/features/learn/pages/LearnPage").then((m) => ({
+    default: m.LearnPage,
+  })),
 );
 
 const OperatorSosPage = lazy(() =>
-  import("@/features/operator").then((m) => ({ default: m.OperatorSosPage })),
+  import("@/features/operator/pages/OperatorSosPage").then((m) => ({
+    default: m.OperatorSosPage,
+  })),
 );
 const OperatorOccurrencesPage = lazy(() =>
-  import("@/features/operator").then((m) => ({
+  import("@/features/operator/pages/OperatorOccurrencesPage").then((m) => ({
     default: m.OperatorOccurrencesPage,
   })),
 );
 const OperatorSignalsPage = lazy(() =>
-  import("@/features/operator").then((m) => ({
+  import("@/features/operator/pages/OperatorSignalsPage").then((m) => ({
     default: m.OperatorSignalsPage,
   })),
 );
 const OperatorStationsPage = lazy(() =>
-  import("@/features/operator").then((m) => ({
+  import("@/features/operator/pages/OperatorStationsPage").then((m) => ({
     default: m.OperatorStationsPage,
   })),
 );
 const ImportMapPage = lazy(() =>
-  import("@/features/management").then((m) => ({ default: m.ImportMapPage })),
+  import("@/features/management/pages/ImportMapPage").then((m) => ({
+    default: m.ImportMapPage,
+  })),
 );
 const ManagementAnalyticsPage = lazy(() =>
-  import("@/features/management").then((m) => ({
+  import("@/features/management/pages/ManagementAnalyticsPage").then((m) => ({
     default: m.ManagementAnalyticsPage,
   })),
 );
 const ManagementSituationPage = lazy(() =>
-  import("@/features/management").then((m) => ({
+  import("@/features/management/pages/ManagementSituationPage").then((m) => ({
     default: m.ManagementSituationPage,
   })),
 );
 const ManagementTeamPage = lazy(() =>
-  import("@/features/management").then((m) => ({
+  import("@/features/management/pages/ManagementTeamPage").then((m) => ({
     default: m.ManagementTeamPage,
   })),
 );
 const ManagementStationsPage = lazy(() =>
-  import("@/features/management").then((m) => ({
+  import("@/features/management/pages/ManagementStationsPage").then((m) => ({
     default: m.ManagementStationsPage,
   })),
 );
 const ManagementOccurrencesPage = lazy(() =>
-  import("@/features/management").then((m) => ({
+  import("@/features/management/pages/ManagementOccurrencesPage").then((m) => ({
     default: m.ManagementOccurrencesPage,
   })),
 );
 const ManagementUnmappedSignalsPage = lazy(() =>
-  import("@/features/management").then((m) => ({
-    default: m.ManagementUnmappedSignalsPage,
-  })),
+  import("@/features/management/pages/ManagementUnmappedSignalsPage").then(
+    (m) => ({
+      default: m.ManagementUnmappedSignalsPage,
+    }),
+  ),
 );
 const ManagementLearnPage = lazy(() =>
-  import("@/features/management").then((m) => ({
+  import("@/features/management/pages/ManagementLearnPage").then((m) => ({
     default: m.ManagementLearnPage,
   })),
 );
 const AdminHomePage = lazy(() =>
-  import("@/features/admin").then((m) => ({ default: m.AdminHomePage })),
+  import("@/features/admin/pages/AdminHomePage").then((m) => ({
+    default: m.AdminHomePage,
+  })),
 );
 const AdminUsersPage = lazy(() =>
-  import("@/features/admin").then((m) => ({ default: m.AdminUsersPage })),
+  import("@/features/admin/pages/AdminUsersPage").then((m) => ({
+    default: m.AdminUsersPage,
+  })),
 );
 const AdminStationsPage = lazy(() =>
-  import("@/features/admin").then((m) => ({ default: m.AdminStationsPage })),
+  import("@/features/admin/pages/AdminStationsPage").then((m) => ({
+    default: m.AdminStationsPage,
+  })),
 );
 const AdminAuditPage = lazy(() =>
-  import("@/features/admin").then((m) => ({ default: m.AdminAuditPage })),
+  import("@/features/admin/pages/AdminAuditPage").then((m) => ({
+    default: m.AdminAuditPage,
+  })),
 );
 const AdminWeatherPage = lazy(() =>
-  import("@/features/admin").then((m) => ({ default: m.AdminWeatherPage })),
+  import("@/features/admin/pages/AdminWeatherPage").then((m) => ({
+    default: m.AdminWeatherPage,
+  })),
 );
 
 function PageFallback() {

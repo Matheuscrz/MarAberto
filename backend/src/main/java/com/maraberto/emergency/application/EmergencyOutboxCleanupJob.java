@@ -39,6 +39,10 @@ public class EmergencyOutboxCleanupJob {
             initialDelayString = "${maraberto.emergency.outbox.cleanup-initial-delay:PT20M}")
     @Transactional
     public void purgePublished() {
+        Boolean acquired = jdbc.queryForObject("SELECT pg_try_advisory_xact_lock(730102)", Boolean.class);
+        if (!Boolean.TRUE.equals(acquired)) {
+            return;
+        }
         try (CorrelationContext.Scope scope =
                 CorrelationContext.jobScope("emergency-outbox-cleanup")) {
             Instant now = Instant.now();

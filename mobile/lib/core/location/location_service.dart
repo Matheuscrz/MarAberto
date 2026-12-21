@@ -238,18 +238,38 @@ class LocationService {
       return LocationReadResult(status: access);
     }
 
-    final pos = await Geolocator.getCurrentPosition(
-      locationSettings: _settings(LocationAccuracy.high, timeout),
-    );
-    final devicePos = DevicePosition(
-      latitude: pos.latitude,
-      longitude: pos.longitude,
-      accuracyMeters: pos.accuracy,
-    );
-    _remember(devicePos);
-    return LocationReadResult(
-      status: LocationAccessStatus.granted,
-      position: devicePos,
-    );
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: _settings(LocationAccuracy.high, timeout),
+      );
+      final devicePos = DevicePosition(
+        latitude: pos.latitude,
+        longitude: pos.longitude,
+        accuracyMeters: pos.accuracy,
+      );
+      _remember(devicePos);
+      return LocationReadResult(
+        status: LocationAccessStatus.granted,
+        position: devicePos,
+      );
+    } catch (_) {
+      Position? lastKnown;
+      try {
+        lastKnown = await Geolocator.getLastKnownPosition();
+      } catch (_) {}
+      if (lastKnown != null) {
+        final devicePos = DevicePosition(
+          latitude: lastKnown.latitude,
+          longitude: lastKnown.longitude,
+          accuracyMeters: lastKnown.accuracy,
+        );
+        _remember(devicePos);
+        return LocationReadResult(
+          status: LocationAccessStatus.granted,
+          position: devicePos,
+        );
+      }
+      return const LocationReadResult(status: LocationAccessStatus.granted);
+    }
   }
 }

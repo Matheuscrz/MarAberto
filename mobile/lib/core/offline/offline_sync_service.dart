@@ -106,13 +106,21 @@ class OfflineSyncService extends ChangeNotifier {
           await _queue.remove(operation.id);
           continue;
         }
+        if (operation.kind == OfflineOperationKind.occurrence &&
+            (_operatorApi.client.accessToken == null ||
+                _operatorApi.client.accessToken!.isEmpty)) {
+          // Aguarda restauração/login da sessão sem descartar a ocorrência.
+          continue;
+        }
         try {
           await _send(operation);
           await _queue.remove(operation.id);
         } on ApiException catch (error) {
-          if (error.statusCode == 401 ||
-              error.statusCode == 403 ||
-              error.statusCode == 422) {
+          if (error.statusCode == 401) {
+            // Sessão ainda não restaurada ou expirada: mantém na fila.
+            continue;
+          }
+          if (error.statusCode == 403 || error.statusCode == 422) {
             await _queue.remove(operation.id);
             continue;
           }

@@ -85,11 +85,15 @@ async function execute(
 
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
+  const callerSignal = init.signal;
+  const combinedSignal = callerSignal
+    ? AbortSignal.any([controller.signal, callerSignal])
+    : controller.signal;
 
   try {
     return await fetch(`${API_BASE_URL}${path}`, {
       ...init,
-      signal: controller.signal,
+      signal: combinedSignal,
       credentials: "same-origin",
       cache: "no-store",
       headers: {
@@ -99,6 +103,9 @@ async function execute(
       },
     });
   } catch (error) {
+    if (callerSignal?.aborted) {
+      throw error;
+    }
     if (error instanceof DOMException && error.name === "AbortError") {
       throw new ApiError(
         0,

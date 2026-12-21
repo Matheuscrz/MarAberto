@@ -42,6 +42,8 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
   Timer? _pollTimer;
   bool _refreshing = false;
   bool _loadingBeachMaps = false;
+  bool _active = true;
+  bool _disposed = false;
 
   DevicePosition? get position => _position;
   LocationAccessStatus? get locationStatus => _locationStatus;
@@ -70,8 +72,29 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
     _startPolling();
   }
 
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  /// Pausa o polling quando o mapa público não está visível (ex.: console do
+  /// operador ou abas Aprender/Sobre/Conta), economizando bateria e dados.
+  void setActive(bool active) {
+    if (_active == active) return;
+    _active = active;
+    if (!active) {
+      _pollTimer?.cancel();
+      _pollTimer = null;
+    } else if (!_disposed) {
+      unawaited(refresh(requestPermission: false));
+      _startPolling();
+    }
+  }
+
   void _startPolling() {
     _pollTimer?.cancel();
+    if (!_active || _disposed) return;
     _pollTimer = Timer.periodic(
       const Duration(seconds: 30),
       (_) => refresh(requestPermission: false),
@@ -81,8 +104,10 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      refresh(requestPermission: false);
-      _startPolling();
+      if (_active) {
+        refresh(requestPermission: false);
+        _startPolling();
+      }
     } else {
       _pollTimer?.cancel();
       _pollTimer = null;
@@ -103,7 +128,7 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
         if (!hadPosition) {
           // Notifica imediatamente para o mapa centralizar no usuário sem
           // esperar o round-trip HTTP das camadas.
-          notifyListeners();
+          _safeNotify();
         }
       }
 
@@ -134,7 +159,7 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
     } finally {
       _refreshing = false;
       _loading = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
@@ -210,6 +235,7 @@ class PublicMapController extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _disposed = true;
     _pollTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();

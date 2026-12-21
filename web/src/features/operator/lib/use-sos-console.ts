@@ -65,8 +65,10 @@ export function useSosConsole(): SosConsole {
   const [acknowledgingId, setAcknowledgingId] = useState<string | null>(null);
 
   const mounted = useRef(true);
+  const reqSeqRef = useRef(0);
 
   const load = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
     try {
       // A fila e o atendimento em curso vêm juntos: o chamado assumido não
       // pode piscar fora da tela entre o ack e a próxima reconciliação.
@@ -74,17 +76,17 @@ export function useSosConsole(): SosConsole {
         fetchOpenCalls(),
         fetchAssignedCalls(),
       ]);
-      if (!mounted.current) return;
+      if (!mounted.current || seq !== reqSeqRef.current) return;
       // O servidor já ordena; reaplicar no cliente mantém o contrato mesmo
       // quando um frame de tempo real antecipa uma atualização parcial.
       setCalls(sortOpenCalls(openCalls));
       setAssigned(sortAssignedCalls(assignedCalls));
       setLoadError(null);
     } catch (error) {
-      if (!mounted.current) return;
+      if (!mounted.current || seq !== reqSeqRef.current) return;
       setLoadError(describeError(error));
     } finally {
-      if (mounted.current) setLoading(false);
+      if (mounted.current && seq === reqSeqRef.current) setLoading(false);
     }
   }, []);
 
@@ -96,13 +98,22 @@ export function useSosConsole(): SosConsole {
       void load();
     }, 0);
     const timer = window.setInterval(() => {
-      void load();
+      if (!document.hidden) {
+        void load();
+      }
     }, POLL_INTERVAL_MS);
+    const onVisible = () => {
+      if (!document.hidden) {
+        void load();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
 
     return () => {
       mounted.current = false;
       window.clearTimeout(initial);
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [load]);
 

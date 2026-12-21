@@ -5,7 +5,30 @@ import type {
   Polygon,
   Position,
 } from "geojson";
-import type { StyleSpecification } from "maplibre-gl";
+import { addProtocol, type StyleSpecification } from "maplibre-gl";
+
+let pmtilesProtocolPromise: Promise<void> | null = null;
+
+/**
+ * Registra o protocolo `pmtiles://` uma única vez para todos os mapas da
+ * aplicação (`MapView`, `HeatmapMap`, `RiskZonePolygonPicker`).
+ */
+export function ensurePmtilesProtocol(pmtilesUrl?: string | null): Promise<void> {
+  if (!pmtilesUrl) return Promise.resolve();
+  if (!pmtilesProtocolPromise) {
+    pmtilesProtocolPromise = import("pmtiles")
+      .then(({ Protocol }) => {
+        const protocol = new Protocol();
+        addProtocol("pmtiles", (params, abortController) =>
+          protocol.tile(params, abortController),
+        );
+      })
+      .catch(() => {
+        pmtilesProtocolPromise = null;
+      });
+  }
+  return pmtilesProtocolPromise;
+}
 
 export const DEFAULT_MAP_CENTER: [number, number] = import.meta.env
   .VITE_MAP_DEFAULT_CENTER

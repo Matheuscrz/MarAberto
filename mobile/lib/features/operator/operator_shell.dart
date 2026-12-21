@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app/theme.dart';
 import 'package:mobile/core/location/location_service.dart';
 import 'package:mobile/core/notifications/push_service.dart';
+import 'package:mobile/core/offline/offline_sync_service.dart';
 import 'package:mobile/core/widgets/modern_nav_bar.dart';
 import 'package:mobile/features/auth/auth_controller.dart';
 import 'package:mobile/features/operator/pages/occurrences_page.dart';
@@ -20,6 +21,7 @@ class OperatorShell extends StatefulWidget {
     required this.auth,
     required this.locationService,
     required this.onLoggedOut,
+    this.offlineSync,
     this.onOpenPublicMap,
     this.onIncomingCall,
   });
@@ -27,6 +29,7 @@ class OperatorShell extends StatefulWidget {
   final AuthController auth;
   final LocationService locationService;
   final VoidCallback onLoggedOut;
+  final OfflineSyncService? offlineSync;
   final VoidCallback? onOpenPublicMap;
   final VoidCallback? onIncomingCall;
 
@@ -36,6 +39,14 @@ class OperatorShell extends StatefulWidget {
 
 class _OperatorShellState extends State<OperatorShell> {
   int _index = 0;
+  final Set<int> _loadedTabs = {0};
+
+  void _selectTab(int value) {
+    setState(() {
+      _index = value;
+      _loadedTabs.add(value);
+    });
+  }
 
   @override
   void initState() {
@@ -97,39 +108,53 @@ class _OperatorShellState extends State<OperatorShell> {
             initials: session.initials,
             onOpenProfile: _openProfile,
             onOpenPublicMap: widget.onOpenPublicMap,
-            onOpenStations: () => setState(() => _index = 4),
+            onOpenStations: () => _selectTab(4),
             onIncomingCall: () {
-              if (mounted) setState(() => _index = 0);
+              if (mounted) _selectTab(0);
               widget.onIncomingCall?.call();
             },
           ),
-          SignalsPage(
-            api: widget.auth.api,
-            locationService: widget.locationService,
-            initials: session.initials,
-            onOpenProfile: _openProfile,
-            onOpenPublicMap: widget.onOpenPublicMap,
-          ),
-          RiskZonesPage(
-            api: widget.auth.api,
-            initials: session.initials,
-            onOpenProfile: _openProfile,
-            onOpenPublicMap: widget.onOpenPublicMap,
-          ),
-          OccurrencesPage(
-            api: widget.auth.api,
-            locationService: widget.locationService,
-            initials: session.initials,
-            onOpenProfile: _openProfile,
-            onOpenPublicMap: widget.onOpenPublicMap,
-          ),
-          StationsPage(
-            api: widget.auth.api,
-            locationService: widget.locationService,
-            initials: session.initials,
-            onOpenProfile: _openProfile,
-            onOpenPublicMap: widget.onOpenPublicMap,
-          ),
+          if (_loadedTabs.contains(1))
+            SignalsPage(
+              api: widget.auth.api,
+              locationService: widget.locationService,
+              initials: session.initials,
+              onOpenProfile: _openProfile,
+              onOpenPublicMap: widget.onOpenPublicMap,
+            )
+          else
+            const SizedBox.shrink(),
+          if (_loadedTabs.contains(2))
+            RiskZonesPage(
+              api: widget.auth.api,
+              initials: session.initials,
+              onOpenProfile: _openProfile,
+              onOpenPublicMap: widget.onOpenPublicMap,
+            )
+          else
+            const SizedBox.shrink(),
+          if (_loadedTabs.contains(3))
+            OccurrencesPage(
+              api: widget.auth.api,
+              locationService: widget.locationService,
+              syncService: widget.offlineSync,
+              isActive: _index == 3,
+              initials: session.initials,
+              onOpenProfile: _openProfile,
+              onOpenPublicMap: widget.onOpenPublicMap,
+            )
+          else
+            const SizedBox.shrink(),
+          if (_loadedTabs.contains(4))
+            StationsPage(
+              api: widget.auth.api,
+              locationService: widget.locationService,
+              initials: session.initials,
+              onOpenProfile: _openProfile,
+              onOpenPublicMap: widget.onOpenPublicMap,
+            )
+          else
+            const SizedBox.shrink(),
         ];
 
         return Scaffold(
@@ -137,7 +162,7 @@ class _OperatorShellState extends State<OperatorShell> {
           body: IndexedStack(index: _index, children: pages),
           bottomNavigationBar: ModernNavBar(
             selectedIndex: _index,
-            onSelected: (value) => setState(() => _index = value),
+            onSelected: _selectTab,
             items: const [
               ModernNavItem(
                 icon: LucideIcons.siren,

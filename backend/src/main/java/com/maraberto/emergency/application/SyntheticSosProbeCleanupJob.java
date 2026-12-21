@@ -32,6 +32,10 @@ public class SyntheticSosProbeCleanupJob {
             initialDelayString = "${maraberto.observability.synthetic-probe.cleanup-initial-delay:PT15M}")
     @Transactional
     public void purgeSyntheticCalls() {
+        Boolean acquired = jdbc.queryForObject("SELECT pg_try_advisory_xact_lock(730103)", Boolean.class);
+        if (!Boolean.TRUE.equals(acquired)) {
+            return;
+        }
         try (CorrelationContext.Scope scope =
                 CorrelationContext.jobScope("synthetic-sos-probe-cleanup")) {
             Timestamp cutoff = Timestamp.from(Instant.now().minus(properties.retention()));
