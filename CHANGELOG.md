@@ -7,6 +7,12 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 ## [Unreleased]
 
 ### Adicionado
+- **Relatórios PDF assíncronos da coordenação (RF44 / issue #131 / ADR-035):**
+  - Nova aba **Relatórios PDF** em `/gestao/analytics` para selecionar datas inicial e final (inclusivas), área e camada do mapa de calor, acompanhar a fila e baixar o relatório completo.
+  - Endpoints `POST/GET /api/v1/management/analytics/reports`, `GET .../{id}` e `GET .../{id}/download` (somente `COORDINATOR`/`ADMIN`, `Cache-Control: no-store`, erros RFC 9457, download auditado e escopo por solicitante).
+  - Geração assíncrona com `FOR UPDATE SKIP LOCKED`, lock consultivo, transação somente leitura `REPEATABLE READ` com `statement_timeout`, retentativa até 3 tentativas e limpeza automática de PDFs expirados no object storage.
+  - PDF em pt-BR com OpenPDF 3.0.8 (versão fixada e lockfile atualizado) cobrindo todos os blocos analíticos, sem PII nem coordenadas individuais; armazenado no Garage/S3 sob `analytics-reports/AAAA/MM/`.
+  - Migração `V44` com a tabela `analytics_reports`, as views canônicas (`analytics_sos_calls_v`, `analytics_occurrences_v`, `analytics_flag_intervals_v`, `analytics_shift_coverage_v`) e a materialized view `analytics_hourly_mv` (refresh concorrente periódico) usada também para otimizar as consultas de analytics e o consolidado diário do relatório.
 - **Condições meteorológicas por área de banho (RF30 / issue #106 / ADR-034):**
   - Configuração opcional na área de TI (`/admin/clima`) com escolha de provedor (`OpenWeather` ou `Google Weather`), token cifrado com AES-256-GCM (`SensitiveDataProtector`), TTL configurável (padrão 60 min) e teto diário atômico (padrão 900 consultas/dia) para respeitar cotas gratuitas.
   - Cache compartilhado no PostgreSQL (`V41`, `weather_cache`), coalescência por praia via `ReentrantLock`, recomendações automáticas de segurança (`WeatherRecommendationEngine`) e fallback `stale: true` quando a cota diária esgota ou o provedor falha.

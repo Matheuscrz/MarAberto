@@ -15,6 +15,7 @@ public final class AuditEntityTypes {
     public static final String BATHING_AREA_IMPORT = "BATHING_AREA_IMPORT";
     public static final String SHIFT = "SHIFT";
     public static final String CONTENT = "CONTENT";
+    public static final String ANALYTICS_REPORT = "ANALYTICS_REPORT";
 
     private AuditEntityTypes() {
     }

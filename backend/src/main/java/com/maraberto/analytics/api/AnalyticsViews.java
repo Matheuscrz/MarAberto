@@ -266,4 +266,15 @@ public final class AnalyticsViews {
             String dominantLevel,
             long observations) {
     }
+
+    @Schema(description = "Consolidado diário vindo do rollup horário materializado (relatórios PDF)")
+    public record DailyRollupPoint(
+            Instant day,
+            long sosTotal,
+            long sosAcked,
+            long sosEscalated,
+            long sosUnacked,
+            long occurrencesTotal,
+            long occurrencesSevere) {
+    }
 }

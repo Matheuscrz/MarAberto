@@ -4,6 +4,7 @@ import com.maraberto.analytics.api.AnalyticsViews.BeachFlagSummary;
 import com.maraberto.analytics.api.AnalyticsViews.BeachOccurrenceCount;
 import com.maraberto.analytics.api.AnalyticsViews.CategoryCount;
 import com.maraberto.analytics.api.AnalyticsViews.CoverageGapItem;
+import com.maraberto.analytics.api.AnalyticsViews.DailyRollupPoint;
 import com.maraberto.analytics.api.AnalyticsViews.FlagColorDuration;
 import com.maraberto.analytics.api.AnalyticsViews.FlagDailyPoint;
 import com.maraberto.analytics.api.AnalyticsViews.FlagHotspot;
@@ -86,27 +87,21 @@ public class AnalyticsQueryRepository {
                        c.status,
                        c.escalation_step,
                        c.location,
-                       COALESCE(o.beach_id, sb.id) AS beach_id,
-                       o.beach_sector_id AS sector_id
-                  FROM emergency_calls c
-                  LEFT JOIN occurrences o ON o.emergency_call_id = c.id
-                  LEFT JOIN LATERAL (
-                      SELECT b.id
-                        FROM beaches b
-                       WHERE o.beach_id IS NULL
-                         AND b.active
-                         AND ST_Contains(b.boundary, CAST(c.location AS geometry))
-                       ORDER BY b.id
-                       LIMIT 1
-                  ) sb ON TRUE
-                 WHERE c.synthetic = FALSE
-                   AND c.created_at >= :from
+                       c.beach_id,
+                       c.sector_id,
+                       c.ack_seconds,
+                       c.resolution_seconds,
+                       c.total_seconds,
+                       c.unacked,
+                       c.escalated
+                  FROM analytics_sos_calls_v c
+                 WHERE c.created_at >= :from
                    AND c.created_at < :to
-                   AND (CAST(:sectorId AS uuid) IS NULL OR o.beach_sector_id = CAST(:sectorId AS uuid))
+                   AND (CAST(:sectorId AS uuid) IS NULL OR c.sector_id = CAST(:sectorId AS uuid))
                    AND (
-                       COALESCE(o.beach_id, sb.id) IN (SELECT id FROM allowed_beaches)
+                       c.beach_id IN (SELECT id FROM allowed_beaches)
                        OR (
-                           COALESCE(o.beach_id, sb.id) IS NULL
+                           c.beach_id IS NULL
                            AND CAST(:beachId AS uuid) IS NULL
                            AND (
                                :unrestricted = TRUE
@@ -130,8 +125,9 @@ public class AnalyticsQueryRepository {
                        o.outcome_type,
                        o.origin,
                        o.ciosp_status,
-                       o.location
-                  FROM occurrences o
+                       o.location,
+                       o.severe
+                  FROM analytics_occurrences_v o
                  WHERE o.occurred_at >= :from
                    AND o.occurred_at < :to
                    AND (CAST(:sectorId AS uuid) IS NULL OR o.beach_sector_id = CAST(:sectorId AS uuid))
@@ -342,7 +338,7 @@ public class AnalyticsQueryRepository {
     public List<CoverageGapItem> queryCoverageGaps(AnalyticsFilter filter, long leaseTimeoutSeconds) {
         String sql = ALLOWED_BEACHES_CTE + """
                 , shift_per_beach AS (
-                    SELECT resolved.beach_id,
+                    SELECT s.beach_id,
                            SUM(
                                GREATEST(
                                    0.0,
@@ -356,26 +352,11 @@ public class AnalyticsQueryRepository {
                                WHERE s.ended_at IS NULL
                                  AND s.last_seen_at >= NOW() - make_interval(secs => :leaseSeconds)
                            ) AS active_now
-                      FROM shift_sessions s
-                      LEFT JOIN lifeguard_posts p ON p.id = s.post_id
-                      LEFT JOIN mobile_bases m ON m.id = s.mobile_base_id
-                      LEFT JOIN LATERAL (
-                          SELECT b.id AS beach_id
-                            FROM beaches b
-                           WHERE COALESCE(s.beach_id, p.beach_id) IS NULL
-                             AND COALESCE(s.last_position, m.location) IS NOT NULL
-                             AND b.active
-                             AND ST_Contains(b.boundary, CAST(COALESCE(s.last_position, m.location) AS geometry))
-                           ORDER BY b.id
-                           LIMIT 1
-                      ) geo ON TRUE
-                      CROSS JOIN LATERAL (
-                          SELECT COALESCE(s.beach_id, p.beach_id, geo.beach_id) AS beach_id
-                      ) resolved
-                     WHERE resolved.beach_id IN (SELECT id FROM allowed_beaches)
+                      FROM analytics_shift_coverage_v s
+                     WHERE s.beach_id IN (SELECT id FROM allowed_beaches)
                        AND s.started_at < :to
                        AND COALESCE(s.ended_at, NOW()) > :from
-                     GROUP BY resolved.beach_id
+                     GROUP BY s.beach_id
                 ),
                 occ_per_beach AS (
                     SELECT o.beach_id,
@@ -388,30 +369,15 @@ public class AnalyticsQueryRepository {
                      GROUP BY o.beach_id
                 ),
                 sos_per_beach AS (
-                    SELECT COALESCE(o.beach_id, sb.id) AS beach_id,
+                    SELECT c.beach_id,
                            COUNT(*) AS sos_total,
-                           COUNT(*) FILTER (
-                               WHERE c.escalation_step > 0
-                                  OR (c.acknowledged_at IS NULL AND c.status <> 'CANCELLED')
-                           ) AS sos_gaps,
-                           AVG(EXTRACT(EPOCH FROM (c.acknowledged_at - c.created_at)))
-                               FILTER (WHERE c.acknowledged_at IS NOT NULL) AS avg_ack_s
-                      FROM emergency_calls c
-                      LEFT JOIN occurrences o ON o.emergency_call_id = c.id
-                      LEFT JOIN LATERAL (
-                          SELECT b.id
-                            FROM beaches b
-                           WHERE o.beach_id IS NULL
-                             AND b.active
-                             AND ST_Contains(b.boundary, CAST(c.location AS geometry))
-                           ORDER BY b.id
-                           LIMIT 1
-                      ) sb ON TRUE
-                     WHERE c.synthetic = FALSE
-                       AND c.created_at >= :from
+                           COUNT(*) FILTER (WHERE c.escalated OR c.unacked) AS sos_gaps,
+                           AVG(c.ack_seconds) AS avg_ack_s
+                      FROM analytics_sos_calls_v c
+                     WHERE c.created_at >= :from
                        AND c.created_at < :to
-                       AND COALESCE(o.beach_id, sb.id) IN (SELECT id FROM allowed_beaches)
-                     GROUP BY COALESCE(o.beach_id, sb.id)
+                       AND c.beach_id IN (SELECT id FROM allowed_beaches)
+                     GROUP BY c.beach_id
                 ),
                 posts_per_beach AS (
                     SELECT p.beach_id, COUNT(*)::int AS active_posts
@@ -627,15 +593,15 @@ public class AnalyticsQueryRepository {
                            GREATEST(
                                0.0,
                                EXTRACT(EPOCH FROM (
-                                   LEAST(COALESCE(f.closed_at, f.valid_until), :to)
+                                   LEAST(f.ends_at, :to)
                                    - GREATEST(f.created_at, :from)
                                )) / 3600.0
                            ) AS hours
-                      FROM flag_updates f
+                      FROM analytics_flag_intervals_v f
                      WHERE f.beach_id IN (SELECT id FROM allowed_beaches)
                        AND (CAST(:sectorId AS uuid) IS NULL OR f.sector_id = CAST(:sectorId AS uuid))
                        AND f.created_at < :to
-                       AND COALESCE(f.closed_at, f.valid_until) > :from
+                       AND f.ends_at > :from
                 )
                 SELECT flag,
                        COUNT(*) AS updates_count,
@@ -667,15 +633,15 @@ public class AnalyticsQueryRepository {
                            GREATEST(
                                0.0,
                                EXTRACT(EPOCH FROM (
-                                   LEAST(COALESCE(f.closed_at, f.valid_until), :to)
+                                   LEAST(f.ends_at, :to)
                                    - GREATEST(f.created_at, :from)
                                )) / 3600.0
                            ) AS hours
-                      FROM flag_updates f
+                      FROM analytics_flag_intervals_v f
                      WHERE f.beach_id IN (SELECT id FROM allowed_beaches)
                        AND (CAST(:sectorId AS uuid) IS NULL OR f.sector_id = CAST(:sectorId AS uuid))
                        AND f.created_at < :to
-                       AND COALESCE(f.closed_at, f.valid_until) > :from
+                       AND f.ends_at > :from
                 )
                 SELECT ab.id AS beach_id,
                        ab.name AS beach_name,
@@ -718,15 +684,15 @@ public class AnalyticsQueryRepository {
                            GREATEST(
                                0.0,
                                EXTRACT(EPOCH FROM (
-                                   LEAST(COALESCE(f.closed_at, f.valid_until), :to)
+                                   LEAST(f.ends_at, :to)
                                    - GREATEST(f.created_at, :from)
                                )) / 3600.0
                            ) AS hours
-                      FROM flag_updates f
+                      FROM analytics_flag_intervals_v f
                      WHERE f.beach_id IN (SELECT id FROM allowed_beaches)
                        AND (CAST(:sectorId AS uuid) IS NULL OR f.sector_id = CAST(:sectorId AS uuid))
                        AND f.created_at < :to
-                       AND COALESCE(f.closed_at, f.valid_until) > :from
+                       AND f.ends_at > :from
                 )
                 SELECT day_bucket,
                        COALESCE(SUM(hours) FILTER (WHERE flag = 'GREEN'), 0.0) AS green_hours,
@@ -857,6 +823,94 @@ public class AnalyticsQueryRepository {
         });
     }
 
+    /** Nome da área de banho, mesmo inativa, para rotular o escopo congelado do relatório. */
+    public java.util.Optional<String> findBeachName(java.util.UUID beachId) {
+        if (beachId == null) {
+            return java.util.Optional.empty();
+        }
+        List<String> rows = jdbc.query(
+                "SELECT name FROM beaches WHERE id = :id",
+                new MapSqlParameterSource("id", beachId),
+                (rs, rowNum) -> rs.getString("name"));
+        return rows.stream().findFirst();
+    }
+
+    /** Nome do setor para rotular o escopo congelado do relatório. */
+    public java.util.Optional<String> findSectorName(java.util.UUID sectorId) {
+        if (sectorId == null) {
+            return java.util.Optional.empty();
+        }
+        List<String> rows = jdbc.query(
+                "SELECT name FROM beach_sectors WHERE id = :id",
+                new MapSqlParameterSource("id", sectorId),
+                (rs, rowNum) -> rs.getString("name"));
+        return rows.stream().findFirst();
+    }
+
+    /** Quantidade de escopos explícitos do coordenador (zero = enxerga todas as áreas). */
+    public int countBeachScopes(java.util.UUID userId) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM user_beach_scopes WHERE user_id = :id",
+                new MapSqlParameterSource("id", userId),
+                Integer.class);
+        return count == null ? 0 : count;
+    }
+
+    /**
+     * Consolidado diário lido da materialized view {@code analytics_hourly_mv}.
+     *
+     * <p>A MV agrega SOS e ocorrências por hora UTC e praia, sem recorte de
+     * setor. É usada apenas nos relatórios PDF quando não há filtro de setor e
+     * pode ter defasagem de alguns minutos frente às views ao vivo.
+     */
+    public List<DailyRollupPoint> queryDailyRollup(AnalyticsFilter filter) {
+        String sql = ALLOWED_BEACHES_CTE + """
+                , scoped_rollup AS (
+                    SELECT m.bucket_hour,
+                           m.sos_total,
+                           m.sos_acked,
+                           m.sos_escalated,
+                           m.sos_unacked,
+                           m.occurrences_total,
+                           m.occurrences_severe
+                      FROM analytics_hourly_mv m
+                     WHERE m.bucket_hour >= :from
+                       AND m.bucket_hour < :to
+                       AND (
+                           m.beach_id IN (SELECT id FROM allowed_beaches)
+                           OR (
+                               m.beach_id IS NULL
+                               AND CAST(:beachId AS uuid) IS NULL
+                               AND (
+                                   :unrestricted = TRUE
+                                   OR NOT EXISTS (
+                                       SELECT 1 FROM user_beach_scopes ubs WHERE ubs.user_id = :requesterId
+                                   )
+                               )
+                           )
+                       )
+                )
+                SELECT date_trunc('day', r.bucket_hour AT TIME ZONE :tz) AT TIME ZONE :tz AS day,
+                       COALESCE(SUM(r.sos_total), 0) AS sos_total,
+                       COALESCE(SUM(r.sos_acked), 0) AS sos_acked,
+                       COALESCE(SUM(r.sos_escalated), 0) AS sos_escalated,
+                       COALESCE(SUM(r.sos_unacked), 0) AS sos_unacked,
+                       COALESCE(SUM(r.occurrences_total), 0) AS occurrences_total,
+                       COALESCE(SUM(r.occurrences_severe), 0) AS occurrences_severe
+                  FROM scoped_rollup r
+                 GROUP BY 1
+                 ORDER BY 1 ASC
+                """;
+        return jdbc.query(sql, baseParams(filter), (rs, rowNum) -> new DailyRollupPoint(
+                instant(rs, "day"),
+                rs.getLong("sos_total"),
+                rs.getLong("sos_acked"),
+                rs.getLong("sos_escalated"),
+                rs.getLong("sos_unacked"),
+                rs.getLong("occurrences_total"),
+                rs.getLong("occurrences_severe")));
+    }
+
     public long countUnmappedSignals(AnalyticsFilter filter) {
         String sql = """
                 SELECT COUNT(*)
@@ -913,15 +967,15 @@ public class AnalyticsQueryRepository {
                            GREATEST(
                                0.0,
                                EXTRACT(EPOCH FROM (
-                                   LEAST(COALESCE(f.closed_at, f.valid_until), :to)
+                                   LEAST(f.ends_at, :to)
                                    - GREATEST(f.created_at, :from)
                                )) / 3600.0
                            ) AS hours
-                      FROM flag_updates f
+                      FROM analytics_flag_intervals_v f
                      WHERE f.beach_id IN (SELECT id FROM allowed_beaches)
                        AND (CAST(:sectorId AS uuid) IS NULL OR f.sector_id = CAST(:sectorId AS uuid))
                        AND f.created_at < :to
-                       AND COALESCE(f.closed_at, f.valid_until) > :from
+                       AND f.ends_at > :from
                 )
                 SELECT ab.id AS beach_id,
                        ab.name AS beach_name,
