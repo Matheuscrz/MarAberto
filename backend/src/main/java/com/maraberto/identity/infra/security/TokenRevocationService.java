@@ -39,6 +39,7 @@ public class TokenRevocationService {
     private final boolean dbFallbackEnabled;
     private final ConcurrentMap<String, Instant> localRevokedJtis = new ConcurrentHashMap<>();
     private final ConcurrentMap<UUID, Instant> localUserCutoff = new ConcurrentHashMap<>();
+    private volatile Instant dbFallbackActiveUntil = Instant.EPOCH;
 
     @Autowired
     public TokenRevocationService(
@@ -87,6 +88,7 @@ public class TokenRevocationService {
         if (tryWriteRedisJti(jti, ttl)) {
             return;
         }
+        markDbFallbackActive(now);
         persistRevokedJtiInDb(jti, effectiveExpiry, now);
     }
 
@@ -108,6 +110,7 @@ public class TokenRevocationService {
         if (tryWriteRedisUserCutoff(userId, cutoff, ttl)) {
             return;
         }
+        markDbFallbackActive(now);
         persistUserCutoffInDb(userId, cutoff, now.plus(ttl), now);
     }
 
@@ -131,10 +134,17 @@ public class TokenRevocationService {
         }
 
         Boolean redisResult = tryReadRedisRevocation(jti, userId, issuedAt);
-        if (redisResult != null) {
-            return redisResult;
+        if (Boolean.TRUE.equals(redisResult)) {
+            return true;
         }
-        return isRevokedInDb(jti, userId, issuedAt, now);
+        if (redisResult == null) {
+            markDbFallbackActive(now);
+            return isRevokedInDb(jti, userId, issuedAt, now);
+        }
+        if (now.isBefore(dbFallbackActiveUntil)) {
+            return isRevokedInDb(jti, userId, issuedAt, now);
+        }
+        return false;
     }
 
     private boolean tryWriteRedisJti(String jti, Duration ttl) {
@@ -291,6 +301,14 @@ public class TokenRevocationService {
             return null;
         }
         return jdbcProvider.getIfAvailable();
+    }
+
+    private void markDbFallbackActive(Instant now) {
+        Instant target = now.plus(accessTokenTtl).plusSeconds(60);
+        Instant current = dbFallbackActiveUntil;
+        if (target.isAfter(current)) {
+            dbFallbackActiveUntil = target;
+        }
     }
 
     private void pruneLocalJtis(Instant now) {

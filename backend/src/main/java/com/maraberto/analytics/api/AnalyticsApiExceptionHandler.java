@@ -2,6 +2,7 @@ package com.maraberto.analytics.api;
 
 import com.maraberto.analytics.domain.AnalyticsReportNotReadyException;
 import com.maraberto.analytics.domain.AnalyticsReportNotFoundException;
+import com.maraberto.analytics.domain.AnalyticsReportRateLimitException;
 import com.maraberto.analytics.domain.InvalidAnalyticsQueryException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -78,6 +79,21 @@ public class AnalyticsApiExceptionHandler extends ResponseEntityExceptionHandler
                 exception.expired() ? "Relatório expirado" : "Relatório ainda não está pronto",
                 exception.getMessage(),
                 request), new HttpHeaders());
+    }
+
+    @ExceptionHandler(AnalyticsReportRateLimitException.class)
+    public ResponseEntity<Object> handleReportRateLimited(
+            AnalyticsReportRateLimitException exception,
+            WebRequest request) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.RETRY_AFTER, Long.toString(exception.retryAfterSeconds()));
+        headers.set(HttpHeaders.CACHE_CONTROL, "no-store");
+        return response(problem(
+                HttpStatus.TOO_MANY_REQUESTS,
+                "https://maraberto.org/problems/rate-limit-exceeded",
+                "Limite de relatórios excedido",
+                exception.getMessage(),
+                request), headers);
     }
 
     private ResponseEntity<Object> response(ProblemDetail problem, HttpHeaders headers) {

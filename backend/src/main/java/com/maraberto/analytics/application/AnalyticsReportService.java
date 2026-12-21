@@ -6,7 +6,9 @@ import com.maraberto.analytics.domain.AnalyticsFilter;
 import com.maraberto.analytics.domain.AnalyticsReport;
 import com.maraberto.analytics.domain.AnalyticsReportNotReadyException;
 import com.maraberto.analytics.domain.AnalyticsReportNotFoundException;
+import com.maraberto.analytics.domain.AnalyticsReportRateLimitException;
 import com.maraberto.analytics.domain.HeatmapLayer;
+import com.maraberto.analytics.domain.InvalidAnalyticsQueryException;
 import com.maraberto.analytics.domain.ReportStatus;
 import com.maraberto.analytics.domain.TimeGranularity;
 import com.maraberto.analytics.infra.AnalyticsQueryRepository;
@@ -16,7 +18,10 @@ import com.maraberto.audit.api.AuditEntityTypes;
 import com.maraberto.audit.api.AuditEvent;
 import com.maraberto.audit.api.AuditTrail;
 import com.maraberto.media.api.ObjectStoragePort;
+import com.maraberto.shared.ratelimit.LocalTokenBucketRateLimiter;
+import com.maraberto.shared.ratelimit.RateLimitResult;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -40,6 +45,10 @@ public class AnalyticsReportService {
 
     private static final Logger log = LoggerFactory.getLogger(AnalyticsReportService.class);
     private static final int LIST_LIMIT = 50;
+    private static final int MAX_ACTIVE_REPORTS_PER_USER = 3;
+    private static final int MAX_ACTIVE_REPORTS_GLOBAL = 30;
+    private static final int REPORT_RATE_LIMIT_CAPACITY = 5;
+    private static final Duration REPORT_RATE_LIMIT_WINDOW = Duration.ofMinutes(10);
     private static final String PDF_CONTENT_TYPE = "application/pdf";
     private static final DateTimeFormatter KEY_MONTH = DateTimeFormatter.ofPattern("yyyy/MM")
             .withZone(ZoneOffset.UTC);
@@ -53,6 +62,7 @@ public class AnalyticsReportService {
     private final ObjectStoragePort storage;
     private final AuditTrail auditTrail;
     private final Clock clock;
+    private final LocalTokenBucketRateLimiter requestRateLimiter = new LocalTokenBucketRateLimiter();
 
     public AnalyticsReportService(
             AnalyticsReportRepository repository,
@@ -87,7 +97,9 @@ public class AnalyticsReportService {
         HeatmapLayer layer = analyticsService.resolveLayer(request.heatmapLayer());
         String nature = analyticsService.normalizeNature(request.heatmapNature());
         int cellMeters = analyticsService.resolveCellMeters(request.cellMeters());
-        String scopeLabel = resolveScopeLabel(filter);
+        String scopeLabel = resolveAuthorizedScopeLabel(filter);
+
+        enforceReportQuotas(requesterId);
 
         Instant now = clock.instant();
         UUID id = UUID.randomUUID();
@@ -212,21 +224,51 @@ public class AnalyticsReportService {
         return report;
     }
 
-    private String resolveScopeLabel(AnalyticsFilter filter) {
+    private void enforceReportQuotas(UUID requesterId) {
+        if (repository.countActiveByRequester(requesterId) >= MAX_ACTIVE_REPORTS_PER_USER) {
+            throw new AnalyticsReportRateLimitException(
+                    "Você já atingiu o limite de relatórios em processamento. Aguarde a conclusão antes de solicitar outro.",
+                    60);
+        }
+        if (repository.countActiveGlobal() >= MAX_ACTIVE_REPORTS_GLOBAL) {
+            throw new AnalyticsReportRateLimitException(
+                    "A fila de geração de relatórios está temporariamente cheia. Tente novamente em instantes.",
+                    60);
+        }
+        RateLimitResult rate = requestRateLimiter.tryConsume(
+                "analytics-report:" + requesterId,
+                REPORT_RATE_LIMIT_CAPACITY,
+                REPORT_RATE_LIMIT_WINDOW);
+        if (!rate.allowed()) {
+            throw new AnalyticsReportRateLimitException(
+                    "Muitas solicitações de relatório em sequência. Aguarde antes de gerar um novo PDF.",
+                    rate.retryAfterSeconds());
+        }
+    }
+
+    private String resolveAuthorizedScopeLabel(AnalyticsFilter filter) {
         if (filter.beachId() != null) {
-            String beach = queryRepository.findBeachName(filter.beachId())
-                    .orElse("Área selecionada");
+            String beach = queryRepository
+                    .findAuthorizedBeachName(filter.beachId(), filter.requesterId(), filter.unrestricted())
+                    .orElseThrow(() -> new InvalidAnalyticsQueryException(
+                            "Área de banho não encontrada no escopo autorizado."));
             if (filter.sectorId() != null) {
-                String sector = queryRepository.findSectorName(filter.sectorId())
-                        .orElse("Setor selecionado");
+                String sector = queryRepository
+                        .findAuthorizedSectorName(
+                                filter.sectorId(), filter.beachId(), filter.requesterId(), filter.unrestricted())
+                        .orElseThrow(() -> new InvalidAnalyticsQueryException(
+                                "Setor não encontrado no escopo autorizado."));
                 return beach + " · " + sector;
             }
             return beach;
         }
         if (filter.sectorId() != null) {
-            return queryRepository.findSectorName(filter.sectorId())
-                    .map(name -> "Setor " + name)
-                    .orElse("Setor selecionado");
+            String sector = queryRepository
+                    .findAuthorizedSectorName(
+                            filter.sectorId(), null, filter.requesterId(), filter.unrestricted())
+                    .orElseThrow(() -> new InvalidAnalyticsQueryException(
+                            "Setor não encontrado no escopo autorizado."));
+            return "Setor " + sector;
         }
         if (filter.unrestricted() || queryRepository.countBeachScopes(filter.requesterId()) == 0) {
             return "Todas as áreas de banho";

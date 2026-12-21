@@ -42,6 +42,7 @@ public class SecuritySettingsConfiguration {
         if (production) {
             requireProductionOrigins(cookieProperties.getAllowedOrigins());
             rejectDefaultCredentials();
+            requireHttpsMailBaseUrlIfEnabled();
         }
     }
 
@@ -71,6 +72,23 @@ public class SecuritySettingsConfiguration {
             throw new IllegalStateException(
                     "spring.data.redis.password não pode ficar vazia em produção; "
                             + "defina REDIS_PASSWORD no ambiente");
+        }
+    }
+
+    private void requireHttpsMailBaseUrlIfEnabled() {
+        boolean mailEnabled = Boolean.parseBoolean(
+                environment.getProperty("maraberto.mail.enabled", "false"));
+        if (!mailEnabled) {
+            return;
+        }
+        String baseUrl = environment.getProperty("maraberto.mail.public-base-url", "");
+        String normalized = baseUrl.trim().toLowerCase();
+        if (!normalized.startsWith("https://")
+                || normalized.contains("localhost")
+                || normalized.contains("127.0.0.1")) {
+            throw new IllegalStateException(
+                    "maraberto.mail.public-base-url deve usar https:// em domínio público "
+                            + "quando maraberto.mail.enabled=true em produção (MAIL_PUBLIC_BASE_URL)");
         }
     }
 

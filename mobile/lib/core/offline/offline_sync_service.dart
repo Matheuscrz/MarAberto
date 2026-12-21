@@ -21,7 +21,7 @@ class OfflineSyncService extends ChangeNotifier {
     OfflineQueue? queue,
     OperatorApi? operatorApi,
     PublicApi? publicApi,
-  })  : _queue = queue ?? OfflineQueue(),
+  })  : _queue = queue ?? OfflineQueue.shared,
         _operatorApi = operatorApi ?? OperatorApi(),
         _publicApi = publicApi ?? PublicApi();
 
@@ -89,6 +89,11 @@ class OfflineSyncService extends ChangeNotifier {
     await refreshPending();
   }
 
+  Future<void> clearAll() async {
+    await _queue.clear();
+    await refreshPending();
+  }
+
   Future<bool> sync() async {
     if (_syncing) return false;
     _syncing = true;
@@ -97,7 +102,10 @@ class OfflineSyncService extends ChangeNotifier {
     try {
       final operations = await _queue.operations();
       for (final operation in operations) {
-        if (operation.attemptCount >= 8) continue;
+        if (operation.attemptCount >= 8) {
+          await _queue.remove(operation.id);
+          continue;
+        }
         try {
           await _send(operation);
           await _queue.remove(operation.id);
@@ -105,6 +113,7 @@ class OfflineSyncService extends ChangeNotifier {
           if (error.statusCode == 401 ||
               error.statusCode == 403 ||
               error.statusCode == 422) {
+            await _queue.remove(operation.id);
             continue;
           }
           await _queue.incrementAttempt(operation.id);

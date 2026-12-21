@@ -28,6 +28,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +44,11 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class AuthenticationService {
+
+    private static final int MAX_MFA_CHALLENGE_ATTEMPTS = 5;
+    private static final int MAX_TRACKED_MFA_CHALLENGES = 2000;
+
+    private final ConcurrentMap<String, Integer> mfaChallengeFailures = new ConcurrentHashMap<>();
 
     private final OperationalUserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -164,10 +171,18 @@ public class AuthenticationService {
     public LoginResult verifyMfa(
             String challengeToken, String code, boolean trustDevice, RequestMetadata metadata) {
         ipRateLimiter.check(metadata.ipAddress());
+        Claims claims;
         UUID userId;
         try {
-            userId = jwtService.validateMfaChallengeToken(challengeToken);
+            claims = jwtService.validateMfaChallengeClaims(challengeToken);
+            userId = UUID.fromString(claims.getSubject());
         } catch (JwtException | IllegalArgumentException exception) {
+            throw new InvalidCredentialsException();
+        }
+        String challengeJti = claims.getId();
+        Date challengeExp = claims.getExpiration();
+        Instant challengeExpiresAt = challengeExp == null ? null : challengeExp.toInstant();
+        if (challengeJti != null && tokenRevocationService.isRevoked(challengeJti, null, null)) {
             throw new InvalidCredentialsException();
         }
         OperationalUser user = userRepository.findById(userId)
@@ -176,7 +191,12 @@ public class AuthenticationService {
             throw new AccountInactiveException();
         }
         if (!mfaService.verifyChallengeCode(user, code)) {
+            recordMfaChallengeFailure(challengeJti, challengeExpiresAt);
             throw new InvalidCredentialsException();
+        }
+        if (challengeJti != null) {
+            mfaChallengeFailures.remove(challengeJti);
+            tokenRevocationService.revokeToken(challengeJti, challengeExpiresAt);
         }
         RefreshTokenService.IssuedRefreshToken refresh =
                 refreshTokenService.issueForNewLogin(user, metadata);
@@ -185,6 +205,20 @@ public class AuthenticationService {
                 : null;
         return new LoginResult(
                 response(user), refresh.token(), refresh.expiresAt(), trustedToken);
+    }
+
+    private void recordMfaChallengeFailure(String challengeJti, Instant expiresAt) {
+        if (challengeJti == null || challengeJti.isBlank()) {
+            return;
+        }
+        if (mfaChallengeFailures.size() > MAX_TRACKED_MFA_CHALLENGES) {
+            mfaChallengeFailures.clear();
+        }
+        int attempts = mfaChallengeFailures.merge(challengeJti, 1, Integer::sum);
+        if (attempts >= MAX_MFA_CHALLENGE_ATTEMPTS) {
+            mfaChallengeFailures.remove(challengeJti);
+            tokenRevocationService.revokeToken(challengeJti, expiresAt);
+        }
     }
 
     /**

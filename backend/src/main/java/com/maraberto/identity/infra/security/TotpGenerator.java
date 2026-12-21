@@ -7,6 +7,7 @@ import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.OptionalLong;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.stereotype.Component;
@@ -33,23 +34,28 @@ public class TotpGenerator {
     }
 
     public boolean verifyCode(String base32Secret, String code, Instant now) {
+        return findMatchingStep(base32Secret, code, now).isPresent();
+    }
+
+    public OptionalLong findMatchingStep(String base32Secret, String code, Instant now) {
         if (base32Secret == null || base32Secret.isBlank() || code == null) {
-            return false;
+            return OptionalLong.empty();
         }
         String digits = code.replaceAll("\\s+", "");
         if (digits.length() != DIGITS || !digits.chars().allMatch(Character::isDigit)) {
-            return false;
+            return OptionalLong.empty();
         }
         byte[] key = decodeBase32(base32Secret);
         long currentStep = now.getEpochSecond() / TIME_STEP_SECONDS;
         byte[] provided = digits.getBytes(StandardCharsets.US_ASCII);
         for (int offset = -ALLOWED_DRIFT_STEPS; offset <= ALLOWED_DRIFT_STEPS; offset++) {
-            String expected = generateCodeForStep(key, currentStep + offset);
+            long candidateStep = currentStep + offset;
+            String expected = generateCodeForStep(key, candidateStep);
             if (MessageDigest.isEqual(provided, expected.getBytes(StandardCharsets.US_ASCII))) {
-                return true;
+                return OptionalLong.of(candidateStep);
             }
         }
-        return false;
+        return OptionalLong.empty();
     }
 
     public String currentCode(String base32Secret, Instant now) {

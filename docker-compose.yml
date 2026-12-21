@@ -68,7 +68,7 @@ services:
       MAIL_PUBLIC_BASE_URL: ${MAIL_PUBLIC_BASE_URL:-http://localhost}
       ADMIN_MFA_RECOVERY_EMAIL: ${ADMIN_MFA_RECOVERY_EMAIL:-}
     ports:
-      - "${BACKEND_PORT:-8080}:8080"
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -100,7 +100,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-maraberto}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-maraberto}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - maraberto_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -114,7 +114,7 @@ services:
     image: redis:7
     container_name: maraberto-redis
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - maraberto_redis_data:/data
     healthcheck:
@@ -138,8 +138,8 @@ services:
       GARAGE_DEFAULT_SECRET_KEY: ${GARAGE_SECRET_KEY:-maraberto-secret-key}
       GARAGE_DEFAULT_BUCKET: ${GARAGE_BUCKET:-media-public}
     ports:
-      - "${GARAGE_S3_PORT:-9000}:3900"
-      - "${GARAGE_ADMIN_PORT:-9001}:3903"
+      - "127.0.0.1:${GARAGE_S3_PORT:-9000}:3900"
+      - "127.0.0.1:${GARAGE_ADMIN_PORT:-9001}:3903"
     volumes:
       - ./deploy/garage/garage.toml:/etc/garage.toml:ro
       - maraberto_garage_data:/var/lib/garage
@@ -152,8 +152,8 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-maraberto}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-maraberto}
     ports:
-      - "${RABBITMQ_AMQP_PORT:-5672}:5672"
-      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+      - "127.0.0.1:${RABBITMQ_AMQP_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
     volumes:
       - maraberto_rabbitmq_data:/var/lib/rabbitmq
     healthcheck:

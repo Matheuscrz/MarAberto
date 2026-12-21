@@ -20,7 +20,7 @@ class OccupancySampler extends ChangeNotifier with WidgetsBindingObserver {
   OccupancySampler({
     PublicApi? api,
     LocationService? locationService,
-    this._syncService,
+    OfflineSyncService? syncService,
     Future<Directory> Function()? directoryProvider,
   })  : _api = api ?? PublicApi(),
         _locationService = locationService ?? LocationService(),
@@ -31,7 +31,6 @@ class OccupancySampler extends ChangeNotifier with WidgetsBindingObserver {
 
   final PublicApi _api;
   final LocationService _locationService;
-  final OfflineSyncService? _syncService;
   final Future<Directory> Function() _directoryProvider;
   final String _ephemeralToken;
 
@@ -158,18 +157,10 @@ class OccupancySampler extends ChangeNotifier with WidgetsBindingObserver {
         token: _ephemeralToken,
       );
     } catch (error) {
-      if (OfflineSyncService.isNetworkUnavailable(error) &&
-          _syncService != null) {
-        await _syncService.enqueueOccupancy(
-          latitude: latitude,
-          longitude: longitude,
-          token: _ephemeralToken,
-        );
-        _lastBucketSent = bucket;
-        _lastLatSent = latitude;
-        _lastLonSent = longitude;
-        notifyListeners();
-        return true;
+      if (OfflineSyncService.isNetworkUnavailable(error)) {
+        // Amostras de ocupação são efêmeras: nunca persistimos coordenadas nem
+        // token em disco; uma nova leitura será tentada na janela seguinte.
+        return false;
       }
       rethrow;
     }

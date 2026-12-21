@@ -823,6 +823,53 @@ public class AnalyticsQueryRepository {
         });
     }
 
+    /** Nome da área de banho dentro do escopo autorizado do solicitante. */
+    public java.util.Optional<String> findAuthorizedBeachName(
+            java.util.UUID beachId,
+            java.util.UUID requesterId,
+            boolean unrestricted) {
+        if (beachId == null) {
+            return java.util.Optional.empty();
+        }
+        String sql = ALLOWED_BEACHES_CTE + """
+                SELECT b.name
+                  FROM beaches b
+                  JOIN allowed_beaches ab ON ab.id = b.id
+                 WHERE b.id = :beachId
+                """;
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("beachId", beachId)
+                .addValue("requesterId", requesterId)
+                .addValue("unrestricted", unrestricted);
+        List<String> rows = jdbc.query(sql, params, (rs, rowNum) -> rs.getString("name"));
+        return rows.stream().findFirst();
+    }
+
+    /** Nome do setor dentro do escopo autorizado do solicitante. */
+    public java.util.Optional<String> findAuthorizedSectorName(
+            java.util.UUID sectorId,
+            java.util.UUID beachId,
+            java.util.UUID requesterId,
+            boolean unrestricted) {
+        if (sectorId == null) {
+            return java.util.Optional.empty();
+        }
+        String sql = ALLOWED_BEACHES_CTE + """
+                SELECT bs.name
+                  FROM beach_sectors bs
+                  JOIN allowed_beaches ab ON ab.id = bs.beach_id
+                 WHERE bs.id = :sectorId
+                   AND (CAST(:beachId AS uuid) IS NULL OR bs.beach_id = CAST(:beachId AS uuid))
+                """;
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("sectorId", sectorId)
+                .addValue("beachId", beachId)
+                .addValue("requesterId", requesterId)
+                .addValue("unrestricted", unrestricted);
+        List<String> rows = jdbc.query(sql, params, (rs, rowNum) -> rs.getString("name"));
+        return rows.stream().findFirst();
+    }
+
     /** Nome da área de banho, mesmo inativa, para rotular o escopo congelado do relatório. */
     public java.util.Optional<String> findBeachName(java.util.UUID beachId) {
         if (beachId == null) {
