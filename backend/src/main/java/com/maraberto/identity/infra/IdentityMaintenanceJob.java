@@ -42,6 +42,10 @@ public class IdentityMaintenanceJob {
             initialDelayString = "${maraberto.identity.maintenance.initial-delay:PT15M}")
     @Transactional
     public void purgeExpired() {
+        Boolean acquired = jdbc.queryForObject("SELECT pg_try_advisory_xact_lock(730101)", Boolean.class);
+        if (!Boolean.TRUE.equals(acquired)) {
+            return;
+        }
         Instant now = Instant.now();
         Timestamp sessionCutoff = Timestamp.from(now.minus(sessionRetention));
         Timestamp tokenCutoff = Timestamp.from(now.minus(tokenRetention));

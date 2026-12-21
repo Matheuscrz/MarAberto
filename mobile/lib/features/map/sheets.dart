@@ -242,6 +242,10 @@ class _PinDetailScaffold extends StatelessWidget {
                                   child: Image.network(
                                     url,
                                     fit: BoxFit.contain,
+                                    cacheWidth: (MediaQuery.sizeOf(dCtx).width *
+                                            MediaQuery.devicePixelRatioOf(dCtx))
+                                        .round()
+                                        .clamp(1080, 2048),
                                     errorBuilder: (_, _, _) => const Icon(
                                       Icons.broken_image_outlined,
                                       color: Colors.white54,

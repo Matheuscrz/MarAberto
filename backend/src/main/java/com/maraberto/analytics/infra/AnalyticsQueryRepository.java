@@ -355,7 +355,7 @@ public class AnalyticsQueryRepository {
                       FROM analytics_shift_coverage_v s
                      WHERE s.beach_id IN (SELECT id FROM allowed_beaches)
                        AND s.started_at < :to
-                       AND COALESCE(s.ended_at, NOW()) > :from
+                       AND (s.ended_at IS NULL OR s.ended_at > :from)
                      GROUP BY s.beach_id
                 ),
                 occ_per_beach AS (

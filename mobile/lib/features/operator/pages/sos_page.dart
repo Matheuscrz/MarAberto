@@ -93,10 +93,9 @@ class _SosPageState extends State<SosPage> with WidgetsBindingObserver {
 
   Future<void> _load({bool initial = false}) async {
     if (_refreshing) return;
+    _refreshing = true;
     if (initial) {
       setState(() => _loading = true);
-    } else {
-      _refreshing = true;
     }
     try {
       final results = await Future.wait([

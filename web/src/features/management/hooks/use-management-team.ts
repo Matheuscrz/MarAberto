@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { startVisibilityPolling } from "@/shared/lib/polling";
 import { ApiError } from "@/shared/lib/api-client";
 import { fetchManagementTeam } from "@/features/management/api/team";
 import type { ManagementTeam } from "@/features/management/types";
@@ -30,21 +31,9 @@ export function useManagementTeam(): ManagementTeamState {
 
   useEffect(() => {
     let cancelled = false;
-    let timer = 0;
     let hasData = false;
 
-    const schedule = () => {
-      timer = window.setTimeout(() => {
-        void run();
-      }, POLL_MS);
-    };
-
-    const run = async () => {
-      if (cancelled) return;
-      if (document.hidden) {
-        schedule();
-        return;
-      }
+    const stop = startVisibilityPolling(async () => {
       try {
         const next = await fetchManagementTeam();
         if (cancelled) return;
@@ -57,25 +46,11 @@ export function useManagementTeam(): ManagementTeamState {
         if (!hasData) setStatus("error");
         setMessage(teamErrorMessage(error));
       }
-      schedule();
-    };
-
-    void run();
-
-    const onVisible = () => {
-      if (document.hidden) return;
-      window.clearTimeout(timer);
-      void run();
-    };
-
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("online", onVisible);
+    }, POLL_MS);
 
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("online", onVisible);
+      stop();
     };
   }, [attempt]);
 

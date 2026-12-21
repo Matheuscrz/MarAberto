@@ -20,7 +20,7 @@ class AppConfig {
   }
   static const String appVersion = String.fromEnvironment(
     'APP_VERSION',
-    defaultValue: '1.4.0',
+    defaultValue: '1.4.5',
   );
   static const String emergencyNumber = String.fromEnvironment(
     'EMERGENCY_NUMBER',

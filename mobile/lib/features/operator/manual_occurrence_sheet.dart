@@ -183,10 +183,11 @@ class _ManualOccurrenceSheetState extends State<_ManualOccurrenceSheet> {
       final result = await widget.api.createOccurrence(body);
       if (!mounted) return;
       widget.onCreated?.call();
-      Navigator.of(context).pop();
       if (result.possibleDuplicates.isNotEmpty) {
         await _warnDuplicates(result.possibleDuplicates);
       }
+      if (!mounted) return;
+      Navigator.of(context).pop();
     } catch (error) {
       if (!mounted) return;
       if (OfflineSyncService.isNetworkUnavailable(error) &&

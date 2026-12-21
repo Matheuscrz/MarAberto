@@ -14,6 +14,7 @@ import {
   DEFAULT_MAP_BOUNDS,
   DEFAULT_MAP_CENTER,
   buildMapStyle,
+  ensurePmtilesProtocol,
 } from "@/features/map/lib/map-style";
 
 setWorkerUrl(maplibreWorkerUrl);
@@ -73,37 +74,51 @@ export function HeatmapMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MlMap | null>(null);
   const popupRef = useRef<Popup | null>(null);
+  const cellMetersRef = useRef(cellMeters);
   const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    cellMetersRef.current = cellMeters;
+  }, [cellMeters]);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container || mapRef.current) return;
 
-    const pmtilesUrl = import.meta.env.VITE_PMTILES_URL as string | undefined;
-    const map = new MlMap({
-      container,
-      style: buildMapStyle(pmtilesUrl),
-      ...(DEFAULT_MAP_BOUNDS
-        ? {
-            bounds: DEFAULT_MAP_BOUNDS,
-            fitBoundsOptions: { padding: 32, animate: false },
-          }
-        : {
-            center: DEFAULT_MAP_CENTER,
-            zoom: 11,
-          }),
-      attributionControl: false,
-    });
-    map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-    mapRef.current = map;
+    let cancelled = false;
+    let map: MlMap | null = null;
 
-    map.on("load", () => {
-      map.addSource(SOURCE_ID, {
-        type: "geojson",
-        data: EMPTY_COLLECTION,
+    void (async () => {
+      const pmtilesUrl = import.meta.env.VITE_PMTILES_URL as string | undefined;
+      await ensurePmtilesProtocol(pmtilesUrl);
+      if (cancelled) return;
+
+      const instance = new MlMap({
+        container,
+        style: buildMapStyle(pmtilesUrl),
+        ...(DEFAULT_MAP_BOUNDS
+          ? {
+              bounds: DEFAULT_MAP_BOUNDS,
+              fitBoundsOptions: { padding: 32, animate: false },
+            }
+          : {
+              center: DEFAULT_MAP_CENTER,
+              zoom: 11,
+            }),
+        attributionControl: false,
       });
+      map = instance;
+      instance.addControl(new NavigationControl({ showCompass: false }), "top-right");
+      mapRef.current = instance;
 
-      map.addLayer({
+      instance.on("load", () => {
+        if (cancelled) return;
+        instance.addSource(SOURCE_ID, {
+          type: "geojson",
+          data: EMPTY_COLLECTION,
+        });
+
+        instance.addLayer({
         id: HEAT_LAYER_ID,
         type: "heatmap",
         source: SOURCE_ID,
@@ -163,7 +178,7 @@ export function HeatmapMap({
         },
       });
 
-      map.addLayer({
+      instance.addLayer({
         id: POINT_LAYER_ID,
         type: "circle",
         source: SOURCE_ID,
@@ -203,14 +218,14 @@ export function HeatmapMap({
         },
       });
 
-      map.on("mouseenter", POINT_LAYER_ID, () => {
-        map.getCanvas().style.cursor = "pointer";
+      instance.on("mouseenter", POINT_LAYER_ID, () => {
+        instance.getCanvas().style.cursor = "pointer";
       });
-      map.on("mouseleave", POINT_LAYER_ID, () => {
-        map.getCanvas().style.cursor = "";
+      instance.on("mouseleave", POINT_LAYER_ID, () => {
+        instance.getCanvas().style.cursor = "";
       });
 
-      map.on("click", POINT_LAYER_ID, (event) => {
+      instance.on("click", POINT_LAYER_ID, (event) => {
         const feature = event.features?.[0];
         if (feature?.geometry.type !== "Point") return;
         const [lon, lat] = feature.geometry.coordinates;
@@ -225,7 +240,7 @@ export function HeatmapMap({
         titleEl.textContent = `${count} evento(s) nesta célula`;
         const gridEl = document.createElement("div");
         gridEl.className = "text-ocean-700";
-        gridEl.textContent = `Grade agregada: ~${cellMeters} m`;
+        gridEl.textContent = `Grade agregada: ~${cellMetersRef.current} m`;
         containerEl.append(titleEl, gridEl);
 
         if (avgResp !== null && avgResp !== undefined && avgResp !== "null") {
@@ -235,23 +250,27 @@ export function HeatmapMap({
           containerEl.append(respEl);
         }
 
-        popupRef.current = new Popup({ closeButton: true, maxWidth: "240px" })
-          .setLngLat([lon, lat])
-          .setDOMContent(containerEl)
-          .addTo(map);
+        if (map) {
+          popupRef.current = new Popup({ closeButton: true, maxWidth: "240px" })
+            .setLngLat([lon, lat])
+            .setDOMContent(containerEl)
+            .addTo(map);
+        }
       });
 
       setReady(true);
     });
+    })();
 
     return () => {
+      cancelled = true;
       popupRef.current?.remove();
       popupRef.current = null;
-      map.remove();
+      map?.remove();
       mapRef.current = null;
       setReady(false);
     };
-  }, [cellMeters]);
+  }, []);
 
   useEffect(() => {
     const map = mapRef.current;

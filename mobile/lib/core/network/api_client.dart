@@ -205,6 +205,16 @@ class ApiClient {
         statusCode: 503,
         message: 'Não foi possível estabelecer uma conexão segura.',
       );
+    } on TlsException {
+      throw ApiException(
+        statusCode: 503,
+        message: 'Não foi possível estabelecer uma conexão segura.',
+      );
+    } on HttpException {
+      throw ApiException(
+        statusCode: 503,
+        message: 'A conexão com o servidor foi interrompida. Tente novamente.',
+      );
     }
   }
 

@@ -125,6 +125,7 @@ export function OperatorSignalsPage() {
 
   // As miniaturas são URLs de objeto; liberar ao desmontar evita segurar o
   // arquivo na memória do WebView depois de sair da tela.
+  const submittingRef = useRef(false);
   const photosRef = useRef<readonly SelectedPhoto[]>([]);
   useEffect(() => {
     photosRef.current = photos;
@@ -207,6 +208,7 @@ export function OperatorSignalsPage() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submittingRef.current) return;
     if (mode === "SCOPE" && !activeBeachId) return;
     if (mode === "LOCATION" && !position) {
       setFeedback({
@@ -229,6 +231,7 @@ export function OperatorSignalsPage() {
       return;
     }
 
+    submittingRef.current = true;
     setBusy(true);
     setFeedback(null);
     let phase: "upload" | "launch" = "upload";
@@ -307,6 +310,7 @@ export function OperatorSignalsPage() {
             : signalErrorMessage(error),
       });
     } finally {
+      submittingRef.current = false;
       setProgress(null);
       setBusy(false);
     }

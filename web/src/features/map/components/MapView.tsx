@@ -6,7 +6,6 @@ import {
   AttributionControl,
   Map as MlMap,
   Marker,
-  addProtocol,
   setWorkerUrl,
   type GeoJSONSource,
 } from "maplibre-gl";
@@ -17,6 +16,7 @@ import {
   DEFAULT_MAP_BOUNDS,
   accuracyRing,
   buildMapStyle,
+  ensurePmtilesProtocol,
 } from "@/features/map/lib/map-style";
 import {
   createMarkerElement,
@@ -60,6 +60,7 @@ interface Located {
 interface MarkerEntry {
   readonly marker: Marker;
   readonly handles: MarkerHandles;
+  prev: MapMarker;
 }
 
 function supportsWebGL(): boolean {
@@ -132,18 +133,8 @@ export function MapView({
 
     void (async () => {
       const pmtilesUrl = import.meta.env.VITE_PMTILES_URL as string | undefined;
-      if (pmtilesUrl) {
-        try {
-          const { Protocol } = await import("pmtiles");
-          const protocol = new Protocol();
-          addProtocol("pmtiles", (params, abortController) =>
-            protocol.tile(params, abortController),
-          );
-          if (cancelled) return;
-        } catch {
-          // Segue com basemap padrão OSM
-        }
-      }
+      await ensurePmtilesProtocol(pmtilesUrl);
+      if (cancelled) return;
 
       map = new MlMap({
         container,
@@ -444,8 +435,21 @@ export function MapView({
     markers.forEach((marker) => {
       const existing = registry.get(marker.id);
       if (existing) {
-        existing.marker.setLngLat([marker.longitude, marker.latitude]);
-        updateMarkerElement(existing.handles, marker);
+        if (
+          existing.prev.longitude !== marker.longitude ||
+          existing.prev.latitude !== marker.latitude
+        ) {
+          existing.marker.setLngLat([marker.longitude, marker.latitude]);
+        }
+        if (
+          existing.prev.kind !== marker.kind ||
+          existing.prev.label !== marker.label ||
+          existing.prev.color !== marker.color ||
+          existing.prev.hasPhoto !== marker.hasPhoto
+        ) {
+          updateMarkerElement(existing.handles, marker);
+        }
+        existing.prev = marker;
         return;
       }
 
@@ -460,7 +464,7 @@ export function MapView({
         .setLngLat([marker.longitude, marker.latitude])
         .addTo(map);
 
-      registry.set(marker.id, { marker: mapMarker, handles });
+      registry.set(marker.id, { marker: mapMarker, handles, prev: marker });
     });
   }, [markers, showMarkers, ready]);
 
