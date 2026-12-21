@@ -4,14 +4,26 @@
 
 ---
 
-## 1. Memória Centralizada (`ai-memory`) & Leitura Econômica
+## 1. Memória, Grafo, Economia de Tokens & Ferramentas
 
-O MCP/CLI `ai-memory` é a **fonte única de verdade** entre sessões e ferramentas (Claude, Codex, OpenCode, AGY).
-
-1. **Início da sessão:** Consulte o `ai-memory` antes de agir para recuperar contexto, issue ativa, mini plano e decisões recentes (ex.: `notes/plano-observabilidade-sos-48.md`).
-2. **Antes de codar:** Registre um **mini plano enxuto** (objetivo, arquivos afetados, critérios de aceite) no `ai-memory` vinculado à issue.
-3. **Checkpoint / Pausa / Decisão:** Atualize o `ai-memory` ao concluir etapas, tomar decisões ou pausar (feito, pendente, próximos passos).
-4. **Logs e arquivos:** Nunca despeje logs completos no contexto (`grep`, `tail -n 30`, `ERROR`/`WARN`). Leia arquivos de forma seletiva (`offset`/`limit`, `grep`).
+1. **Memória Persistente (`ai-memory`):** Fonte única de verdade entre sessões e agentes (Claude, Codex, OpenCode, AGY).
+   - **Início da sessão:** Consulte o `ai-memory` antes de agir para recuperar contexto, issue ativa, mini plano e decisões recentes (ex.: `notes/plano-observabilidade-sos-48.md`).
+   - **Antes de codar:** Registre um **mini plano enxuto** (objetivo, arquivos afetados, critérios de aceite) no `ai-memory` vinculado à issue.
+   - **Checkpoint / Pausa / Decisão:** Atualize o `ai-memory` ao concluir etapas, tomar decisões ou pausar (feito, pendente, próximos passos).
+   - Nunca use `context-mode` ou `graphify` como substituto do `ai-memory`.
+2. **Grafo de Código (`graphify` em `graphify-out/`):**
+   - Já existe grafo AST local em `graphify-out/` (`graph.json`, `GRAPH_REPORT.md`). Consulte `graphify-out/GRAPH_REPORT.md` ou use `graphify path "A" "B"` **antes de refatorações grandes, mudanças cross-module ou exploração de código desconhecido**.
+   - Se precisar atualizar após grandes mudanças estruturais, rode **sempre com `--code-only`** (`graphify . --code-only`) para indexar localmente via tree-sitter sem chave de API nem processos em background.
+3. **Economia de Contexto (`context-mode`):**
+   - Nunca despeje logs completos no chat (`grep`, `tail -n 30`, `ERROR`/`WARN`). Leia arquivos seletivamente (`offset`/`limit`, `grep`).
+   - Quando a saída de um comando/log/build ultrapassar **~10 KB**, roteie pelo MCP **`context-mode`** (sandbox + SQLite FTS5) em vez de jogar o texto bruto na janela de contexto.
+4. **Minimalismo e Disciplina de Fluxo:**
+   - Em features não triviais, clarifique requisitos ambíguos e valide o mini plano antes de implementar.
+   - Reaproveite helpers, DTOs e padrões existentes do repositório; evite abstrações especulativas e novas dependências desnecessárias.
+5. **Auditoria de Segurança (`security-audit` + `pentest-assistant`):**
+   - Em PRs ou alterações que toquem autenticação, RBAC, upload, validação de entrada, criptografia ou endpoints públicos, acione a skill **`security-audit`** em modo **focused review** (SAST orientado por LLM).
+   - Quando houver teste dinâmico (DAST), combine os achados com **`pentest-assistant`** + Burp Suite MCP.
+   - **Nunca** dispare auditoria completa multifase do repositório inteiro sem pedido explícito do usuário.
 
 ---
 
@@ -68,10 +80,11 @@ O host possui **16 GB de RAM compartilhados com o WSL**, rodando simultaneamente
 1. **Zero builds paralelos:** Nunca execute `./gradlew`, `npm run build` e `flutter` ao mesmo tempo. Rode backend, web e mobile **em sequência** e encerre dev servers/containers temporários ao concluir.
 2. **Validações focadas:** Prefira `./gradlew compileJava compileTestJava`, `./gradlew test --tests "Classe"`, `npm run lint`, `npm run build`, `flutter test test/arquivo_test.dart` e `dart analyze arquivo.dart`. Evite `clean check` e builds Android completos sem necessidade.
 3. **Tetos por stack (obrigatório em configs locais e scripts):**
-   - **Gradle (`gradle.properties` + CLI):** Use `--no-daemon --max-workers=1`. Mantenha `-Xmx1024m -XX:MaxMetaspaceSize=384m` e `org.gradle.parallel=false`.
-   - **Node (`web/package.json`):** Limite heap via `NODE_OPTIONS="--max-old-space-size=1024"` (ou `1536` em build) e limite workers de teste (`--maxWorkers=2` / `maxThreads=2`).
-   - **Flutter (`mobile/`):** Limite heap via `DART_VM_OPTIONS="--old_gen_heap_size=1024"`.
-   - **Docker Compose (dev):** Todo serviço local deve declarar `mem_limit` (ex.: `256m`–`512m` para Postgres/Redis/RabbitMQ/Garage; `512m`–`1g` para app) e `cpus`. Nunca suba containers sem limite de memória.
+
+- **Gradle (`gradle.properties` + CLI):** Use `--no-daemon --max-workers=1`. Mantenha `-Xmx1024m -XX:MaxMetaspaceSize=384m` e `org.gradle.parallel=false`.
+- **Node (`web/package.json`):** Limite heap via `NODE_OPTIONS="--max-old-space-size=1024"` (ou `1536` em build) e limite workers de teste (`--maxWorkers=2` / `maxThreads=2`).
+- **Flutter (`mobile/`):** Limite heap via `DART_VM_OPTIONS="--old_gen_heap_size=1024"`.
+- **Docker Compose (dev):** Todo serviço local deve declarar `mem_limit` (ex.: `256m`–`512m` para Postgres/Redis/RabbitMQ/Garage; `512m`–`1g` para app) e `cpus`. Nunca suba containers sem limite de memória.
 
 ---
 
@@ -81,11 +94,13 @@ Popularidade não garante segurança (ex.: CVEs críticos em Nginx e Axios). **T
 
 1. **Pinning obrigatório:** Versão exata no Gradle (nunca `+`/`latest`), lockfiles sincronizados (`package-lock.json`, `pubspec.lock`) e imagens Docker com tag imutável específica (preferencialmente `@sha256:...`, nunca `latest`).
 2. **Auditoria pré-commit:**
-   - **Java:** `osv-scanner --lockfile backend/gradle.lockfile` ou `./gradlew dependencyCheckAnalyze`.
-   - **Node:** `npm audit --audit-level=high` e `osv-scanner --lockfile web/package-lock.json`.
-   - **Flutter/Dart:** `osv-scanner --lockfile mobile/pubspec.lock`.
-   - **Docker:** `trivy image --severity HIGH,CRITICAL <imagem>`.
-   - **Fallback (sem scanner no ambiente):** Consulte via `fetch` as bases [OSV](https://osv.dev/), [GitHub Advisory Database](https://github.com/advisories) e [NVD](https://nvd.nist.gov/) para a versão exata antes de prosseguir.
+
+- **Java:** `osv-scanner --lockfile backend/gradle.lockfile` ou `./gradlew dependencyCheckAnalyze`.
+- **Node:** `npm audit --audit-level=high` e `osv-scanner --lockfile web/package-lock.json`.
+- **Flutter/Dart:** `osv-scanner --lockfile mobile/pubspec.lock`.
+- **Docker:** `trivy image --severity HIGH,CRITICAL <imagem>`.
+- **Fallback (sem scanner no ambiente):** Consulte via `fetch` as bases [OSV](https://osv.dev/), [GitHub Advisory Database](https://github.com/advisories) e [NVD](https://nvd.nist.gov/) para a versão exata antes de prosseguir.
+
 3. **Critério de bloqueio:** Bloqueie qualquer CVE `HIGH`/`CRITICAL` com correção disponível ou explorável. Sem correção e não explorável, registre exceção formal no `ai-memory` + issue com CVE/GHSA, justificativa, mitigação e prazo.
 
 ---
@@ -106,3 +121,4 @@ Popularidade não garante segurança (ex.: CVEs críticos em Nginx e Axios). **T
 - `docs/Requirements.md` e `docs/Architecture.md` (`backend/ARCHITECTURE.md`, `web/ARCHITECTURE.md`) — requisitos e arquitetura.
 - `docs/adr/001`–`033` — decisões arquiteturais.
 - `CHANGELOG.md` e `docs/security-audit/relatorio-auditoria-v1.1.0.md` — histórico de entregas (`v1.0`–`v1.1.0`) e auditoria.
+- `graphify-out/GRAPH_REPORT.md` — mapa estrutural AST do código (atualizar via `graphify . --code-only`).

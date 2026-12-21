@@ -19,7 +19,7 @@ node_modules/
 dist/
 build/
 coverage/
+graphify-out/
 
 # Local planning docs (not committed)
 docs/plan
-
