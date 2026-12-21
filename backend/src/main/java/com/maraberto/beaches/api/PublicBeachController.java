@@ -2,7 +2,11 @@ package com.maraberto.beaches.api;
 
 import com.maraberto.beaches.application.BeachMapQueryService;
 import com.maraberto.beaches.application.WeatherService;
+import com.maraberto.beaches.application.InvalidLocationException;
 import com.maraberto.shared.api.ApiProblem;
+import com.maraberto.shared.ratelimit.LocalTokenBucketRateLimiter;
+import com.maraberto.shared.ratelimit.RateLimitResult;
+import jakarta.servlet.http.HttpServletRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -39,9 +43,13 @@ public class PublicBeachController {
 
     private static final CacheControl MAP_CACHE =
             CacheControl.maxAge(Duration.ofSeconds(60)).cachePublic();
+    private static final int MAX_SEARCH_QUERY_LENGTH = 100;
+    private static final int SEARCH_RATE_LIMIT_CAPACITY = 60;
+    private static final Duration SEARCH_RATE_LIMIT_WINDOW = Duration.ofMinutes(1);
 
     private final BeachMapQueryService queryService;
     private final WeatherService weatherService;
+    private final LocalTokenBucketRateLimiter searchRateLimiter = new LocalTokenBucketRateLimiter();
 
     public PublicBeachController(
             BeachMapQueryService queryService,
@@ -86,7 +94,7 @@ public class PublicBeachController {
                     content = @Content(mediaType = "application/problem+json",
                             schema = @Schema(implementation = ApiProblem.class)))
     })
-    public ResponseEntity<PublicSearchResponse> search(
+    public ResponseEntity<?> search(
             @Parameter(description = "Termo de busca (praia, setor ou município)", example = "prais dos artitas")
             @RequestParam(name = "q", required = false, defaultValue = "") String query,
             @Parameter(description = "Latitude opcional para desempate por proximidade")
@@ -94,7 +102,30 @@ public class PublicBeachController {
             @Parameter(description = "Longitude opcional para desempate por proximidade")
             @RequestParam(required = false) Double lon,
             @Parameter(description = "Limite de resultados (1 a 20)", example = "8")
-            @RequestParam(defaultValue = "8") int limit) {
+            @RequestParam(defaultValue = "8") int limit,
+            HttpServletRequest request) {
+        if (query != null && query.length() > MAX_SEARCH_QUERY_LENGTH) {
+            throw new InvalidLocationException(
+                    "O termo de busca deve ter no máximo " + MAX_SEARCH_QUERY_LENGTH + " caracteres.");
+        }
+        String clientIp = request != null && request.getRemoteAddr() != null
+                ? request.getRemoteAddr()
+                : "unknown";
+        RateLimitResult rate = searchRateLimiter.tryConsume(
+                "beach-search:" + clientIp, SEARCH_RATE_LIMIT_CAPACITY, SEARCH_RATE_LIMIT_WINDOW);
+        if (!rate.allowed()) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .cacheControl(CacheControl.noStore())
+                    .header(HttpHeaders.RETRY_AFTER, Long.toString(rate.retryAfterSeconds()))
+                    .header(HttpHeaders.CONTENT_TYPE, "application/problem+json;charset=UTF-8")
+                    .body(new ApiProblem(
+                            "https://maraberto.org/problems/rate-limit-exceeded",
+                            429,
+                            "Muitas requisições",
+                            "Limite temporário de buscas atingido. Aguarde alguns segundos.",
+                            "/api/v1/beaches/search",
+                            null));
+        }
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(new PublicSearchResponse(query, queryService.search(query, lat, lon, limit)));

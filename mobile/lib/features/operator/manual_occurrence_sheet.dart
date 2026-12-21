@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app/theme.dart';
 import 'package:mobile/core/format.dart';
 import 'package:mobile/core/location/location_service.dart';
+import 'package:mobile/core/location/shift_lease_service.dart';
 import 'package:mobile/core/models/operator_models.dart';
 import 'package:mobile/core/services/operator_api.dart';
 import 'package:mobile/core/offline/offline_sync_service.dart';
@@ -74,7 +76,14 @@ class _ManualOccurrenceSheetState extends State<_ManualOccurrenceSheet> {
   final _victimConditionCtrl = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    unawaited(WindowSecurity.setSecure(true));
+  }
+
+  @override
   void dispose() {
+    unawaited(WindowSecurity.setSecure(false));
     _referenceCtrl.dispose();
     _summaryCtrl.dispose();
     _externalProtocolCtrl.dispose();

@@ -729,7 +729,7 @@ class _MfaSetupDialogState extends State<_MfaSetupDialog> {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.sand200),
                 ),
-                child: SelectableText(
+                child: Text(
                   widget.setup.secret,
                   style: const TextStyle(
                     fontSize: 14,

@@ -85,14 +85,14 @@ class WindowSecurity {
   }) async {
     if (_isSupportedPlatform) {
       try {
-        final ok = await _channel.invokeMethod<bool>('copySensitive', {
+        await _channel.invokeMethod<bool>('copySensitive', {
           'text': text,
           'label': label,
         });
-        if (ok == true) return;
       } on MissingPluginException {
-        // Fallback para testes unitários / plataformas sem canal nativo.
+        // Ignora em testes unitários sem canal nativo.
       } catch (_) {}
+      return;
     }
     await Clipboard.setData(ClipboardData(text: text));
   }

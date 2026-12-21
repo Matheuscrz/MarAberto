@@ -5,6 +5,7 @@ import 'package:mobile/core/location/shift_lease_service.dart';
 import 'package:mobile/core/models/operator_models.dart';
 import 'package:mobile/core/network/api_client.dart';
 import 'package:mobile/core/notifications/push_service.dart';
+import 'package:mobile/core/offline/offline_queue.dart';
 import 'package:mobile/core/services/operator_api.dart';
 import 'package:mobile/features/auth/session_storage.dart';
 
@@ -232,6 +233,7 @@ class AuthController extends ChangeNotifier {
     api.client.accessToken = null;
     unawaited(ShiftLeaseService.stop());
     if (wasBiometricEnabled) await _biometricAccess.setEnabled(false);
+    await OfflineQueue.shared.clear();
     await _storage.clear();
     notifyListeners();
   }
@@ -245,6 +247,7 @@ class AuthController extends ChangeNotifier {
     api.client.accessToken = null;
     unawaited(ShiftLeaseService.stop());
     if (wasBiometricEnabled) unawaited(_biometricAccess.setEnabled(false));
+    unawaited(OfflineQueue.shared.clear());
     unawaited(_storage.clear());
     notifyListeners();
   }

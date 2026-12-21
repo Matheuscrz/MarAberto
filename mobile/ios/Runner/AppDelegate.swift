@@ -32,6 +32,12 @@ import UIKit
       name: UIApplication.didBecomeActiveNotification,
       object: nil
     )
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(handleScreenCaptureChanged),
+      name: UIScreen.capturedDidChangeNotification,
+      object: nil
+    )
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -72,22 +78,57 @@ import UIKit
       case "clear":
         self.clearKeychainSession()
         result(nil)
+      case "readEncrypted":
+        let args = call.arguments as? [String: Any]
+        let key = args?["key"] as? String ?? ""
+        result(key.isEmpty ? nil : self.readKeychainValue(account: key))
+      case "writeEncrypted":
+        let args = call.arguments as? [String: Any]
+        let key = args?["key"] as? String ?? ""
+        let payload = args?["payload"] as? String
+        if !key.isEmpty {
+          if let payload = payload, !payload.isEmpty {
+            _ = self.writeKeychainValue(account: key, payload: payload)
+          } else {
+            self.clearKeychainValue(account: key)
+          }
+        }
+        result(nil)
+      case "deleteEncrypted":
+        let args = call.arguments as? [String: Any]
+        let key = args?["key"] as? String ?? ""
+        if !key.isEmpty {
+          self.clearKeychainValue(account: key)
+        }
+        result(nil)
       default:
         result(FlutterMethodNotImplemented)
       }
     }
   }
 
-  private func baseKeychainQuery() -> [String: Any] {
+  private func baseKeychainQuery(account: String) -> [String: Any] {
     return [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: sessionService,
-      kSecAttrAccount as String: sessionAccount,
+      kSecAttrAccount as String: account,
     ]
   }
 
   private func readKeychainSession() -> String? {
-    var query = baseKeychainQuery()
+    return readKeychainValue(account: sessionAccount)
+  }
+
+  private func writeKeychainSession(_ payload: String) {
+    _ = writeKeychainValue(account: sessionAccount, payload: payload)
+  }
+
+  private func clearKeychainSession() {
+    clearKeychainValue(account: sessionAccount)
+  }
+
+  private func readKeychainValue(account: String) -> String? {
+    var query = baseKeychainQuery(account: account)
     query[kSecReturnData as String] = kCFBooleanTrue
     query[kSecMatchLimit as String] = kSecMatchLimitOne
 
@@ -99,17 +140,17 @@ import UIKit
     return String(data: data, encoding: .utf8)
   }
 
-  private func writeKeychainSession(_ payload: String) {
-    clearKeychainSession()
-    guard let data = payload.data(using: .utf8) else { return }
-    var query = baseKeychainQuery()
+  private func writeKeychainValue(account: String, payload: String) -> Bool {
+    clearKeychainValue(account: account)
+    guard let data = payload.data(using: .utf8) else { return false }
+    var query = baseKeychainQuery(account: account)
     query[kSecValueData as String] = data
-    query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-    SecItemAdd(query as CFDictionary, nil)
+    query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+    return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
   }
 
-  private func clearKeychainSession() {
-    SecItemDelete(baseKeychainQuery() as CFDictionary)
+  private func clearKeychainValue(account: String) {
+    SecItemDelete(baseKeychainQuery(account: account) as CFDictionary)
   }
 
   // MARK: - Biometric Access (Face ID / Touch ID)
@@ -206,7 +247,17 @@ import UIKit
   }
 
   @objc private func handleDidBecomeActive() {
-    removePrivacyOverlay()
+    if !(isSecureWindowEnabled && UIScreen.main.isCaptured) {
+      removePrivacyOverlay()
+    }
+  }
+
+  @objc private func handleScreenCaptureChanged() {
+    if isSecureWindowEnabled && UIScreen.main.isCaptured {
+      handleWillResignActive()
+    } else {
+      removePrivacyOverlay()
+    }
   }
 
   private func removePrivacyOverlay() {

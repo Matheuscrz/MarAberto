@@ -104,6 +104,10 @@ public class OccurrenceController {
                     example = "42")
             @RequestParam(required = false) String beforeNumber,
             Authentication authentication) {
+        if (q != null && q.length() > 100) {
+            throw new IllegalArgumentException(
+                    "O termo de busca deve ter no máximo 100 caracteres.");
+        }
         return occurrenceQueryService.list(
                 userId(authentication),
                 seesAllScopes(authentication),

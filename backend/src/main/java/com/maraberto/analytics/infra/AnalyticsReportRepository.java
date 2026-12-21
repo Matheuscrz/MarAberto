@@ -80,6 +80,23 @@ public class AnalyticsReportRepository {
         return jdbc.query(sql, params, AnalyticsReportRepository::map);
     }
 
+    public int countActiveByRequester(UUID requesterId) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM analytics_reports "
+                        + "WHERE requested_by = :requesterId AND status IN ('PENDING', 'PROCESSING')",
+                new MapSqlParameterSource("requesterId", requesterId),
+                Integer.class);
+        return count == null ? 0 : count;
+    }
+
+    public int countActiveGlobal() {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM analytics_reports WHERE status IN ('PENDING', 'PROCESSING')",
+                Map.of(),
+                Integer.class);
+        return count == null ? 0 : count;
+    }
+
     /**
      * Reivindica o pedido pendente mais antigo. A linha fica em PROCESSING e o
      * contador de tentativas sobe antes de qualquer consulta pesada.

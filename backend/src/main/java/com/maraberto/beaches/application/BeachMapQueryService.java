@@ -172,7 +172,7 @@ public class BeachMapQueryService {
             throw new InvalidLocationException(
                     "Informe a latitude e a longitude para listar as praias num raio de até 30 km");
         }
-        if (latitude < -90 || latitude > 90) {
+        if (!Double.isFinite(latitude) || latitude < -90 || latitude > 90) {
             throw new InvalidLocationException("Latitude fora do intervalo permitido (-90 a 90)");
         }
         return latitude;
@@ -183,9 +183,8 @@ public class BeachMapQueryService {
             throw new InvalidLocationException(
                     "Informe a latitude e a longitude para listar as praias num raio de até 30 km");
         }
-        if (longitude < -180 || longitude > 180) {
-            throw new InvalidLocationException(
-                    "Longitude fora do intervalo permitido (-180 a 180)");
+        if (!Double.isFinite(longitude) || longitude < -180 || longitude > 180) {
+            throw new InvalidLocationException("Longitude fora do intervalo permitido (-180 a 180)");
         }
         return longitude;
     }

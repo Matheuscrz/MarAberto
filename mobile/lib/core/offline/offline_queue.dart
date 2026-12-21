@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 enum OfflineOperationKind { occurrence, occupancy }
@@ -65,7 +67,17 @@ abstract class OfflineQueueStore {
 class JsonOfflineQueueStore implements OfflineQueueStore {
   JsonOfflineQueueStore({this._directory});
 
+  static const MethodChannel _secureChannel =
+      MethodChannel('org.maraberto.app/session_storage');
+  static const String _secureKey = 'offline_sync_queue';
+
   Directory? _directory;
+
+  bool get _useSecureChannel =>
+      _directory == null &&
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   Future<Directory> get _target async {
     if (_directory != null) return _directory!;
@@ -84,10 +96,31 @@ class JsonOfflineQueueStore implements OfflineQueueStore {
 
   @override
   Future<List<OfflineOperation>> read() async {
+    if (_useSecureChannel) {
+      try {
+        final raw = await _secureChannel.invokeMethod<String>(
+          'readEncrypted',
+          {'key': _secureKey},
+        );
+        if (raw == null || raw.isEmpty) return const [];
+        return _decode(raw);
+      } on MissingPluginException {
+        // Fallback em testes unitários sem canal nativo.
+      } catch (_) {
+        return const [];
+      }
+    }
     final file = await _file;
     if (!await file.exists()) return const [];
     try {
-      final raw = await file.readAsString();
+      return _decode(await file.readAsString());
+    } on FileSystemException {
+      return const [];
+    }
+  }
+
+  List<OfflineOperation> _decode(String raw) {
+    try {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return const [];
       return decoded
@@ -99,19 +132,34 @@ class JsonOfflineQueueStore implements OfflineQueueStore {
           .toList(growable: true);
     } on FormatException {
       return const [];
-    } on FileSystemException {
-      return const [];
     }
   }
 
   @override
   Future<void> write(List<OfflineOperation> operations) async {
+    final encoded =
+        jsonEncode(operations.map((operation) => operation.toJson()).toList());
+    if (_useSecureChannel) {
+      try {
+        if (operations.isEmpty) {
+          await _secureChannel.invokeMethod<void>(
+            'deleteEncrypted',
+            {'key': _secureKey},
+          );
+        } else {
+          await _secureChannel.invokeMethod<void>(
+            'writeEncrypted',
+            {'key': _secureKey, 'payload': encoded},
+          );
+        }
+        return;
+      } on MissingPluginException {
+        // Fallback em testes unitários sem canal nativo.
+      }
+    }
     final file = await _file;
     final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(
-      jsonEncode(operations.map((operation) => operation.toJson()).toList()),
-      flush: true,
-    );
+    await tmp.writeAsString(encoded, flush: true);
     if (await file.exists()) {
       await file.delete();
     }
@@ -122,6 +170,9 @@ class JsonOfflineQueueStore implements OfflineQueueStore {
 class OfflineQueue {
   OfflineQueue({OfflineQueueStore? store})
       : _store = store ?? JsonOfflineQueueStore();
+
+  static const int maxOperations = 50;
+  static final OfflineQueue shared = OfflineQueue();
 
   final OfflineQueueStore _store;
   List<OfflineOperation>? _cache;
@@ -134,7 +185,10 @@ class OfflineQueue {
   Future<void> add(OfflineOperation operation) async {
     final current = await operations();
     if (current.any((item) => item.id == operation.id)) return;
-    final next = [...current, operation];
+    final trimmed = current.length >= maxOperations
+        ? current.sublist(current.length - maxOperations + 1)
+        : current;
+    final next = [...trimmed, operation];
     await _store.write(next);
     _cache = next;
   }
@@ -156,7 +210,11 @@ class OfflineQueue {
   }
 
   Future<void> clear() async {
-    await _store.write(const []);
     _cache = const [];
+    try {
+      await _store.write(const []);
+    } on MissingPluginException {
+      // Ambiente de teste unitário sem canal nativo / path_provider.
+    }
   }
 }

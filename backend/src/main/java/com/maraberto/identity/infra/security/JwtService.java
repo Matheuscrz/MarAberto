@@ -95,11 +95,15 @@ public class JwtService {
     }
 
     public UUID validateMfaChallengeToken(String token) {
+        return UUID.fromString(validateMfaChallengeClaims(token).getSubject());
+    }
+
+    public Claims validateMfaChallengeClaims(String token) {
         Claims claims = validateAndExtractClaims(token);
         if (!PURPOSE_MFA_CHALLENGE.equals(claims.get("purpose", String.class))) {
             throw new IllegalArgumentException("Token não é um desafio MFA válido");
         }
-        return UUID.fromString(claims.getSubject());
+        return claims;
     }
 
     public Duration accessTokenTtl() {

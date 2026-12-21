@@ -51,10 +51,19 @@ val enablePinningInDebug = readBuildParam("enablePinningInDebug", "MARABERTO_ENA
     ?.equals("true", ignoreCase = true) == true
 val hasPinConfig = !pinDomain.isNullOrBlank() && !pinPrimary.isNullOrBlank() && !pinBackup.isNullOrBlank()
 
-if (hasPinConfig && pinPrimary == pinBackup) {
-    throw org.gradle.api.GradleException(
-        "Configuração de certificate pinning inválida: pinPrimary e pinBackup devem ser distintos para permitir rotação segura."
-    )
+val sha256PinRegex = Regex("^[A-Za-z0-9+/]{43}=$")
+
+if (hasPinConfig) {
+    if (pinPrimary == pinBackup) {
+        throw org.gradle.api.GradleException(
+            "Configuração de certificate pinning inválida: pinPrimary e pinBackup devem ser distintos para permitir rotação segura."
+        )
+    }
+    if (!sha256PinRegex.matches(pinPrimary!!) || !sha256PinRegex.matches(pinBackup!!)) {
+        throw org.gradle.api.GradleException(
+            "Configuração de certificate pinning inválida: pinPrimary e pinBackup devem ser hashes SHA-256 em Base64 válido (44 caracteres terminando em '=')."
+        )
+    }
 }
 
 if (isReleaseTaskRequested && !hasReleaseSigning) {

@@ -37,7 +37,6 @@
 	<array>
 		<string>tel</string>
 		<string>https</string>
-		<string>http</string>
 	</array>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
